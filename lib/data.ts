@@ -332,6 +332,18 @@ export interface Order {
   custom_specs?: CustomSpecs | null;
   /** The website form's payload, as it arrived. Never edited. See §3. */
   quote_submission?: Record<string, unknown> | null;
+  /**
+   * A website quote request's way into Help Scout (2026-11-24, item 7a):
+   * pending, sent (a conversation) or skipped (no email). NULL on every other
+   * row, and on a quote saved before the deploy. Written by the server only
+   * (lib/quoteHelpScout); the panel reads these. The lease and the time sent
+   * stay in the database.
+   */
+  helpscout_state?: "pending" | "sent" | "skipped" | null;
+  helpscout_conversation_id?: number | null;
+  helpscout_url?: string | null;
+  helpscout_attempts?: number;
+  helpscout_last_error?: string | null;
   // Order details
   door_style?: string;
   color?: string;
@@ -546,6 +558,13 @@ export function shapeOrder(raw: Record<string, unknown>): Order {
     // one: saving from an empty panel would have written the emptiness back.
     custom_specs: (raw.custom_specs as Order["custom_specs"]) ?? null,
     quote_submission: (raw.quote_submission as Order["quote_submission"]) ?? null,
+    // A quote's Help Scout state (2026-11-24, item 7a) -- mapped, or the panel
+    // would never say where the request is.
+    helpscout_state: (raw.helpscout_state as Order["helpscout_state"]) ?? null,
+    helpscout_conversation_id: (raw.helpscout_conversation_id as number | null) ?? null,
+    helpscout_url: (raw.helpscout_url as string | null) ?? null,
+    helpscout_attempts: (raw.helpscout_attempts as number) ?? 0,
+    helpscout_last_error: (raw.helpscout_last_error as string | null) ?? null,
     needs_review: (raw.needs_review as boolean) ?? false,
     claimed_by: (raw.claimed_by as string | null) ?? null,
     entered_by: (raw.entered_by as string | null) ?? null,

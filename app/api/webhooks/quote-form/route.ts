@@ -10,6 +10,7 @@ import { stripImageMetadata } from "@/lib/stripExif";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { fileGroupForRole } from "@/lib/fileGroups";
 import { TIMED_OUT, afterAnswer, requestBudget, uploadWithRetry } from "@/lib/publicForms";
+import { pushQuotes } from "@/lib/quoteHelpScout";
 
 /**
  * Origins allowed to call this endpoint from a browser.
@@ -482,6 +483,15 @@ async function handleQuote(req: NextRequest): Promise<NextResponse> {
     customer_phone: phone,
     customer_email: email,
     delivery_method: "",
+    // ⚠ QUEUED FOR HELP SCOUT BY THIS SAME INSERT (2026-11-24, item 7a;
+    // lib/quoteHelpScout): no moment where a saved request is not queued. Its
+    // lease is HELD until the files are stored (settleQuote), so the retry job
+    // cannot send it first; a restart before then, and the lease expires in
+    // ten minutes. Help Scout cannot make a customer conversation without an
+    // email, so a request with none is `skipped`, and the job says why.
+    helpscout_state: email ? "pending" : "skipped",
+    helpscout_last_error: email ? null : "the request has no email address",
+    helpscout_leased_at: email ? new Date().toISOString() : null,
   }));
 
   const filesToSave = incomingFiles.map((file) => ({ file, mime: sniffedTypes.get(file) ?? "application/octet-stream" }));
@@ -523,7 +533,8 @@ async function handleQuote(req: NextRequest): Promise<NextResponse> {
  * once, each upload retried -- and the legacy URL. A file that cannot be saved
  * after every attempt is named on the order's trail, as before; staff ask the
  * customer for it. The group is found once, after the uploads, and only if a
- * file was saved, as before.
+ * file was saved, as before. Then (2026-11-24, item 7a) the hold on Help Scout
+ * released and the request sent on, as a claim is (settleClaim).
  */
 async function settleQuote(
   orderId: string,
@@ -613,4 +624,12 @@ async function settleQuote(
       kind: "customer_upload",
     });
   }
+
+  // === Then Help Scout (2026-11-24, item 7a) ===
+  // Only a `pending` job carries the hold: a `skipped` one (no email) is left
+  // as it is, and pushQuotes leases only what is pending.
+  const { error: releaseError } = await supabase.from("orders")
+    .update({ helpscout_leased_at: null }).eq("id", orderId).eq("helpscout_state", "pending");
+  if (releaseError) console.error(`[quote-form] ${orderId}: the Help Scout hold not released (${releaseError.message}); the retry job sends it within 25 minutes`);
+  await pushQuotes({ id: orderId });
 }

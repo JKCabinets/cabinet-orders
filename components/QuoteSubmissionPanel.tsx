@@ -24,33 +24,15 @@
  *
  * Every shape is tolerated, as before: a null column, a string, no choices,
  * keys without labels (the key shows), numbers among labels, files_meta as text.
+ * (2026-11-24, item 7a) The reading is lib/quoteSubmission's now, shared with
+ * the Help Scout conversation; and the header says where the request is in
+ * Help Scout -- the claims card's words.
  */
 import { useState } from "react";
 import { ClipboardList, FileText, Image as ImageIcon, File as FileIcon } from "lucide-react";
 import type { Order } from "@/lib/data";
 import { useAttachments, downloadAttachment } from "@/lib/attachments";
-
-type Choice = { key?: unknown; label?: unknown } | null | undefined;
-type MultiChoice = { keys?: unknown; labels?: unknown } | null | undefined;
-
-const one = (c: Choice): string => {
-  if (!c || typeof c !== "object") return "";
-  const label = typeof c.label === "string" ? c.label.trim() : "";
-  const key = typeof c.key === "string" ? c.key.trim() : "";
-  return label || key;
-};
-
-const many = (c: MultiChoice): string[] => {
-  if (!c || typeof c !== "object") return [];
-  const labels = Array.isArray(c.labels) ? c.labels : [];
-  const keys = Array.isArray(c.keys) ? c.keys : [];
-  const source = labels.length ? labels : keys;
-  return source.filter((v): v is string => typeof v === "string" && v.trim() !== "");
-};
-
-const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-
-type SentFile = { name: string; kind: string };
+import { readQuoteSubmission, type SentFile } from "@/lib/quoteSubmission";
 
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-cream/45 mb-1.5";
 const CHIP = "px-2.5 py-0.5 rounded-full text-[11px] bg-white/5 border border-white/12 text-cream/80";
@@ -61,38 +43,17 @@ export function QuoteSubmissionPanel({ order }: { order: Order }) {
   const [full, setFull] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
 
-  const raw = order.quote_submission;
-  if (!raw || typeof raw !== "object") return null;
-  const doc = raw as Record<string, Record<string, unknown> | unknown>;
-  const choices = (doc.choices ?? {}) as Record<string, unknown>;
-  const body = (doc.text ?? {}) as Record<string, unknown>;
-
-  const styles = many(choices.door_style as MultiChoice);
-  const colors = many(choices.color as MultiChoice);
-  const rooms = many(choices.rooms as MultiChoice);
-  const budget = one(choices.budget as Choice);
-  const projectType = one(choices.project_type as Choice);
-  const homeType = one(choices.home_type as Choice);
-  const timeline = one(choices.timeline as Choice);
-  const wantsDesignHelp = text(choices.design_assistance) === "yes";
-  const notes = text(body.notes);
-  const finishNotes = text(body.finish_notes);
-  const files: SentFile[] = (Array.isArray(doc.files_meta) ? doc.files_meta : [])
-    .map((f) => (f && typeof f === "object" ? { name: text((f as Record<string, unknown>).name), kind: text((f as Record<string, unknown>).kind) } : { name: "", kind: "" }))
-    .filter((f) => f.name !== "");
+  const q = readQuoteSubmission(order.quote_submission);
+  if (!q) return null;
+  const {
+    styles, colors, rooms, budget, projectType, homeType, timeline, wantsDesignHelp,
+    notes, finishNotes, files, contactName, phone, email, address, submitted,
+  } = q;
   const inspiration = files.filter((f) => f.kind === "inspiration");
   const layout = files.filter((f) => f.kind === "layout");
   const otherFiles = files.filter((f) => f.kind !== "inspiration" && f.kind !== "layout");
+  const hs = order.helpscout_state ?? null;
 
-  const customer = (doc.customer ?? {}) as Record<string, unknown>;
-  const project = (doc.project ?? {}) as Record<string, unknown>;
-  const contactName = [text(customer.first_name), text(customer.last_name)].filter(Boolean).join(" ");
-  const phone = text(customer.phone);
-  const email = text(customer.email);
-  const address = text(project.address)
-    || [text(project.street), text(project.city), text(project.state), text(project.zip)].filter(Boolean).join(", ");
-
-  const submitted = text(doc.submitted_at);
   const submittedLabel = submitted
     ? new Date(submitted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Phoenix" })
     : "";
@@ -167,7 +128,29 @@ export function QuoteSubmissionPanel({ order }: { order: Order }) {
           <p className="text-[11px] text-cream/50">
             Information collected from the customer’s website form submission{submittedLabel ? `, ${submittedLabel}` : ""}.
           </p>
+          {/* Where the request is in Help Scout (2026-11-24, item 7a), in the
+              claims card's words. Nothing for a job saved before it. */}
+          {hs === "sent" && order.helpscout_last_error && (
+            <p className="text-[11px] mt-1" style={{ color: "#d4922a" }}>In Help Scout, but: {order.helpscout_last_error}</p>
+          )}
+          {hs === "pending" && (
+            <p className="text-[11px] mt-1" style={{ color: order.helpscout_last_error ? "#d4922a" : "rgba(232,227,218,0.45)" }}>
+              {order.helpscout_last_error
+                ? `Not in Help Scout yet (tried ${order.helpscout_attempts ?? 0} times): ${order.helpscout_last_error}`
+                : "On its way to Help Scout."}
+            </p>
+          )}
+          {hs === "skipped" && (
+            <p className="text-[11px] mt-1" style={{ color: "#d4922a" }}>Not sent to Help Scout: {order.helpscout_last_error || "no reason recorded"}.</p>
+          )}
         </div>
+        {hs === "sent" && (
+          <a href={order.helpscout_url || `https://secure.helpscout.net/conversation/${order.helpscout_conversation_id}`}
+            target="_blank" rel="noopener noreferrer"
+            className="text-[10px] uppercase tracking-wider px-3 py-1 rounded-full transition-all flex-shrink-0 bg-white/5 border border-cream/20 text-cream/75 hover:bg-white/10 hover:text-cream">
+            In Help Scout
+          </a>
+        )}
         <button onClick={() => setFull((v) => !v)} aria-expanded={full}
           className="text-[10px] uppercase tracking-wider px-3 py-1 rounded-full transition-all flex-shrink-0 bg-white/5 border border-cream/20 text-cream/75 hover:bg-white/10 hover:text-cream">
           {full ? "Hide form" : "View Form"}

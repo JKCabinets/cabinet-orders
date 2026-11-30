@@ -3,6 +3,7 @@ import { verifyCronAuth } from "@/lib/cronAuth";
 import { supabase } from "@/lib/supabase";
 import { helpScoutConfigured } from "@/lib/helpscout";
 import { pushClaims, pushClaimNotes } from "@/lib/claimHelpScout";
+import { pushQuotes } from "@/lib/quoteHelpScout";
 
 /**
  * GET /api/cron/helpscout-sync -- every 15 minutes, from the box's crontab
@@ -18,6 +19,10 @@ import { pushClaims, pushClaimNotes } from "@/lib/claimHelpScout";
  * HICCUP. One failed attempt is retried quietly. A claim still unsent after
  * four attempts -- about an hour -- is named in the answer, with the reason
  * Help Scout gave. So is Help Scout not being configured at all.
+ *
+ * (2026-11-24, item 7a) Website quote requests too, after the claims and their
+ * notes: the quote route sends each once its files are stored; this sends any
+ * it did not, and names one still unsent after four attempts, the same way.
  */
 
 const ALARM_AFTER_ATTEMPTS = 4;
@@ -44,7 +49,7 @@ export async function GET(req: NextRequest) {
   }
   if (!helpScoutConfigured()) {
     return NextResponse.json(
-      { ok: false, error: "Help Scout is not configured: HELPSCOUT_APP_ID, HELPSCOUT_APP_SECRET and HELPSCOUT_MAILBOX_ID must all be set. Claims are kept, pending." },
+      { ok: false, error: "Help Scout is not configured: HELPSCOUT_APP_ID, HELPSCOUT_APP_SECRET and HELPSCOUT_MAILBOX_ID must all be set. Claims and quote requests are kept, pending." },
       { status: 500 },
     );
   }
@@ -70,16 +75,29 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: `could not read pending claims: ${error.message}` }, { status: 500 });
   }
 
+  // Website quote requests (2026-11-24, item 7a), and those still unsent after
+  // four attempts. A failed read is red, never "nothing stuck".
+  const quotes = await pushQuotes({ limit: 20 });
+  const { data: stuckQuotes, error: quotesErr } = await supabase
+    .from("orders")
+    .select("id, helpscout_attempts, helpscout_last_error")
+    .eq("helpscout_state", "pending")
+    .gte("helpscout_attempts", ALARM_AFTER_ATTEMPTS);
+
   const detail = {
     sent: results.filter((r) => r.sent).map((r) => r.ref),
     retrying: results.filter((r) => !r.sent).map((r) => ({ ref: r.ref, error: r.error })),
     notes_sent: notes.filter((n) => n.outcome === "sent").map((n) => `${n.order_id} -> ${n.to_stage}`),
     notes_retrying: notes.filter((n) => n.outcome === "failed").map((n) => ({ claim: n.order_id, error: n.error })),
+    quotes_sent: quotes.filter((q) => q.sent).map((q) => q.ref),
+    quotes_retrying: quotes.filter((q) => !q.sent).map((q) => ({ ref: q.ref, error: q.error })),
   };
   const problems = [
     ...(stuck ?? []).map((s) => `${s.ref}: not in Help Scout after ${s.helpscout_attempts} attempts. Last: ${s.helpscout_last_error ?? "no reason recorded"}`),
     ...(stuckNotes ?? []).map((s) => `${s.order_id ?? s.claim_ref}: the ${noteName(s)} not in Help Scout after ${s.attempts} attempts. Last: ${s.last_error ?? "no reason recorded"}`),
     ...(notesErr ? [`Could not read the Help Scout note queue, so stuck notes could not be checked: ${notesErr.message}`] : []),
+    ...(stuckQuotes ?? []).map((s) => `${s.id}: not in Help Scout after ${s.helpscout_attempts} attempts. Last: ${s.helpscout_last_error ?? "no reason recorded"}`),
+    ...(quotesErr ? [`Could not read the pending quote requests, so stuck ones could not be checked: ${quotesErr.message}`] : []),
   ];
   if (problems.length > 0) {
     return NextResponse.json(

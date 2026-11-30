@@ -4,7 +4,9 @@
  * Every customer reply goes through Help Scout (Garrett, 2026-10-01), so each
  * claim the website sends becomes a conversation there -- after the OMS has
  * recorded it, never instead (lib/claimHelpScout.ts says why the order is that
- * way round). This file is the client: credentials, the calls, their errors.
+ * way round) -- and, from 2026-11-24, each quote request (lib/quoteHelpScout.ts).
+ * This file is the client: credentials, the calls, their errors, and the
+ * format both senders write in.
  *
  * ⚠ CLIENT CREDENTIALS, from an app under Your Profile > My Apps, acting as the
  * Help Scout user who created it -- who must stay an active user, or every call
@@ -12,7 +14,7 @@
  * expires or a call answers 401, as Help Scout asks.
  *
  * Configuration -- all three, or Help Scout is "not configured" and nothing is
- * sent (claims stay `pending` and are sent once it is):
+ * sent (claims and quote requests stay `pending` and are sent once it is):
  *   HELPSCOUT_APP_ID, HELPSCOUT_APP_SECRET   secrets, .env.kamal
  *   HELPSCOUT_MAILBOX_ID                     not secret, config/deploy.yml
  */
@@ -43,6 +45,30 @@ function need(): { id: string; secret: string; mailbox: number } {
 
 export function mailboxId(): number {
   return need().mailbox;
+}
+
+// ── The format both senders write in (2026-11-24, item 7a) ──────────────────
+// Moved here from lib/claimHelpScout.ts, word for word, when quote requests
+// became the second sender: one copy, so the two cannot drift apart.
+
+/** Text into a thread or a note, which Help Scout reads as HTML. */
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** Help Scout takes 1 to 40 characters for each, or neither. */
+export function nameParts(full: string): { firstName?: string; lastName?: string } {
+  const words = full.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return {};
+  const first = words[0].slice(0, 40);
+  const last = words.slice(1).join(" ").slice(0, 40);
+  return last ? { firstName: first, lastName: last } : { firstName: first };
+}
+
+/** createdAt without milliseconds, as Help Scout's own examples write it. */
+export function helpScoutTime(t: string): string {
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString().replace(/\.\d{3}Z$/, "Z") : d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 let cached: { token: string; expires: number } | null = null;

@@ -1,6 +1,12 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-11-23 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-11-24 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-11-24 (item 7a, quote requests into Help Scout).** §10: every
+website quote request becomes a Help Scout conversation, tagged
+`quote-request`; §6 and §7: `helpscout-sync` sends them and alarms on one
+stuck, and the health row reads "Claims and quotes to Help Scout"; §5: Help
+Scout's credentials now hold quote requests too.
 
 ⚠ **AMENDED 2026-11-23, later (item 6 bundle 2).** §6: `cron.log` no longer
 holds any check's ping id — `run-cron.sh` logs a ping it could not send by its
@@ -497,7 +503,7 @@ Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 | **`QUOTE_WEBHOOK_SECRET`** | `.env.kamal` | Set 2026-09-24 | A speed bump, not a control (below). Empty, the check is skipped and Turnstile still guards |
 | **`TURNSTILE_SECRET_KEY`** | `.env.kamal` | No expiry | The quote form answers 503; the page offers the phone number |
 | **`TURNSTILE_CLAIMS_SECRET_KEY`** (2026-10-01) | `.env.kamal` | No expiry | The claims form answers 503; the page offers the email route |
-| **`HELPSCOUT_APP_ID`**, **`HELPSCOUT_APP_SECRET`** (2026-10-05) | `.env.kamal` | No expiry. The app acts as the Help Scout user who created it, who must stay active | Claims stay `pending` in the OMS; `helpscout-sync` alarms within the hour; and once phase 2 ships, customer notifications cannot be sent |
+| **`HELPSCOUT_APP_ID`**, **`HELPSCOUT_APP_SECRET`** (2026-10-05) | `.env.kamal` | No expiry. The app acts as the Help Scout user who created it, who must stay active | Claims — and, since 2026-11-24, quote requests — stay `pending` in the OMS; `helpscout-sync` alarms within the hour; and once phase 2 ships, customer notifications cannot be sent |
 | `HELPSCOUT_MAILBOX_ID` (2026-10-05) | `config/deploy.yml` — not secret: `373175`, info@ | — | As above |
 | **`UPSTASH_REDIS_REST_URL` / `_TOKEN`** | `.env.kamal` | — | Rate-limit behaviour unverified |
 
@@ -554,7 +560,8 @@ hostname.
 `lib/publicForms`). The answer comes once the submission is SAVED, inside one
 20 s budget — under kamal-proxy's 30 s, which otherwise answers 504 with no
 CORS — and the files follow it, each upload retried three times. A file still
-not stored is named on the quote's trail or in the claim's Help Scout note, and
+not stored is named on the quote's trail or in the claim's Help Scout note —
+and, since 2026-11-24, in the quote's Help Scout note too — and
 support asks the customer. A `submission_id` already saved — or twenty at once
 — is answered 201 `duplicate: true` with the reference already issued; a save
 that runs long answers 503 `try_again`, which both forms retry once with the
@@ -727,7 +734,8 @@ row beside the Avis check (Garrett).
 The in-app health panel groups every check into a named row (2026-10-20):
 Shopify ingest, Catalog sync (the Avis and, since 2026-11-04, the Shopify
 catalogue syncs), Scheduled jobs, Shopify fulfilment (since 2026-11-02 — this
-list lacked it), Claims to Help Scout, and
+list lacked it), Claims to Help Scout ("Claims and quotes to Help Scout" since
+2026-11-24), and
 **Deploys** (`registry-token`). The list that ignored the seven strays by name
 (`IGNORED_CHECKS`) went with them; a genuinely NEW check, ungrouped, lands in
 "Other checks", as it should.
@@ -739,7 +747,7 @@ list lacked it), Claims to Help Scout, and
 | `production-complete` | In production → At cross dock |
 | `teams-digest` | Posts the morning briefing card to Teams — enabled 2026-10-21 |
 | **`jk-webhook-health`** | **Shopify ingestion** — added 2026-08-20; skips cancelled orders since 2026-10-13; a refused Shopify answer is red since 2026-11-05 (item 5 part 4 — it read as "no orders", green) |
-| **`helpscout-sync`** | **Website claims reaching Help Scout**, every 15 minutes; fails when a claim is unsent after four attempts; since 2026-10-07 also sends a claim's progress notes, and fails when one is unsent after four attempts — added 2026-10-05 |
+| **`helpscout-sync`** | **Website claims reaching Help Scout**, every 15 minutes; fails when a claim is unsent after four attempts; since 2026-10-07 also sends a claim's progress notes, and fails when one is unsent after four attempts; since 2026-11-24 also website quote requests, and fails when one is unsent after four attempts or the pending ones cannot be read — added 2026-10-05 |
 | **`registry-token`** | **The GHCR registry token** — Mondays 15:00 UTC, `check-registry-token.sh`; fails 14 days before it expires |
 | **`cabinet-fulfilment`** | **Cabinet lines marked shipped in Shopify** (feature 9 phase 1, from its deploy) — daily 15:00 UTC; fails when Shopify refuses or cannot be read, a line cannot be found, a skip cannot be recorded, or the run runs out of time |
 
@@ -803,7 +811,7 @@ the reason — previously `curl -f` discarded it and logged only `error: 500`.
 | 10:00 daily | 3:00am | `sync-shopify-catalog` | Item 5 part 2 (2026-11-04, from its deploy): every variant Shopify has, read whole over GraphQL before anything is written; the rest marked removed, the colours judged — what the admin page's "Sync SKUs" runs. Catches a product deleted in Shopify: no deletion webhook is subscribed. Before cabinet-fulfilment, whose vendor lookups read the catalogue. |
 | 14:00 weekdays | 7:00am | `teams-digest` | Posts the morning briefing card to Teams — see below |
 | **hourly at :20** | | **`webhook-health`** | **Reconciles Shopify's orders against the OMS, both ways** — since 2026-10-19 also every held purchase against Shopify |
-| every 15 min | | `helpscout-sync` | Website claims, and each claim's progress notes, to Help Scout (§6) |
+| every 15 min | | `helpscout-sync` | Website claims, and each claim's progress notes, to Help Scout (§6); website quote requests too, since 2026-11-24 |
 | 15:00 Mondays | 8:00am | `check-registry-token.sh` | The registry token: alarms 14 days before it expires (§6). A script, not a route |
 | 15:00 daily | 8:00am | `cabinet-fulfilment` | Feature 9 phase 1 (built 2026-11-02, from its deploy): marks each vendor's cabinet lines fulfilled in Shopify on their ship date, and each backordered line on its own, so Shopify emails the customer. After production-complete. |
 
@@ -1278,6 +1286,16 @@ Scout outage cannot cost a claim. It is built to the website's specification so
 the website's own Help Scout workflow can send the customer's confirmation —
 tag `oms-claim`, one reply per conversation. The OMS still sends no email
 itself.
+
+**SINCE 2026-11-24 EVERY WEBSITE QUOTE REQUEST DOES TOO** (the website team's
+ask, 2026-11-09; Garrett, 2026-11-30; item 7a): saved first, then sent, as a
+claim is — tag `quote-request`, which the website's Custom Quote Request view
+shows alone; subject `Quote request received, reference QUO-…`; the customer's
+files attached; no auto reply. Only requests from the deploy on: the jobs saved
+before stay as they are. A request without an email is not sent, and the job
+says so. A quote job deleted in the OMS leaves its conversation as it is — the
+customer's correspondence is Help Scout's. (OMS-STATE: "Every quote request
+becomes a Help Scout conversation".)
 
 **A CUSTOMER'S CLAIM IS CLAIMED LIKE AN ORDER** (Garrett, 2026-10-06): "Once
 claimed, the order is locked to that person to avoid duplicate communication

@@ -4,7 +4,12 @@ import {
   addNote, createConversation, customerThreadId, findConversationByRef, getConversation,
   helpScoutConfigured, HelpScoutError, mailboxId, setStatus, setSubject, setTags, uploadAttachment,
   type Conversation,
+  // The format, shared with the quote sender since 2026-11-24 (item 7a); under
+  // the names this file has always used.
+  escapeHtml as esc, nameParts, helpScoutTime as isoSeconds,
 } from "@/lib/helpscout";
+
+export { nameParts };
 
 /**
  * A recorded claim, sent to Help Scout as a conversation (2026-10-05).
@@ -62,19 +67,6 @@ export interface ClaimToSend {
   source?: string | null;
   entered_by?: string | null;
   email_conversation_id?: number | null;
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/** Help Scout takes 1 to 40 characters for each, or neither. */
-export function nameParts(full: string): { firstName?: string; lastName?: string } {
-  const words = full.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return {};
-  const first = words[0].slice(0, 40);
-  const last = words.slice(1).join(" ").slice(0, 40);
-  return last ? { firstName: first, lastName: last } : { firstName: first };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -145,12 +137,6 @@ export function claimNoteHtml(c: ClaimToSend): string {
     parts.push("Flagged by the spam check: sent within two seconds of the page opening.");
   }
   return parts.map((p) => `<p>${p}</p>`).join("\n");
-}
-
-/** createdAt without milliseconds, as Help Scout's own examples write it. */
-function isoSeconds(t: string): string {
-  const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString().replace(/\.\d{3}Z$/, "Z") : d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export function conversationPayload(c: ClaimToSend): Record<string, unknown> {
