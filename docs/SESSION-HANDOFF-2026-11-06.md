@@ -5,9 +5,10 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-11-23** by the 2026-11-10/23 session: §4 items 1–4 done, items 8, 9, 10
+2026-11-24** by the 2026-11-10/24 session: §4 items 1–4 done, items 8, 9, 10
 and 12 designed, built and LIVE, item 11 done in part, item 6's three
-bundles designed, built and LIVE (§6), the catalogue sync's one red (§6.4).
+bundles designed, built and LIVE, item 7a designed (§6), the catalogue sync's
+one red (§6.4).
 
 ## 0. A new session, first
 
@@ -25,14 +26,15 @@ bundles designed, built and LIVE (§6), the catalogue sync's one red (§6.4).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 6 bundle 3 live (2026-11-23)"*, `HEAD~1` `0e1e4b2` *"Item 6, bundle 3:
-one rule everywhere (2026-11-23)"* (deployed), `HEAD~2` `9e29196` *"Docs:
-item 6 bundle 3 designed (2026-11-23)"*, `HEAD~3` `ec1c8da` *"Docs: item 6
-bundle 2 live (2026-11-23)"*, `HEAD~4` `0a80482` *"Item 6, bundle 2: the
-quiet admin and ops failures (2026-11-23)"* (deployed), `HEAD~5` `3b4d058`
-*"Docs: item 6 bundle 2 designed (2026-11-23)"*, `HEAD~6` `b648f61` *"Docs:
-item 6 bundle 1 live (2026-11-23)"*, `HEAD~7` `bb297fc` *"Item 6, bundle 1:
-what staff screens show wrong (2026-11-23)"* (deployed), `HEAD~8` `1a495a7`
+item 7a designed (2026-11-24)"*, `HEAD~1` `52fb37a` *"Docs: item 6 bundle 3
+live (2026-11-23)"*, `HEAD~2` `0e1e4b2` *"Item 6, bundle 3:
+one rule everywhere (2026-11-23)"* (deployed), `HEAD~3` `9e29196` *"Docs:
+item 6 bundle 3 designed (2026-11-23)"*, `HEAD~4` `ec1c8da` *"Docs: item 6
+bundle 2 live (2026-11-23)"*, `HEAD~5` `0a80482` *"Item 6, bundle 2: the
+quiet admin and ops failures (2026-11-23)"* (deployed), `HEAD~6` `3b4d058`
+*"Docs: item 6 bundle 2 designed (2026-11-23)"*, `HEAD~7` `b648f61` *"Docs:
+item 6 bundle 1 live (2026-11-23)"*, `HEAD~8` `bb297fc` *"Item 6, bundle 1:
+what staff screens show wrong (2026-11-23)"* (deployed), `HEAD~9` `1a495a7`
 *"Docs: item 6 bundle 1 designed (2026-11-23)"*. **The next chain
 checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
 `0e1e4b2`, item 6's third bundle** (§6.17); against this docs `HEAD` the
@@ -195,7 +197,7 @@ migration probed, transcribed and proven first.
      (§6.9). ✅ **11 DONE IN PART** — designed 2026-11-23 (§6.10); A and E
      done, B and C (the test restores) declined for now, D not run (§6.11).
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
-     §6.17); 13 and 14 open.
+     §6.17); 7a (quote requests) DESIGNED 2026-11-24 (§6.18); 13 and 14 open.
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -309,7 +311,7 @@ migration probed, transcribed and proven first.
      create a Help Scout conversation for each, as it does for claims, tagged
      exactly `quote-request` (the Custom Quote Request view shows only
      those), and to tell them when a test quote can confirm it. **An OMS
-     feature, to design.**
+     feature, to design.** Item 7a: **DESIGNED 2026-11-24 (§6.18).**
    - **The shipping confirmation:** Shopify has no on/off switch — it is sent
      whenever a fulfilment is created with the customer notified (OPERATIONS
      §8, corrected). Garrett: tested in the last session — the email arrived
@@ -331,7 +333,7 @@ handoffs — each session's decisions; item 5's are in
 `SESSION-HANDOFF-2026-11-03.md` §6.3, and the 2026-11-10/18 session's in §6
 below. One fact, one home.
 
-## 6. 2026-11-10 to 11-23 — this session's designs and results
+## 6. 2026-11-10 to 11-24 — this session's designs and results
 
 Items 1 to 4 of §4: done and recorded there (`8ffab24`). Items 8 and 9 of the
 11-03 list (§4 item 5): designed below, each agreed by Garrett and committed
@@ -343,8 +345,8 @@ before any code (`3eab9e5`); built together, one commit each, one deploy, item
 live (§6.9), item 11's design, with its read-only part's facts (§6.10), and
 item 11 as done (§6.11), item 6's first bundle's design (§6.12), that
 bundle as built and live (§6.13), the second bundle's design (§6.14), that
-bundle as built and live (§6.15), the third bundle's design (§6.16), and
-that bundle as built and live (§6.17).
+bundle as built and live (§6.15), the third bundle's design (§6.16),
+that bundle as built and live (§6.17), and item 7a's design (§6.18).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -1374,3 +1376,136 @@ each changed file; the patch on box-shaped trees.
   screen.
 - **The harness:** `harness-2026-11-23c.tar.gz` (sha256 `4cd5c85f…`) carries
   items 10, 12 and the three bundles' files (§0).
+
+### 6.18 Item 7a — quote requests into Help Scout: the design (2026-11-24)
+
+Garrett chose 7a (*"Lets do 7a next"*). The ask (§4 item 7, the website team,
+2026-11-09): the OMS creates a Help Scout conversation for each quote request,
+as it does for claims, tagged exactly `quote-request` — the Custom Quote
+Request view shows only those — and tells them when a test quote can confirm
+it. Today nothing sends a quote anywhere: the job is saved at New on Custom
+Orders, and that is all.
+
+**Read whole** (box pins at `52fb37a`):
+`app/api/webhooks/quote-form/route.ts` `857d54bb…`, `lib/helpscout.ts`
+`01d4ad55…`, `lib/claimHelpScout.ts` `5e285ad8…`,
+`app/api/cron/helpscout-sync/route.ts` `fa4d79cd…`,
+`app/api/health-summary/route.ts` `dfaca455…`, `lib/data.ts` `9c01bbb4…`,
+`components/QuoteSubmissionPanel.tsx` `df6007e5…`,
+`docs/OMS-STATE-2026-08-26.md` `bc02d396…`, `docs/OPERATIONS-2026-08-26.md`
+`9df622f6…`; and, for how claims do it, `app/api/public/claims/route.ts`
+`fded5052…`, `lib/publicForms.ts` `e8e07723…`, `lib/helpscoutLinks.ts`
+`c18dab33…`, `components/ClaimDrafts.tsx` `2caa88ee…`,
+`migrations/2026-10-05-claim-helpscout.sql` `f48419d8…`,
+`scripts/cron/crontab` `2b2e7e3a…` (unchanged by this).
+
+**The design — claims' path, as it stands, for quotes:**
+
+1. **The OMS first, then Help Scout.** The job is saved exactly as now (the
+   answer to the form, its fields, its 201, unchanged), and from the same
+   insert it carries `helpscout_state = 'pending'` with its lease held. After
+   the answer, once its files are stored (`settleQuote`, as now), the lease is
+   released and the job sent. Help Scout down, slow or not configured: the
+   job is already saved, waits `pending`, and the 15-minute job sends it.
+2. **The conversation** (the claims' shape, which the website built its
+   workflow on): tag `quote-request`, on these and no others; subject
+   **`Quote request received, reference QUO-1793816226246`** (question 1);
+   the customer — the form's email, first and last name — as the
+   conversation's customer, type `email`, status active, created at the time
+   the request arrived; no auto reply (the inbox's own would be a second
+   email; a confirmation, if any, is the website's workflow, as for claims).
+3. **The first thread** — the customer may read it, so the form's words and
+   plain punctuation: their own message ("No message given." if none), then
+   one line each, only where answered: Project type, Home type, Rooms, Door
+   styles, Colors, Finish notes, Budget, Timeline, Design help, Address,
+   Phone, Reference. The labels the customer read (`$10,000 to $25,000`,
+   never `10k_25k`), read by ONE function, `lib/quoteSubmission` — the
+   Submitted Website Preferences panel moves onto it, its screen unchanged.
+4. **The files** the customer sent attached to that thread, as claims'
+   photos are (question 2). One Help Scout refuses (its limit is reported as
+   under 10 MB a file; the form allows 10) is named on the job — "In Help
+   Scout, but: …" — and stays in the OMS, as a claim's photo does.
+5. **An internal note** for the team: "From the OMS: quote request
+   QUO-…, under Custom Orders at https://www.ordersjkcabinets2you.com/custom."
+   A file the form listed that never reached the job (the panel's own test:
+   named in the submission, not among its customer uploads) is named, with
+   "ask the customer to send it again".
+6. **Never two conversations for one quote.** A sender gets a job only through
+   `quote_helpscout_lease()` (the claims' lease, for `orders`), and searches
+   the inbox for the reference before creating anything; a retried form
+   submission is the same job (its `submission_id`, as now), so it is never
+   sent twice either.
+7. **No email, no conversation.** A request without an email is saved
+   `skipped` with that reason, and the job says so; Help Scout cannot make a
+   customer conversation without one.
+8. **What staff see** — on the job, in the Submitted Website Preferences
+   panel's header: **In Help Scout** (a pill, the conversation), "On its way
+   to Help Scout.", "Not in Help Scout yet (tried 3 times): …" in amber, or
+   "Not sent to Help Scout: the request has no email address." The claims
+   card's words.
+9. **The alarm**: `helpscout-sync` sends pending quotes after claims and their
+   notes, and goes red when one is still unsent after four attempts — "QUO-…:
+   not in Help Scout after 4 attempts. Last: …" — as for a claim. A failed
+   read of the queue is red too, never "nothing stuck". The health row reads
+   **"Claims and quotes to Help Scout"**. No new check, no crontab change.
+10. **Only from the deploy on.** Quote jobs already saved stay as they are,
+    never sent (question 3).
+11. **A quote job deleted in the OMS** leaves its conversation as it is —
+    the customer's correspondence is Help Scout's (question 4).
+
+**Where the state lives — seven columns on `orders`**, as `claim_submissions`
+has them: `helpscout_state` (`pending` / `sent` / `skipped`, NULL on every
+other row), `helpscout_conversation_id`, `helpscout_url`,
+`helpscout_attempts`, `helpscout_last_error`, `helpscout_leased_at`,
+`helpscout_sent_at`. On `orders` rather than a table of its own because the
+job's own insert then queues it — no moment where a saved quote is not
+queued — and the panel reads them live like every other field (`shapeOrder`
+maps them, the lesson of §3 in OMS-STATE). The database holds the rules:
+only a custom job carries a state; `sent` exactly when there is a
+conversation. `quote_helpscout_lease()` is `service_role`'s only. The
+migration, `migrations/2026-11-24-quote-helpscout.sql`, is idempotent and
+DROP-free, ends with a check, and **is run in Supabase's SQL editor BEFORE the
+deploy**: the new route writes the columns, so without them every quote would
+fail to save. The code deployed now ignores them.
+
+**The code** — new: `lib/quoteHelpScout.ts` (the conversation, the send,
+`pushQuotes`), `lib/quoteSubmission.ts` (the one reading of a submission),
+the migration. Changed: the quote route (the insert's three fields;
+`settleQuote` releases and sends), `helpscout-sync` (quotes, the alarm),
+`health-summary` (the row's words), `lib/data` (`Order` and `shapeOrder`),
+`QuoteSubmissionPanel` (onto `lib/quoteSubmission`; the Help Scout line),
+`lib/helpscout` (takes `nameParts`, the time format and the escape from
+`lib/claimHelpScout`, which imports them — one copy for both senders).
+Docs: OMS-STATE (the quote's Help Scout paragraph, under "A quote submission
+is the customer's request"), OPERATIONS (§5's Help Scout symptom, §6's check
+and health row, §7's job, §10 the decision), this file.
+
+**The proof**, the deployed code as the control: the real quote route on the
+sandbox's PostgreSQL with the migration, Help Scout stood in at its address —
+the 201 and the saved job unchanged; the exact conversation, thread, note and
+files; Help Scout refusing (pending, then the real `helpscout-sync` sending
+it, then red after four); an attempt that died before recording (found, not
+repeated); a retried submission (one conversation); no email (skipped, never
+sent); the honeypot and the two-second check (nothing saved, nothing sent, as
+now); Help Scout not configured (pending). The claims' conversations and notes
+byte for byte as the deployed code's. The panel's screen unchanged for every
+submission shape, and its four Help Scout lines. The migration twice; its
+rules refusing; two senders leasing at once, each job once. The typecheck
+with a planted error in each changed file; the patch on box-shaped trees.
+
+**Live**: the migration (its check line), then the deploy; then a test quote
+from the live form with your own email — the conversation in the Custom
+Quote Request view, tagged `quote-request`, the job showing **In Help
+Scout**. Then the website team is told it can be confirmed.
+
+**Questions:**
+1. **The subject** — `Quote request received, reference QUO-1793816226246`
+   (recommended: the claims' pattern; the reference is what finds the job in
+   the OMS and what lets a retry find its conversation), or another wording?
+   The customer sees it on every reply.
+2. **The files in Help Scout too** (recommended, as claims' photos: whoever
+   answers sees the drawings), or left in the OMS, the note saying how many?
+3. **Quotes already saved** — none sent (recommended: some are tests, and a
+   conversation may set off the website's workflow), or send them?
+4. **A deleted quote job** — leave its conversation (recommended), or add a
+   note and close it, as a deleted claim's was?
