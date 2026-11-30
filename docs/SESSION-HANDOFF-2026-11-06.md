@@ -7,8 +7,8 @@ and 4c, each deployed and checked live. Item 5's record is in
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
 2026-11-30** by the 2026-11-10/30 session: §4 items 1–4 done, items 8, 9, 10
 and 12 designed, built and LIVE, item 11 done in part, item 6's three
-bundles and item 7a designed, built and LIVE (§6), the catalogue sync's one
-red (§6.4).
+bundles and item 7a designed, built and LIVE, items 7b and 13 designed (§6),
+the catalogue sync's one red (§6.4).
 
 ## 0. A new session, first
 
@@ -26,18 +26,18 @@ red (§6.4).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 7a live (2026-11-30)"*, `HEAD~1` `3636ed5` *"Item 7a: quote requests
-into Help Scout (2026-11-24)"* (deployed), `HEAD~2` `420ff9c` *"Docs: item 7a
-designed (2026-11-24)"*, `HEAD~3` `52fb37a` *"Docs: item 6 bundle 3
-live (2026-11-23)"*, `HEAD~4` `0e1e4b2` *"Item 6, bundle 3:
-one rule everywhere (2026-11-23)"* (deployed), `HEAD~5` `9e29196` *"Docs:
-item 6 bundle 3 designed (2026-11-23)"*, `HEAD~6` `ec1c8da` *"Docs: item 6
-bundle 2 live (2026-11-23)"*, `HEAD~7` `0a80482` *"Item 6, bundle 2: the
-quiet admin and ops failures (2026-11-23)"* (deployed), `HEAD~8` `3b4d058`
-*"Docs: item 6 bundle 2 designed (2026-11-23)"*, `HEAD~9` `b648f61` *"Docs:
-item 6 bundle 1 live (2026-11-23)"*, `HEAD~10` `bb297fc` *"Item 6, bundle 1:
-what staff screens show wrong (2026-11-23)"* (deployed), `HEAD~11` `1a495a7`
-*"Docs: item 6 bundle 1 designed (2026-11-23)"*. **The next chain
+items 7b and 13 designed (2026-11-30)"*, `HEAD~1` `360bd31` *"Docs: item 7a
+live (2026-11-30)"*, `HEAD~2` `3636ed5` *"Item 7a: quote requests into Help
+Scout (2026-11-24)"* (deployed), `HEAD~3` `420ff9c` *"Docs: item 7a designed
+(2026-11-24)"*, `HEAD~4` `52fb37a` *"Docs: item 6 bundle 3 live
+(2026-11-23)"*, `HEAD~5` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
+(2026-11-23)"* (deployed), `HEAD~6` `9e29196` *"Docs: item 6 bundle 3
+designed (2026-11-23)"*, `HEAD~7` `ec1c8da` *"Docs: item 6 bundle 2 live
+(2026-11-23)"*, `HEAD~8` `0a80482` *"Item 6, bundle 2: the quiet admin and
+ops failures (2026-11-23)"* (deployed), `HEAD~9` `3b4d058` *"Docs: item 6
+bundle 2 designed (2026-11-23)"*, `HEAD~10` `b648f61` *"Docs: item 6 bundle 1
+live (2026-11-23)"*, `HEAD~11` `bb297fc` *"Item 6, bundle 1: what staff
+screens show wrong (2026-11-23)"* (deployed). **The next chain
 checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
 `3636ed5`, item 7a** (§6.19); against this docs `HEAD` the
 image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
@@ -202,14 +202,16 @@ migration probed, transcribed and proven first.
      done, B and C (the test restores) declined for now, D not run (§6.11).
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
-     2026-11-30 (§6.19); 7b (holding risky orders), 13 and 14 open.
+     2026-11-30 (§6.19); 7b (holding risky orders) and 13 DESIGNED
+     2026-11-30 (§6.20); 14 open.
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
      105, 112) — so no screen can tell "waiting" from "failed", and no
      wording fixes that: item 12's rows stay as drawn until the modal is
      reopened. Garrett: *"the hook exposes a failed state, so the band can
-     say "couldn't check — reopen the order""*. Its own item, to design. ⚠
+     say "couldn't check — reopen the order""*. **DESIGNED 2026-11-30
+     (§6.20).** ⚠
      Not every missing answer is a failure: the hook asks only about cabinet
      groups not archived (line 82), so an archived group is never asked.
    - **14. The stored files have no backup** (Garrett, 2026-11-23, item 11:
@@ -329,7 +331,8 @@ migration probed, transcribed and proven first.
      medium or high and shows it, but does not stop the order. Production
      starts in the OMS, so the hold belongs there, from that rating (they
      offered a tag if easier). Garrett: *"Okay, that sounds good"*. **An OMS
-     feature, to design** — beside the payment hold.
+     feature, to design** — beside the payment hold. Item 7b: **DESIGNED
+     2026-11-30 (§6.20).**
 
 ## 5. Where each fact lives
 
@@ -353,8 +356,8 @@ live (§6.9), item 11's design, with its read-only part's facts (§6.10), and
 item 11 as done (§6.11), item 6's first bundle's design (§6.12), that
 bundle as built and live (§6.13), the second bundle's design (§6.14), that
 bundle as built and live (§6.15), the third bundle's design (§6.16),
-that bundle as built and live (§6.17), item 7a's design (§6.18), and item
-7a as built and live (§6.19).
+that bundle as built and live (§6.17), item 7a's design (§6.18), item 7a as
+built and live (§6.19), and items 7b and 13's design (§6.20).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -1620,3 +1623,210 @@ Scout**. Then the website team is told it can be confirmed.
   told it can be confirmed (§4 item 7).
 - **The harness:** `harness-2026-11-30.tar.gz` (sha256 `8a51a853…`) carries
   items 10, 12, item 6's bundles and item 7a's files (§0).
+
+### 6.20 Items 7b and 13 — a fraud hold; a failed check said: the design (2026-11-30)
+
+Garrett chose both (*"Lets do 7b and 13 next"*). **7b** (§4 item 7, the
+website team, 2026-11-09): Shopify rates every order's fraud risk and shows
+it, but stops nothing; production starts in the OMS, so the hold belongs
+there, from that rating, beside the payment hold (Garrett: *"Okay, that
+sounds good"*). The tag they offered is not needed: the OMS reads Shopify's own
+verdict. **13** (§4 item 5): the enrichment hook hides a failed request
+(Garrett: *"the hook exposes a failed state, so the band can say "couldn't
+check — reopen the order""*).
+
+**Read whole** (box pins at `360bd31`): `lib/useOrderEnrichment.ts`
+`c3555da9`, `app/api/orders/enrichment/route.ts` `a5c75d43`,
+`components/NextActionPanel.tsx` `783add05`, `components/OrderModal.tsx`
+`93404e74`, `app/work/WorkClient.tsx` `160b3343`, `app/work/page.tsx`
+`c3f353c7`, `app/dashboard/DashboardClient.tsx` `2ecc830f`,
+`app/projects/ProjectsClient.tsx` `7518a4db`, `lib/attention.ts` `106489fb`,
+`lib/data.ts` `6baa2206`, `lib/store.tsx` `e558f477`, `lib/autoAdvance.ts`
+`0db56835`, `lib/archived.ts` `0935b45b`, `lib/shopify.ts` `854217b9`,
+`app/api/orders/[id]/route.ts` `7b7699ba`, `app/api/orders/[id]/export/route.ts`
+`cd30bf7e`, `app/api/orders/bulk/route.ts` `997b6ee6`,
+`app/api/shopify/webhook/route.ts` `4bd0ba90`,
+`app/api/shopify/webhooks/route.ts` `6c07de5e`,
+`app/api/cron/webhook-health/route.ts` `ad171966`,
+`app/api/cron/production-complete/route.ts` `882f5dc9`,
+`app/api/cron/cabinet-fulfilment/route.ts` `f1c671ec`,
+`docs/OMS-STATE-2026-08-26.md` `a0056e98`, `docs/OPERATIONS-2026-08-26.md`
+`37bbb6f9`. **In part, for their facts:** `lib/requirements` (the
+enrichment's shape), `lib/vendorLookup` (`prefetchVendorMaps`),
+`lib/useRealtimeOrders` and `app/api/projects/route.ts` (a purchase's columns
+reach the browser whole), `lib/shipDates` (`dueShipChecks`' held flag), the
+public lookup (its column list). **Shopify's 2026-10 reference** (read
+2026-11-30): `Order.risk` — `recommendation` ACCEPT / INVESTIGATE / CANCEL /
+NONE, `assessments[].riskLevel` HIGH / MEDIUM / LOW / NONE / PENDING,
+`read_orders`; the topic `ORDERS_RISK_ASSESSMENT_CHANGED` (*"Triggers when a
+new risk assessment is available on the order"*, `read_orders`), whose payload
+carries `order_id`, `admin_graphql_api_order_id`, `risk_level`,
+`provider_id`, `provider_title`, `created_at` — and no `id`; Shopify's
+analysis *"typically happens immediately, but in rare cases it can take a
+few minutes"*.
+
+**Found:**
+- **Nothing in the OMS reads the risk** — not the webhook, not a query.
+- **Production starts BEFORE the stage moves.** The designer pulls the vendor
+  PDF at New — the header's pills, once claimed (`OrderModal` lines
+  1171–1192) — and enters it in the manufacturer's system (OPERATIONS §1);
+  New → Entered records it afterwards. A hold on the stage alone would come
+  after the order was placed.
+- **The refund hold — the model — stops only a stage sent in the request**
+  (the order route, lines 413–464). The tracking number that ships a sample
+  or hardware group (lines 571–594) and the start date that starts cabinets'
+  production (lines 766–785) go through it; the vendor PDF never asks; and
+  the band offers its move beside an active hold, so the server's 409 comes
+  back as "Could not move to …".
+- **The risk delivery has no `id`**: the handler's order-id check (line 616)
+  would answer it 400 before any topic is read.
+- **13, three ways a failure passes for an answer:** the hook keeps its last
+  answer when a later request fails (line 105, `if (!res.ok) return;`) — after
+  an upload, the stale one says the line is missing; a request that never
+  answers is waited on forever (no time limit); and the enrichment route
+  answers 200 when its acknowledgment or attachment read fails (lines 99–119,
+  neither error read) — every line "missing", the reasons invented, which the
+  hook's own header forbids.
+
+**The design — 7b, a fraud hold beside the refund hold:**
+1. **Shopify's own verdict, kept on the purchase.** `projects` gains
+   `risk_recommendation` (`unchecked`, `pending`, `accept`, `investigate`,
+   `cancel`, `none`), `risk_level` (the highest assessment: `high`, `medium`,
+   `low`, `none`, `pending`), `risk_checked_at`, `risk_hold_cleared_for`,
+   `risk_hold_cleared_at`. The verdict: CANCEL → `cancel`; INVESTIGATE →
+   `investigate`; otherwise an assessment still PENDING → `pending`; ACCEPT →
+   `accept`; NONE → `none`. A purchase ingested from the deploy on starts
+   `unchecked`; every one from before stays NULL (question 5).
+2. **How it is read** — a delivery is only the signal, as for products: (a)
+   at `orders/create`, once the project and its groups are saved, Shopify is
+   asked (3 s in all; a failure leaves `unchecked`, the create's answer
+   unchanged); (b) a new subscription, `orders/risk_assessment_changed`,
+   handled before the order-id check: Shopify is asked for that order's
+   verdict — a failed read 500 and logged, so Shopify retries; no project yet,
+   200 and logged (the create's own read, or the sweep, covers it); (c)
+   `webhook-health`, hourly, asks Shopify about every purchase still
+   `unchecked` or `pending`, and goes red on one with no verdict two hours
+   after it arrived. **An answer is written only over an older one**
+   (`risk_checked_at`), never the reverse, whoever reads last. Each change of
+   verdict goes on the purchase's cabinet group's trail — "Shopify's fraud
+   check: medium risk — it recommends investigating. Held until someone
+   acknowledges it." / "… low risk — nothing held."
+3. **The hold** — `riskHoldActive`: `investigate` and `cancel` hold
+   (question 1), and so do `unchecked` and `pending` (question 2); `accept`,
+   `none` and NULL hold nothing. Acknowledged per verdict, as the refund hold
+   is per status: clearing `investigate` leaves a later `cancel` holding.
+4. **What it stops** (question 3) — every forward move of every group of the
+   purchase: the stage (409 `risk_hold`, the sentence), the tracking number
+   that ships a sample or hardware group, the start date that starts
+   production; the overnight production run and the cabinet fulfilment run
+   skip it (`productionAutoAdvanceSkip` → `risk_hold`, with its own skip
+   sentence); the vendor PDF answers 409 with the sentence, and the modal hides
+   its pills. Backward moves, dates, notes and files stay open, as for a
+   refund.
+5. **Acknowledging** (question 4) — on the order, a banner beside the refund
+   banner, its words by verdict: "Shopify recommends cancelling this order —
+   high risk of fraud" / "… investigating this order — medium risk of fraud" /
+   "Shopify's fraud check is still running" / "… has not answered yet"; then
+   "It cannot go ahead until this is acknowledged: no stage moves forward and
+   its vendor PDF is held. Check the order's Fraud analysis in Shopify — the
+   customer too, if need be — then record what you found; it goes in the
+   order's activity against your name." — the last two adding "It clears
+   itself when Shopify answers, usually within minutes." A reason
+   (`acknowledge_risk_hold`), written to the purchase — one covers every group
+   — and to the trail: "Fraud check (investigate) acknowledged by … — …".
+   After, the banner stays, muted: "Acknowledged — it can go ahead. Shopify's
+   verdict still stands; see the activity for who cleared it and why."
+6. **Where staff see it** — the work queue's reason **"Fraud check
+   required"** (high; after the refund's) with its own filter chip, "Fraud
+   check", and through it the dashboard's and the projects page's counts. The
+   band's move waits while either hold is active — "On hold — acknowledge it
+   above to move this on." — instead of offering a move the server refuses.
+   The store resolves the verdict onto every group, as it does the payment
+   status.
+7. **Never a customer's to see**: nothing is written to Shopify; the public
+   lookup names its columns; not on the vendor PDF.
+8. **The subscription**: `POST /api/shopify/webhooks` gains the topic; Garrett
+   runs it once after the deploy, from the browser console, as the storage
+   sweep.
+
+**The design — 13, a failed check said:**
+1. **The hook says where it stands.** `useOrderEnrichmentState(orders)`
+   gives the same `enrich`, a status — waiting, answered or failed — and
+   `retry`; `useOrderEnrichment` stays as it is for every caller that asks only
+   for `enrich`. A row it never asks about (anything but a cabinet group) is
+   never "failed".
+2. **A failed request is a failure**: a refusal, no answer within 20 s, an
+   answer not of its shape — the hook drops its answer (a stale one would say a
+   line is missing just after its upload) and says failed. Nothing invents a
+   reason, as its header promises.
+3. **The enrichment route fails when it cannot read**: an unreadable
+   acknowledgment or attachment list answers 500, never "missing". (The vendor
+   maps' read fails soft, to each line's own vendor — recorded, unchanged.)
+4. **The band** (question 6): the rows stay as drawn — the names and what each
+   needs — the move waits, and under them "Couldn't check — reopen the
+   order." with a **Try again** pill that asks again without closing.
+5. **The queue, the dashboard and the projects page** (question 7): one line
+   above their lists while the check has failed — "Couldn't check
+   acknowledgments and receipts, so those reasons may be missing." — with Try
+   again.
+
+**Not changed:** the refund hold's words and its acknowledgment; bulk (it
+moves no stage); the requirement table; every server answer but those named;
+Shopify's tags and attributes.
+
+**Where it lives.** `migrations/2026-11-30-risk-hold.sql` (new: the five
+columns on `projects`, no default; each value held to its list, an
+acknowledgment's two columns together; idempotent, DROP-free, ending with its
+check; **run in Supabase's SQL editor BEFORE the deploy** — the new webhook
+writes the columns). `lib/shopifyRisk.ts` (new: the read, the verdict, the
+write). Changed for 7b: the webhook and webhooks routes, `webhook-health`, the
+order and export routes, `lib/archived`, `lib/autoAdvance`,
+`production-complete`, `cabinet-fulfilment`, `lib/data`, `lib/store`,
+`lib/attention`, the work page and queue, `OrderModal`, `NextActionPanel`;
+OMS-STATE and OPERATIONS. For 13: `lib/useOrderEnrichment`, the enrichment
+route, `NextActionPanel`, `OrderModal`, the queue, the dashboard, the projects
+page. **Two commits, one deploy**: 7b, then 13 pinned on it — they share
+four files — as items 8 and 9 were.
+
+**The proof**, the deployed code as the control, on the sandbox's PostgreSQL
+with the migration and Shopify stood in: the migration twice and its rules;
+the REAL webhook route — a create answered accept, investigate, pending, slow
+and refused (the order saved alike each time; the verdict as Shopify said it,
+or `unchecked`), the risk delivery before and after its project, refused and
+malformed; the REAL `webhook-health` — a waiting purchase answered and
+recorded, one still pending after two hours red, a bad answer writing
+nothing; the REAL order route — each verdict's refusal, backward moves open,
+one acknowledgment for the purchase, a later `cancel` holding again, the two
+automatic moves refused, an unheld purchase answered as the control; the
+export refused, and otherwise byte-identical; both runs skipping a held
+purchase and the rest identical; the REAL modal — each banner, acknowledging,
+the PDF pills, the band waiting; the queue's reason and chip. For 13: the
+hook answered, refused, timed out, malformed and retried; the band's line and
+Try again; the three lists' line; the route's two failed reads (the control:
+200, every line missing). The typecheck with a planted error in each changed
+file; the patches on box-shaped trees.
+
+**Live:** the migration, the deploy, then the subscription; a test order —
+its verdict on the purchase and the trail line; to see the hold on screen,
+the test purchase set to `investigate` in the SQL editor — the banner, the
+queue, the PDF refused, then the acknowledgment. 13's line shows only when a
+check fails; proven above.
+
+**Questions:**
+1. **Which verdicts hold** — medium and high (recommended: "investigate" is
+   what a hold is for), or high only?
+2. **While Shopify has not answered** — hold (recommended: it clears itself
+   within minutes, and no order is placed that fast), or not?
+3. **What the hold stops** — every forward move, the two automatic ones
+   included, both overnight runs, and the vendor PDF (recommended) — and **the
+   refund hold the same** (recommended: one rule for both holds; today its
+   two automatic moves and the PDF go through it), or the refund hold left as
+   it is?
+4. **Who clears it** — whoever holds the claim, with a reason, recorded, as
+   the refund hold (recommended), or admins only?
+5. **Purchases from before the deploy** — never checked (recommended: the
+   only one is SHO-1079, a test order), or checked by the sweep?
+6. **The band's line** — "Couldn't check — reopen the order." with Try again
+   (recommended), or your words alone?
+7. **The three lists** — the line and Try again (recommended), or the band
+   only?
