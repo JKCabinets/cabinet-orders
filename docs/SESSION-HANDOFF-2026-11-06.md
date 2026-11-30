@@ -5,10 +5,10 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-11-24** by the 2026-11-10/24 session: §4 items 1–4 done, items 8, 9, 10
+2026-11-30** by the 2026-11-10/30 session: §4 items 1–4 done, items 8, 9, 10
 and 12 designed, built and LIVE, item 11 done in part, item 6's three
-bundles designed, built and LIVE, item 7a designed (§6), the catalogue sync's
-one red (§6.4).
+bundles and item 7a designed, built and LIVE (§6), the catalogue sync's one
+red (§6.4).
 
 ## 0. A new session, first
 
@@ -17,28 +17,32 @@ one red (§6.4).
    cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo31.tar.gz HEAD && cd ~ && sha256sum repo31.tar.gz > repo31_tar_gz.sha256
    ```
 2. **Upload** `repo31.tar.gz`, `repo31_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-11-23c.tar.gz` (sha256 `4cd5c85f…`) with its
-   `harness-2026-11-23c_tar_gz.sha256` — it carries items 10, 12 and item 6's
-   three bundles' files (§6.13, §6.15, §6.17). Check both hashes — by VALUE: an upload
+   harness archive `harness-2026-11-30.tar.gz` (sha256 `8a51a853…`) with its
+   `harness-2026-11-30_tar_gz.sha256` — it carries items 10, 12, item 6's
+   three bundles' and item 7a's files (§6.13, §6.15, §6.17, §6.19). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 7a designed (2026-11-24)"*, `HEAD~1` `52fb37a` *"Docs: item 6 bundle 3
-live (2026-11-23)"*, `HEAD~2` `0e1e4b2` *"Item 6, bundle 3:
-one rule everywhere (2026-11-23)"* (deployed), `HEAD~3` `9e29196` *"Docs:
-item 6 bundle 3 designed (2026-11-23)"*, `HEAD~4` `ec1c8da` *"Docs: item 6
-bundle 2 live (2026-11-23)"*, `HEAD~5` `0a80482` *"Item 6, bundle 2: the
-quiet admin and ops failures (2026-11-23)"* (deployed), `HEAD~6` `3b4d058`
-*"Docs: item 6 bundle 2 designed (2026-11-23)"*, `HEAD~7` `b648f61` *"Docs:
-item 6 bundle 1 live (2026-11-23)"*, `HEAD~8` `bb297fc` *"Item 6, bundle 1:
-what staff screens show wrong (2026-11-23)"* (deployed), `HEAD~9` `1a495a7`
+item 7a live (2026-11-30)"*, `HEAD~1` `3636ed5` *"Item 7a: quote requests
+into Help Scout (2026-11-24)"* (deployed), `HEAD~2` `420ff9c` *"Docs: item 7a
+designed (2026-11-24)"*, `HEAD~3` `52fb37a` *"Docs: item 6 bundle 3
+live (2026-11-23)"*, `HEAD~4` `0e1e4b2` *"Item 6, bundle 3:
+one rule everywhere (2026-11-23)"* (deployed), `HEAD~5` `9e29196` *"Docs:
+item 6 bundle 3 designed (2026-11-23)"*, `HEAD~6` `ec1c8da` *"Docs: item 6
+bundle 2 live (2026-11-23)"*, `HEAD~7` `0a80482` *"Item 6, bundle 2: the
+quiet admin and ops failures (2026-11-23)"* (deployed), `HEAD~8` `3b4d058`
+*"Docs: item 6 bundle 2 designed (2026-11-23)"*, `HEAD~9` `b648f61` *"Docs:
+item 6 bundle 1 live (2026-11-23)"*, `HEAD~10` `bb297fc` *"Item 6, bundle 1:
+what staff screens show wrong (2026-11-23)"* (deployed), `HEAD~11` `1a495a7`
 *"Docs: item 6 bundle 1 designed (2026-11-23)"*. **The next chain
 checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
-`0e1e4b2`, item 6's third bundle** (§6.17); against this docs `HEAD` the
-image check reads MISMATCH until the next deploy, by design.
+`3636ed5`, item 7a** (§6.19); against this docs `HEAD` the
+image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
+database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
+2026-11-30 before the deploy, its check line as expected).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -197,7 +201,8 @@ migration probed, transcribed and proven first.
      (§6.9). ✅ **11 DONE IN PART** — designed 2026-11-23 (§6.10); A and E
      done, B and C (the test restores) declined for now, D not run (§6.11).
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
-     §6.17); 7a (quote requests) DESIGNED 2026-11-24 (§6.18); 13 and 14 open.
+     §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
+     2026-11-30 (§6.19); 7b (holding risky orders), 13 and 14 open.
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -311,7 +316,9 @@ migration probed, transcribed and proven first.
      create a Help Scout conversation for each, as it does for claims, tagged
      exactly `quote-request` (the Custom Quote Request view shows only
      those), and to tell them when a test quote can confirm it. **An OMS
-     feature, to design.** Item 7a: **DESIGNED 2026-11-24 (§6.18).**
+     feature, to design.** Item 7a: ✅ **DONE: designed 2026-11-24 (§6.18),
+     built, deployed and LIVE 2026-11-30 (§6.19)** — Garrett's test quote is
+     conversation #68; the website team to be told it can be confirmed.
    - **The shipping confirmation:** Shopify has no on/off switch — it is sent
      whenever a fulfilment is created with the customer notified (OPERATIONS
      §8, corrected). Garrett: tested in the last session — the email arrived
@@ -333,7 +340,7 @@ handoffs — each session's decisions; item 5's are in
 `SESSION-HANDOFF-2026-11-03.md` §6.3, and the 2026-11-10/18 session's in §6
 below. One fact, one home.
 
-## 6. 2026-11-10 to 11-24 — this session's designs and results
+## 6. 2026-11-10 to 11-30 — this session's designs and results
 
 Items 1 to 4 of §4: done and recorded there (`8ffab24`). Items 8 and 9 of the
 11-03 list (§4 item 5): designed below, each agreed by Garrett and committed
@@ -346,7 +353,8 @@ live (§6.9), item 11's design, with its read-only part's facts (§6.10), and
 item 11 as done (§6.11), item 6's first bundle's design (§6.12), that
 bundle as built and live (§6.13), the second bundle's design (§6.14), that
 bundle as built and live (§6.15), the third bundle's design (§6.16),
-that bundle as built and live (§6.17), and item 7a's design (§6.18).
+that bundle as built and live (§6.17), item 7a's design (§6.18), and item
+7a as built and live (§6.19).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -1509,3 +1517,106 @@ Scout**. Then the website team is told it can be confirmed.
    conversation may set off the website's workflow), or send them?
 4. **A deleted quote job** — leave its conversation (recommended), or add a
    note and close it, as a deleted claim's was?
+
+### 6.19 Item 7a — AS BUILT, migrated, deployed, LIVE
+
+- **Answered** (Garrett, 2026-11-30): *"I agree with all your
+  recommendations"* — the subject `Quote request received, reference QUO-…`;
+  the files attached in Help Scout too; quotes saved before not sent; a
+  deleted quote job's conversation left as it is. The design committed as
+  `420ff9c`, its pins checked on the box.
+- **Built as designed** (§6.18), twelve files —
+  `patch_item7a_quote_helpscout_2026-11-24.py`, sha256 `10798905…`; the
+  migration also handed over on its own to paste, `3dbf0fc3…`:
+  1. `migrations/2026-11-24-quote-helpscout.sql` (new): seven `helpscout_`
+     columns on `orders`, the state with no default — every row already there
+     NULL, never sent (its attempts 0); the three rules
+     (`orders_helpscout_state_check`, `orders_helpscout_custom_only`,
+     `orders_helpscout_sent_has_id`, the last
+     with IS NOT DISTINCT FROM so a NULL state cannot pass as unknown);
+     `quote_helpscout_lease()`, `service_role`'s only; ends with its check.
+  2. `lib/quoteHelpScout.ts` (new): the conversation, the send, `pushQuotes`.
+     The address and phone are the JOB's — staff may correct them — with the
+     form's as they arrived where the job has none; the email is the job's too,
+     so a corrected address is the one the next attempt uses.
+  3. `lib/quoteSubmission.ts` (new): the one reading of `quote_submission`,
+     moved from the panel word for word; the panel and the conversation both
+     read it.
+  4. The quote route: the insert's three fields (`pending` with its hold, or
+     `skipped` with "the request has no email address"); `settleQuote`
+     releases the hold and sends, as `settleClaim` does.
+  5. `helpscout-sync`: quotes after claims and their notes; red on one
+     unsent after four attempts, and on a failed read of them.
+  6. `health-summary`: "Claims and quotes to Help Scout". `lib/data`: the five
+     fields the panel reads, mapped. `QuoteSubmissionPanel`: onto
+     `lib/quoteSubmission`; the Help Scout pill and lines. `lib/helpscout`:
+     the escape, the name split and the time format, moved from
+     `lib/claimHelpScout` word for word, which imports them.
+  7. OMS-STATE (after "The request is shown below the record"; the cron
+     table) and OPERATIONS (§5, §6, §7, §10), amended in the same commit.
+- **Proven, 55 checks, ALL PASS** — the box (`420ff9c`) the control, on the
+  sandbox's PostgreSQL: production's schema with the claims tables as
+  production has them, and the migration:
+  - **the migration**, on a database holding an order, an older quote job and
+    a custom job by hand: its check line; run twice, the same; every existing
+    row's data unchanged, `updated_at` included; the rules refusing a state on
+    an ordinary order, an unknown state, `sent` without a conversation, a
+    conversation without `sent`; two senders at once, each job once, the held
+    one not at all; an expired hold handed out again, its attempt counted;
+    `anon` and `authenticated` refused the lease;
+  - **the REAL quote route** with Help Scout stood in at its address: the
+    form's answer, the saved job (every column), its trail and files
+    identical to the control's; one conversation — the subject, the tag, the
+    customer, type `email`, active, no autoReply — the customer's thread in
+    the form's words with `< & "` escaped, both files attached, the note naming
+    the file the form listed that never arrived. The deployed code on the
+    migrated database: nothing sent, nothing called;
+  - **Help Scout down**: the form still answered; the job pending, the reason
+    recorded; two sweeps quiet; the fourth attempt red, naming it and why;
+    Help Scout back, sent, green; one conversation. **An attempt that died
+    before recording**: found by its reference, not by one whose number
+    merely begins with it; nothing created. **A retried submission**: one job,
+    one conversation. **No email**: skipped, never sent. **The honeypot and
+    the two-second check**: nothing saved, nothing sent, as before. **Not
+    configured**: pending, the sweep red saying so. **A file refused**: the
+    rest sent, that one named. **A sweep during the upload**: held; sent once
+    with its file. **A restart before the files**: held ten minutes, then sent
+    by the sweep, the note naming the missing file;
+  - **claims, byte for byte**: every builder `lib/claimHelpScout` exports, and
+    the REAL `pushClaims` — the same calls, the same three conversations;
+  - **the REAL panel**: nine submission shapes, View Form closed and open, the
+    same HTML byte for byte; the four Help Scout states in the claims card's
+    words;
+  - **the REAL health panel**: one row changed, its words only.
+- **Typecheck:** `next typegen`, then `tsc`: both trees' error sets identical
+  (the sandbox's one `xlsx`, §3); a planted error caught in each of the nine
+  changed code files. **The patch:** `--check` writes nothing; byte-identical
+  to the tested tree; ALREADY APPLIED on a re-run; a broken anchor and another
+  base MISS with nothing written; no sandbox path. The chain ran first on a
+  stand-in box: twelve files staged, three of them new.
+- **Two things the proof taught**, in the harness README: (1) the hold is
+  written with the APP's clock and judged with the DATABASE's — a test clock
+  half an hour behind made every hold look expired. Production is safe while
+  the box's and Supabase's clocks stay within ten minutes of each other (both
+  keep time by NTP); claims have always depended on the same. (2) A lease's
+  batch is sent in no set order (`UPDATE … RETURNING` returns rows in the
+  table's order, not the subquery's) — harmless, each send stands alone.
+- **Migrated, then deployed** (Garrett, 2026-11-30): the migration pasted
+  into Supabase's SQL editor first — its check line exactly as expected
+  (seven columns, no default, every existing row `(none)`: 3, the three
+  rules, `[postgres, service_role]`); then `3636ed5` through the chain — the
+  pins, `next typegen`, `tsc`, twelve files staged — the cron diffs (CRON
+  MATCHES) and `kamal deploy`. Checked after: tree clean, the twelve files at
+  their pins, CRON MATCHES, LIVE IMAGE IS `3636ed5`.
+- **LIVE** (Garrett, 2026-11-30): a test quote from the website's form,
+  `QUO-1796068971431` — Help Scout conversation #68, *"Quote request
+  received, reference QUO-1796068971431"*, tagged `quote-request`, from
+  Garrett's own address; the first thread "No message given." and his
+  answers in the form's words (project type, home type, door styles,
+  colors, budget, timeline, design help, address, phone, reference), his
+  file attached; the internal note with the Custom Orders link. On the job,
+  Submitted Website Preferences shows **In Help Scout**. No Rooms line: the
+  form does not send rooms yet (the 10-28 contract). Next: the website team
+  told it can be confirmed (§4 item 7).
+- **The harness:** `harness-2026-11-30.tar.gz` (sha256 `8a51a853…`) carries
+  items 10, 12, item 6's bundles and item 7a's files (§0).
