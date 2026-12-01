@@ -5,44 +5,47 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-11-30** by the 2026-11-10/30 session: §4 items 1–4 done, items 8, 9, 10
-and 12 designed, built and LIVE, item 11 done in part, item 6's three
-bundles and item 7a designed, built and LIVE, items 7b and 13 designed (§6),
-the catalogue sync's one red (§6.4).
+2026-12-01** by the 2026-11-10/12-01 session: §4 items 1–4 done, items 8, 9,
+10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
+bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
+catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo31.tar.gz HEAD && cd ~ && sha256sum repo31.tar.gz > repo31_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo32.tar.gz HEAD && cd ~ && sha256sum repo32.tar.gz > repo32_tar_gz.sha256
    ```
-2. **Upload** `repo31.tar.gz`, `repo31_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-11-30.tar.gz` (sha256 `8a51a853…`) with its
-   `harness-2026-11-30_tar_gz.sha256` — it carries items 10, 12, item 6's
-   three bundles' and item 7a's files (§6.13, §6.15, §6.17, §6.19). Check both hashes — by VALUE: an upload
+2. **Upload** `repo32.tar.gz`, `repo32_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-11-30b.tar.gz` (sha256 `c9daacf2…`) with its
+   `harness-2026-11-30b_tar_gz.sha256` — it carries items 10, 12, item 6's
+   three bundles', item 7a's, and items 7b and 13's files (§6.13, §6.15, §6.17,
+   §6.19, §6.21). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-items 7b and 13 designed (2026-11-30)"*, `HEAD~1` `360bd31` *"Docs: item 7a
-live (2026-11-30)"*, `HEAD~2` `3636ed5` *"Item 7a: quote requests into Help
-Scout (2026-11-24)"* (deployed), `HEAD~3` `420ff9c` *"Docs: item 7a designed
-(2026-11-24)"*, `HEAD~4` `52fb37a` *"Docs: item 6 bundle 3 live
-(2026-11-23)"*, `HEAD~5` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
-(2026-11-23)"* (deployed), `HEAD~6` `9e29196` *"Docs: item 6 bundle 3
-designed (2026-11-23)"*, `HEAD~7` `ec1c8da` *"Docs: item 6 bundle 2 live
-(2026-11-23)"*, `HEAD~8` `0a80482` *"Item 6, bundle 2: the quiet admin and
-ops failures (2026-11-23)"* (deployed), `HEAD~9` `3b4d058` *"Docs: item 6
-bundle 2 designed (2026-11-23)"*, `HEAD~10` `b648f61` *"Docs: item 6 bundle 1
-live (2026-11-23)"*, `HEAD~11` `bb297fc` *"Item 6, bundle 1: what staff
-screens show wrong (2026-11-23)"* (deployed). **The next chain
+items 7b and 13 live (2026-12-01)"*, `HEAD~1` `0a2bb27` *"Item 13: a failed
+check, said (2026-11-30)"* (deployed), `HEAD~2` `1fdc88b` *"Item 7b: Shopify's
+fraud verdict holds a purchase (2026-11-30)"*, `HEAD~3` `9141b88` *"Docs:
+items 7b and 13 designed (2026-11-30)"*, `HEAD~4` `360bd31` *"Docs: item 7a
+live (2026-11-30)"*, `HEAD~5` `3636ed5` *"Item 7a: quote requests into Help
+Scout (2026-11-24)"* (deployed), `HEAD~6` `420ff9c` *"Docs: item 7a designed
+(2026-11-24)"*, `HEAD~7` `52fb37a` *"Docs: item 6 bundle 3 live
+(2026-11-23)"*, `HEAD~8` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
+(2026-11-23)"* (deployed), `HEAD~9` `9e29196` *"Docs: item 6 bundle 3
+designed (2026-11-23)"*, `HEAD~10` `ec1c8da` *"Docs: item 6 bundle 2 live
+(2026-11-23)"*, `HEAD~11` `0a80482` *"Item 6, bundle 2: the quiet admin and
+ops failures (2026-11-23)"* (deployed). **The next chain
 checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
-`3636ed5`, item 7a** (§6.19); against this docs `HEAD` the
+`0a2bb27`, items 7b and 13** (§6.21); against this docs `HEAD` the
 image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
-2026-11-30 before the deploy, its check line as expected).
+2026-11-30 before the deploy, its check line as expected) **and item 7b's**
+(`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
+as expected).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -50,14 +53,15 @@ d04a568..2a7a20c` and after — each a design record, then its part and its
 docs: part 2 (`4ccd94d`, its live record `2a7a20c`), part 3 (design `841fe89`,
 `3914bc0`), part 4 (`5c8ea73`), its session record.
 
-**Production's database:** no migration this session. `shopify_products` holds
+**Production's database:** this session's two migrations are above. `shopify_products` holds
 3,064 rows, 2,622 current — every variant Shopify has, the 85 REST hid
 included — every current row with its options recorded; no colour mapping
 discontinued (11-03 §6.3, "Part 2, LIVE").
 
 **Shopify:** every call the OMS makes is GraphQL **`2026-10`**, through
-`lib/shopify`'s one strict call and one constant; **no REST is left**. The five
-webhook subscriptions deliver in **`2026-10`** — the app's own setting in
+`lib/shopify`'s one strict call and one constant; **no REST is left**. The
+webhook subscriptions — **six** since 2026-12-01, `ORDERS_RISK_ASSESSMENT_CHANGED`
+added by item 7b (§6.21) — deliver in **`2026-10`** — the app's own setting in
 Shopify, moved 2026-11-05 (4c); `GET /api/shopify/webhooks` lists each one's
 `apiVersion`. The first order on those payloads, #1078 (2026-11-09, 21:28
 UTC), was taken in cleanly: its project and its cabinet group. ⚠ **Every test
@@ -65,7 +69,9 @@ order, #1078 among them, was deleted 2026-11-16** (Garrett): Shopify answered
 no orders, and the OMS held no Shopify purchase (§6.5). **One test order
 since: #1079** (SHO-1079, HCI only, at New when seen) — items 10 and 12 were
 checked on it (§6.7, §6.9), and item 6's first bundle, when it was still the
-only purchase (2026-11-23, §6.13); it can go with the next clean-up.
+only purchase (2026-11-23, §6.13); it can go with the next clean-up. **And
+#1080** (SHO-1080, HCI only, 2026-12-01): item 7b's live check (§6.21), left
+at Entered — Garrett to cancel it.
 
 **Cron** — eight jobs (`scripts/cron/crontab`, installed 2026-11-05):
 `sync-shopify-catalog`, 10:00 UTC daily, joined them. ⚠ **The deploy chain runs
@@ -143,6 +149,21 @@ migration probed, transcribed and proven first.
   mounted and clicked in jsdom; `make_patch_script.py` builds the patch,
   pinned deletion included.
 
+**The 2026-11-30/12-01 lessons (items 7b and 13):**
+- **A browser's `net::ERR_NAME_NOT_RESOLVED` is the laptop's own lookup**:
+  nothing was sent, so a call like the subscription POST is simply run again
+  (§6.21).
+- **A stand-in answers in the server's shape, or it proves a different
+  screen**: an enrichment stand-in sending a list where the server sends an
+  object drew a row named "0"; item 13's shape check now calls it a failure.
+- **The harness's Supabase stand-in sent an empty update as SQL**, a syntax
+  error PostgREST never makes (it makes no update); a route's
+  acknowledge-only request failed there alone. Fixed (the harness README).
+- **The real store can be mounted** in jsdom (the realtime client, the session
+  and the toast stood in; the store loading through the REAL `/api/projects`
+  and `/api/team` on PostgreSQL), so a screen's live update is proven, not
+  assumed.
+
 **The 2026-11-10/17 session's lessons:**
 - ⚠ **The sandbox can be reset between replies** (found 2026-11-16, after a
   six-day pause): the trees, the harness's new files and PostgreSQL were gone;
@@ -202,16 +223,16 @@ migration probed, transcribed and proven first.
      done, B and C (the test restores) declined for now, D not run (§6.11).
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
-     2026-11-30 (§6.19); 7b (holding risky orders) and 13 DESIGNED
-     2026-11-30 (§6.20); 14 open.
+     2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
+     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15 and 16 open.
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
      105, 112) — so no screen can tell "waiting" from "failed", and no
      wording fixes that: item 12's rows stay as drawn until the modal is
      reopened. Garrett: *"the hook exposes a failed state, so the band can
-     say "couldn't check — reopen the order""*. **DESIGNED 2026-11-30
-     (§6.20).** ⚠
+     say "couldn't check — reopen the order""*. ✅ **DONE — designed 2026-11-30 (§6.20),
+     built, deployed and LIVE 2026-12-01 (§6.21).** ⚠
      Not every missing answer is a failure: the hook asks only about cabinet
      groups not archived (line 82), so an archived group is never asked.
    - **14. The stored files have no backup** (Garrett, 2026-11-23, item 11:
@@ -220,6 +241,23 @@ migration probed, transcribed and proven first.
      (attachments, acknowledgments' kept files, signed receipts, claim
      photos) exists in one place. RECOVERY calls it a known gap. Its own
      item, to design.
+   - **15. A jump past a gated stage** (found live, 2026-12-01, item 7b's
+     check, §6.21). A cabinet group went from New straight to In production
+     in one request — no line's acknowledgment, no start date — and the
+     server took it. The two gates ask about one step only: the
+     acknowledgment gate fires only when the request's stage is `Entered`
+     (`body.stage === "Entered"`, the order route at `0a2bb27`), and the
+     start-date gate only when the group is AT Entered (the requirement read
+     from the current stage). A jump passes both, and a dateless In
+     production row is one `production-complete` can never move on. Older
+     than 7b, which let it through correctly (acknowledged). Which control
+     sent the jump, to find. Its own item, to design.
+   - **16. The order list's PDF pills on a held order** (found building 7b,
+     §6.21). The design hid the modal's vendor PDF pills while a purchase is
+     held; the order list's rows have their own (`VendorExportPills`, in
+     `OrderTable`), which still show. The server refuses the PDF either way —
+     the tab shows the hold's sentence — so it is a look, not a gap. A
+     one-line change, if wanted.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -331,8 +369,10 @@ migration probed, transcribed and proven first.
      medium or high and shows it, but does not stop the order. Production
      starts in the OMS, so the hold belongs there, from that rating (they
      offered a tag if easier). Garrett: *"Okay, that sounds good"*. **An OMS
-     feature, to design** — beside the payment hold. Item 7b: **DESIGNED
-     2026-11-30 (§6.20).**
+     feature, to design** — beside the payment hold. Item 7b: ✅ **DONE:
+     designed 2026-11-30 (§6.20), built, deployed and LIVE 2026-12-01
+     (§6.21)** — from Shopify's own verdict, no tag needed; the website team
+     can be told it is live.
 
 ## 5. Where each fact lives
 
@@ -343,7 +383,7 @@ handoffs — each session's decisions; item 5's are in
 `SESSION-HANDOFF-2026-11-03.md` §6.3, and the 2026-11-10/18 session's in §6
 below. One fact, one home.
 
-## 6. 2026-11-10 to 11-30 — this session's designs and results
+## 6. 2026-11-10 to 12-01 — this session's designs and results
 
 Items 1 to 4 of §4: done and recorded there (`8ffab24`). Items 8 and 9 of the
 11-03 list (§4 item 5): designed below, each agreed by Garrett and committed
@@ -357,7 +397,8 @@ item 11 as done (§6.11), item 6's first bundle's design (§6.12), that
 bundle as built and live (§6.13), the second bundle's design (§6.14), that
 bundle as built and live (§6.15), the third bundle's design (§6.16),
 that bundle as built and live (§6.17), item 7a's design (§6.18), item 7a as
-built and live (§6.19), and items 7b and 13's design (§6.20).
+built and live (§6.19), items 7b and 13's design (§6.20), and items 7b and
+13 as built and live (§6.21).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -1830,3 +1871,159 @@ check fails; proven above.
    (recommended), or your words alone?
 7. **The three lists** — the line and Try again (recommended), or the band
    only?
+
+### 6.21 Items 7b and 13 — AS BUILT, migrated, deployed, LIVE
+
+- **Answered** (Garrett, 2026-11-30): 1, *"I lean towards medium and high"*;
+  2 and 3, *"Your recommendation"* — hold while unanswered, and one rule for
+  both holds; 4, *"The team member that holds it and admin"*; 5, *"All orders
+  are gone now, no orders are live on oms"* — so NULL, never checked, holds
+  nothing; 6 and 7, *"Your recommendation"*. The design committed as
+  `9141b88`, its pins checked on the box.
+- **7b built as designed** (§6.20), twenty files —
+  `patch_item7b_fraud_hold_2026-11-30.py`, sha256 `fa39ca43…`; the migration
+  also handed over on its own to paste, `55f78a29…`:
+  1. `migrations/2026-11-30-risk-hold.sql` (new): the five columns on
+     `projects`, no default; four rules (`projects_risk_recommendation_check`,
+     `projects_risk_level_check`, `projects_risk_answered` — an answer has its
+     time and level, none has neither — and `projects_risk_hold_cleared`);
+     the waiting index; `risk_record()`, `service_role`'s only, which writes
+     an answer only over an OLDER one (`FOR UPDATE`, so of two writers at
+     once the later read stands whichever commits first); ends with its check.
+  2. `lib/shopifyRisk.ts` (new): the one query (`nodes` … `risk`), the
+     verdict, the write and its trail line; an answer that does not check out
+     — a wrong count, a wrong id, a value not Shopify's — throws, so nothing
+     is written from half an answer.
+  3. The webhook: `unchecked` on each purchase it saves, then Shopify asked
+     (3 s in all, the create's answer unchanged); the risk topic handled before
+     the order-id check. The webhooks route: the sixth topic.
+     `webhook-health`: the hourly sweep, red after two hours.
+  4. The order route: the hold beside the refund's — the stage, the tracking
+     number's ship and the start date's start refused, for BOTH holds; the
+     acknowledgment, holder or admin, written to the purchase before anything
+     else. The export: 409 with the sentence. `lib/autoAdvance` and both
+     overnight runs: `risk_hold`, with the fulfilment run's own sentence.
+  5. `lib/data` (`riskHoldActive`, `riskHoldLabel`, `purchaseHoldOf`),
+     `lib/archived`, `lib/store`, `lib/attention` ("Fraud check required";
+     no "Still on schedule?" while held), the work page and queue (the chip),
+     `OrderModal` (the banner; the PDF pills hidden on either hold),
+     `NextActionPanel` (the band waits on either hold).
+  6. OMS-STATE and OPERATIONS, amended in the same commit.
+- **Changed from the design, inside its intent** (told Garrett 2026-11-30,
+  before the patches): (1) `webhook-health` was red every hour, for ever, on a
+  purchase someone had acknowledged as the red asks — one acknowledged at its
+  current verdict is still asked about, no longer red; a new verdict needs a
+  new acknowledgment. (2) The export's "cannot read the purchase" answer is a
+  plain sentence (500), as the hold's is, not JSON in a tab. (3) The trail's
+  words are the banner's: "Shopify recommends investigating this order —
+  medium risk of fraud. Held until someone acknowledges it."; "Shopify's fraud
+  check is still running. Held until it answers."; "Shopify's fraud check: low
+  risk — nothing held."; "Shopify's fraud check gave no verdict for this order
+  — nothing held." (4) Question 4 as built: the holder or an admin; anyone
+  else on an unclaimed purchase is told "Only the person who holds this order,
+  or an admin, can acknowledge its fraud check. Claim it first." (an admin
+  needs no claim). **Found, not built:** the order list's own PDF pills
+  (§4 item 16).
+- **13 built as designed** (§6.20), nine files, pinned on 7b —
+  `patch_item13_failed_check_said_2026-11-30.py`, sha256 `b1a9743d…`:
+  `lib/useOrderEnrichment` (`useOrderEnrichmentState`: waiting, answered or
+  failed, `failedFor`, `retry`; 20 s; the answer's shape checked; the answer
+  DROPPED on a failure), the enrichment route (500 on either read),
+  `NextActionPanel` (the band's line under its rows, only where a row needs
+  the check; `CheckFailedLine`, one look for all four), `OrderModal`, the work
+  queue, the dashboard and the projects page (the line above their lists).
+  OMS-STATE (after "Answering the joins") and OPERATIONS §1 ("Couldn't
+  check") — not in the design's list for 13, added.
+- **Proven** — 7b: **153 checks, ALL PASS**, the box (`9141b88`) the control on
+  the sandbox's PostgreSQL with production's schema and the migration, run
+  twice: on 7b alone and on 7b with 13 (`proof_item7b.txt`,
+  `proof_item7b_with13.txt`):
+  - **the migration**: its check line; twice, the same; every existing row
+    unchanged; each rule refusing its case and taking the webhook's and an
+    acknowledgment's; `risk_record` over an older read, not a same or earlier
+    one, never on NULL; two writers at once, both orders; `anon` and
+    `authenticated` refused;
+  - **the REAL webhook**: a create answered accept, investigate, cancel,
+    pending (two ways), none, in 2 s — each recorded, its line on the trail —
+    and in 5 s, refused, gone, malformed, a wrong id — each left `unchecked`,
+    logged why, answered within the 3 s; the rest of the save identical to the
+    control's every time. The risk delivery before its purchase, after it,
+    repeated (no second line), changed, refused (500), gone, with no id
+    (400), by gid only, a write refused (500), unsigned (401), on a purchase
+    from before the deploy (never checked), and an older read landing after a
+    newer one (written nothing);
+  - **the REAL `webhook-health`**: seven purchases, four asked; red naming
+    the one pending five hours on, not the one twelve minutes old; an
+    acknowledged one not red; all answered, green; a refusal or a shapeless
+    answer red with nothing written; none waiting, Shopify not asked; a
+    newer answer written mid-run left standing;
+  - **the REAL order route**, 34 steps each from its own rows: every refusal's
+    exact sentence with nothing written or sent to Shopify, where the control
+    moved; backward moves, notes and dates open; the claim rule; one
+    acknowledgment for every group; a later `cancel` holding again; a refund
+    and a verdict each in turn; both automatic moves refused for both holds;
+    an acknowledgment's failed write refusing the move; unheld purchases and a
+    custom job identical to the control's;
+  - **the REAL export**: eight held states refused with their sentences; the
+    rest byte-identical to the control's PDF;
+  - **both overnight runs, REAL**, six purchases: the held two skipped, the
+    rest identical to the control's; the skip said once; acknowledged, moved
+    and marked shipped on the next runs;
+  - **the REAL modal under the REAL store**, loading through the REAL
+    `/api/projects` and `/api/team` on PostgreSQL: every banner; who may
+    acknowledge — the holder, an admin, not a colleague, not before a claim;
+    acknowledging through the REAL route, the change arriving
+    by realtime, a verdict arriving live, a refused write said; the PDF pills
+    and the band, for both holds; accept and never-checked as the control;
+  - **the REAL work queue under the REAL store**: the reason, its detail, the
+    chip, the ship question gone while held; the rest as the control's;
+  - **the REAL subscription POST**: the sixth topic created, the five left;
+    again, nothing.
+  13: **26 checks, ALL PASS**, 7b the control (`proof_item13.txt`): the REAL
+  route's two unreadable reads (the control: 200, a line "missing" that is
+  there); the REAL band — refused, thrown, malformed, unanswered at 20 s
+  (silent at 19 s), each said with Try again and answered after it; an
+  answer dropped when a later one fails (the control kept it); no line where
+  no row needs the check; the REAL work queue, dashboard and projects page,
+  each with its line and Try again.
+- **Typecheck:** `next typegen`, then `tsc`: the error sets identical (the
+  sandbox's one `xlsx`, §3); a planted error caught in each of 7b's seventeen
+  and 13's seven changed code files. **The patches:** `--check` writes
+  nothing; byte-identical to the tested tree; ALREADY APPLIED on a re-run; a
+  broken anchor and another base MISS with nothing written; no sandbox path.
+  The chains ran first on a stand-in box: 7b twenty files staged, 13 nine;
+  run out of order, each stopped before writing.
+- **Migrated, then deployed** (Garrett, 2026-12-01): the migration pasted
+  into Supabase's SQL editor first — its check line exactly as expected (five
+  columns, no default, `verdicts` `{}`: no purchase in production then, the
+  four rules, `[postgres, service_role]`); then the two commits through their
+  chains — `1fdc88b` (7b) and `0a2bb27` (13) on `9141b88` — and the deploy.
+  Running: `ghcr.io/jkcabinets/cabinet-orders:0a2bb278a81be27ec07d03fe672d2d76c74f973c`.
+- **The subscription** (Garrett, 2026-12-01, the browser console): the first
+  run never left the laptop (`net::ERR_NAME_NOT_RESOLVED`, the Supabase socket
+  failing at the same moment — the laptop's own lookup; nothing sent); run
+  again: `ok: true`, created 1 — `ORDERS_RISK_ASSESSMENT_CHANGED` — the five
+  already there, failed 0.
+- **LIVE** (Garrett, 2026-12-01): test order #1080 (SHO-1080, HCI only). Its
+  verdict recorded by the create's own read — `risk_recorded` on
+  `orders/create`, `{was: unchecked, verdict: none}`, about a second after
+  `ingested`: `none` / `none`, Shopify giving no verdict for it, so nothing
+  held; the trail "Shopify's fraud check gave no verdict for this order —
+  nothing held." Set to `investigate` in the SQL editor: the red banner (an
+  admin, the field without a claim), the band "On hold — acknowledge it above
+  to move this on.", Move to Entered greyed; claimed, still no PDF pill;
+  acknowledged (3:11 p.m.) — the trail "Fraud check (investigate) acknowledged
+  by Garrett Battles — …" with his reason, the banner muted, the HCI PDF
+  pill back, the band at its own requirement (HCI's acknowledgment). The
+  queue not looked at live (proven). 13's line shows only on a failure, so
+  not shown live (proven).
+- **Found live** — not from 7b or 13: at 3:12 p.m. the same group went from
+  New straight to In production in one request, with no acknowledgment and
+  no start date, and the server took it; then back to Entered by the PIN, its
+  dates cleared. §4 item 15. And the move lines without a name ("Moved to
+  "Entered"") are the store's own instant copy of each move (`lib/store`),
+  shown beside the server's named line; the server saves only the named one.
+  Older behaviour, recorded.
+- **The harness:** `harness-2026-11-30b.tar.gz` (sha256 `c9daacf2…`) carries
+  items 10, 12, item 6's bundles, 7a, and 7b and 13's files (§0) — its README
+  has the new pieces and the stand-in's empty-update fix.
