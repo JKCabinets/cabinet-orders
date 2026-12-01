@@ -35,7 +35,7 @@ import type { DateFields } from "./NextActionPanel";
 import { requirementsFor } from "@/lib/requirements";
 import { formatMDY, orderDate, activityStamp, stageDate } from "@/lib/dates";
 import { cabinetVendorsOf, vendorShipDate, shippedOnText } from "@/lib/shipDates";
-import { useOrderEnrichment } from "@/lib/useOrderEnrichment";
+import { useOrderEnrichmentState } from "@/lib/useOrderEnrichment";
 import { NextActionPanel } from "./NextActionPanel";
 import { CustomSpecsPanel } from "./CustomSpecsPanel";
 import { QuoteSubmissionPanel } from "./QuoteSubmissionPanel";
@@ -641,8 +641,11 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
    * ⚠ THE SAME HOOK THE WORK QUEUE AND DASHBOARD CALL. One request for every
    * group of the project; the panel reads the selected one. Refetches when
    * either upload path calls invalidateEnrichment().
+   *
+   * ⚠ AND WHETHER IT FAILED (2026-11-30, item 13): the band says so for the
+   * group it shows, with Try again, rather than leaving its lines unknown.
    */
-  const enrichFor = useOrderEnrichment(projectGroups);
+  const { enrich: enrichFor, failedFor: enrichFailedFor, retry: retryEnrichment } = useOrderEnrichmentState(projectGroups);
 
   // If the modal was opened via the row Submit/Resubmit, pop the .xlsx picker.
   useEffect(() => {
@@ -1706,6 +1709,8 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                   order={liveOrder}
                   project={liveOrder.project_id ? (projects[liveOrder.project_id] ?? null) : null}
                   enrichment={enrichFor(liveOrder)}
+                  enrichmentFailed={enrichFailedFor(liveOrder)}
+                  onRetryEnrichment={retryEnrichment}
                   remedies={{
                     // The remedy varies where the requirement does not: the
                     // .xlsx picker for a Waypoint order, any file for HCI and

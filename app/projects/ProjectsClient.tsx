@@ -8,10 +8,11 @@ import {
   isPaymentHoldStatus,
 } from "@/lib/data";
 import { attentionFor, attentionForProject, type AttentionReason } from "@/lib/attention";
-import { useOrderEnrichment } from "@/lib/useOrderEnrichment";
+import { useOrderEnrichmentState } from "@/lib/useOrderEnrichment";
 import { formatMDY, stageDate } from "@/lib/dates";
 import { PageHeader } from "@/components/AppShell";
 import { OrderModal } from "@/components/OrderModal";
+import { CheckFailedLine } from "@/components/NextActionPanel";
 import { AvatarWithProfile } from "@/components/AvatarWithProfile";
 import { StagePill } from "@/components/OrderTable";
 import {
@@ -134,8 +135,10 @@ export function ProjectsClient() {
    * one request: the work queue's and the dashboard's own call. Rows draw at
    * once without them (unknown produces no reason) and gain the two joined
    * reasons a moment later.
+   *
+   * ⚠ A CHECK THAT FAILED IS SAID (2026-11-30, item 13), above the list.
    */
-  const enrich = useOrderEnrichment(allOrders);
+  const { enrich, status: enrichStatus, retry: retryEnrichment } = useOrderEnrichmentState(allOrders);
 
   /** Everything a project row needs, computed once. */
   const enriched = useMemo(() => {
@@ -353,6 +356,10 @@ export function ProjectsClient() {
             style={{ fontSize: "16px" }}
           />
         </div>
+
+        {enrichStatus === "failed" && (
+          <CheckFailedLine text={"Couldn't check acknowledgments and receipts, so those reasons may be missing."} onRetry={retryEnrichment} className="mb-4" />
+        )}
       </div>
 
       <div className="px-6 lg:px-8 pb-12">

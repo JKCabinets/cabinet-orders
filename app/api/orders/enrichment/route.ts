@@ -96,11 +96,21 @@ export async function POST(req: NextRequest) {
   // takes the first row it sees per vendor, so the ordering is what makes
   // "latest" mean latest. Grouping preserves it because the rows arrive sorted
   // and are appended in order.
-  const { data: ackRows } = await supabase
+  //
+  // ⚠ A READ THAT FAILS IS A FAILURE, NOT "NONE" (2026-11-30, item 13). Its
+  // error went unread, so an unreadable table answered 200 with every line
+  // missing -- the band offered uploads for acknowledgments already there, and
+  // the queue listed them as work. 500 now; the screens say they could not
+  // check (lib/useOrderEnrichment). The vendor maps' read above fails soft, to
+  // each line's own vendor, as it always has.
+  const { data: ackRows, error: ackErr } = await supabase
     .from("order_acknowledgments")
     .select(`order_id, ${ACK_SELECT}`)
     .in("order_id", ids)
     .order("uploaded_at", { ascending: false });
+  if (ackErr) {
+    return NextResponse.json({ error: `Could not read the acknowledgments: ${ackErr.message}` }, { status: 500 });
+  }
 
   const acksByOrder = new Map<string, AckRow[]>();
   for (const r of (ackRows ?? []) as Array<AckRow & { order_id: string }>) {
@@ -113,10 +123,14 @@ export async function POST(req: NextRequest) {
   //
   // Ids and kinds only. Nothing here needs a filename, and a public-facing
   // mistake in this route is cheaper when the data was never fetched.
-  const { data: attachmentRows } = await supabase
+  // ⚠ Its failure is a 500 too (2026-11-30, item 13): "no receipt" is a claim.
+  const { data: attachmentRows, error: attachmentErr } = await supabase
     .from("order_attachments")
     .select("order_id, kind, vendor")
     .in("order_id", ids);
+  if (attachmentErr) {
+    return NextResponse.json({ error: `Could not read the attachments: ${attachmentErr.message}` }, { status: 500 });
+  }
 
   const anyAttachment = new Set<string>();
   // Each order's receipts, with the line each names (2026-11-02, feature 10).

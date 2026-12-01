@@ -2,6 +2,9 @@
 
 **As of 2026-09-15, amended through 2026-11-30 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
 
+⚠ **AMENDED 2026-11-30 (item 13).** §1: a screen that could not check
+acknowledgments and receipts says so, with Try again.
+
 ⚠ **AMENDED 2026-11-30 (item 7b, the fraud hold).** §1: an order Shopify rates
 medium or high risk, or has not rated yet, is held until someone acknowledges
 it — its vendor PDF too; one rule for both holds. §6 and §7: `webhook-health`
@@ -247,6 +250,17 @@ under the banner and press **Acknowledge**: it goes in the activity against
 your name, and the order can go ahead. Only whoever holds the order, or an
 admin, can acknowledge a fraud check — claim it first. A verdict Shopify later
 raises holds it again. Moving an order BACK is never held.
+
+**"Couldn't check"** (2026-11-30, item 13). An order's next-action band, the
+work queue, the dashboard and the projects page each check acknowledgments and
+signed receipts with the server. If that check fails, they say so — "Couldn't
+check — reopen the order." on the band, "Couldn't check acknowledgments and
+receipts, so those reasons may be missing." above the lists — with **Try
+again**. Press it; until it answers, an acknowledgment or a receipt may be
+missing from what the screen says needs doing, and an order waiting on one
+cannot be moved from the band. If it keeps failing, the server cannot read the
+acknowledgments or the attachments: the request's own answer says which (the
+browser's network tab, `POST /api/orders/enrichment`, a 500).
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be

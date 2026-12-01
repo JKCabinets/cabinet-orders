@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/lib/store";
-import { useOrderEnrichment } from "@/lib/useOrderEnrichment";
+import { useOrderEnrichmentState } from "@/lib/useOrderEnrichment";
 import { Order, Project, STAGE_ACCENT, displayOrderNumber } from "@/lib/data";
 import {
   attentionFor, attentionForProject,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/attention";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { OrderModal } from "@/components/OrderModal";
+import { CheckFailedLine } from "@/components/NextActionPanel";
 import { AvatarWithProfile } from "@/components/AvatarWithProfile";
 import { useToast } from "@/components/Toast";
 import { ChevronRight, ChevronDown, Loader2 } from "lucide-react";
@@ -114,8 +115,12 @@ export function WorkClient({
    *
    * Rows render immediately without it. Unknown produces no reason, so the
    * queue gains these two a moment after it draws rather than waiting.
+   *
+   * ⚠ A CHECK THAT FAILED IS SAID (2026-11-30, item 13): unknown reads as
+   * "nothing to do", so a failed one looked like a clear queue. One line above
+   * the list, with Try again.
    */
-  const enrich = useOrderEnrichment(allOrders);
+  const { enrich, status: enrichStatus, retry: retryEnrichment } = useOrderEnrichmentState(allOrders);
 
   const allEntries = useMemo(() => {
     const out: Entry[] = [];
@@ -303,6 +308,10 @@ export function WorkClient({
             </button>
           ))}
         </div>
+
+        {enrichStatus === "failed" && (
+          <CheckFailedLine text={"Couldn't check acknowledgments and receipts, so those reasons may be missing."} onRetry={retryEnrichment} className="mb-3" />
+        )}
 
         {rows.length === 0 ? (
           <div

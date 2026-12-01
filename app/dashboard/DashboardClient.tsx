@@ -9,10 +9,11 @@ import {
 } from "@/lib/data";
 import { rollupBackorders, summarizeBackorders, type BackorderSummary } from "@/lib/backorders";
 import { attentionFor, attentionForProject, DUE_SOON_HOURS, type AttentionReason } from "@/lib/attention";
-import { useOrderEnrichment } from "@/lib/useOrderEnrichment";
+import { useOrderEnrichmentState } from "@/lib/useOrderEnrichment";
 import { slaRuleFor, slaAgeHours, hoursInStage, formatStageAge } from "@/lib/sla";
 import { PageHeader } from "@/components/AppShell";
 import { OrderModal } from "@/components/OrderModal";
+import { CheckFailedLine } from "@/components/NextActionPanel";
 import { NewOrderModal } from "@/components/NewOrderModal";
 import { AvatarWithProfile } from "@/components/AvatarWithProfile";
 import {
@@ -136,8 +137,11 @@ export function DashboardClient() {
    *
    * Cards render immediately without it — unknown produces no reason — so the
    * two join-backed reasons arrive a moment after the page draws.
+   *
+   * ⚠ A CHECK THAT FAILED IS SAID (2026-11-30, item 13), above the tiles: their
+   * counts would otherwise read a failed check as nothing to do.
    */
-  const enrich = useOrderEnrichment(allOrders);
+  const { enrich, status: enrichStatus, retry: retryEnrichment } = useOrderEnrichmentState(allOrders);
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
@@ -387,6 +391,10 @@ export function DashboardClient() {
       />
 
       <div className="px-6 lg:px-8 pb-12 flex flex-col gap-5">
+
+        {enrichStatus === "failed" && (
+          <CheckFailedLine text={"Couldn't check acknowledgments and receipts, so those reasons may be missing."} onRetry={retryEnrichment} />
+        )}
 
         {/* ── What requires somebody ──
             Narrow segmented tiles rather than five large cards: more

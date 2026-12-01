@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Calendar, Check, Send, Upload, X, Zap } from "lucide-react";
+import { AlertTriangle, Calendar, Check, RotateCw, Send, Upload, X, Zap } from "lucide-react";
 import { nextStageFor, purchaseHoldOf, type Order, type PaymentFields, type RiskFields, type SkuItem } from "@/lib/data";
 import { requirementsFor, dateControlsFor, type RequirementEnrichment, type RequirementState } from "@/lib/requirements";
 import { productionAutoAdvance, productionAutoAdvanceSkip } from "@/lib/autoAdvance";
@@ -183,6 +183,14 @@ interface Props {
   project: (PaymentFields & RiskFields & { archived?: boolean | null }) | null;
   /** From useOrderEnrichment, so the modal and the queue cannot disagree. */
   enrichment?: RequirementEnrichment;
+  /**
+   * The check behind `enrichment` FAILED for this row (2026-11-30, item 13):
+   * refused, unanswered or shapeless. The rows stay as drawn -- unknown, the
+   * move waiting -- and the band says so beneath them, with Try again.
+   */
+  enrichmentFailed?: boolean;
+  /** Asks again without closing (useOrderEnrichmentState's retry). */
+  onRetryEnrichment?: () => void;
   /** Upload-style remedies, one per requirement id that has one. */
   remedies?: Partial<Record<string, RemedyAction>>;
   /**
@@ -219,7 +227,7 @@ interface Props {
 }
 
 export function NextActionPanel({
-  order, project, enrichment, remedies = {}, overrides = {}, onMove, onSaveDates, busy,
+  order, project, enrichment, enrichmentFailed = false, onRetryEnrichment, remedies = {}, overrides = {}, onMove, onSaveDates, busy,
   readOnly = false, lockedNote, flush, trackingSlot,
 }: Props) {
   // ⚠ The modal keys this component on the order id, so switching groups
@@ -560,6 +568,12 @@ export function NextActionPanel({
               ))}
             </ul>
           )}
+          {/* ⚠ A FAILED CHECK SAYS SO (2026-11-30, item 13; Garrett's words). Only
+              where a row depends on it -- an acknowledgment or a receipt -- and
+              only once it has failed, never while it is on its way. */}
+          {enrichmentFailed && onRetryEnrichment && rows.some((r) => r.req.source === "enrich") && (
+            <CheckFailedLine text={"Couldn't check \u2014 reopen the order."} onRetry={onRetryEnrichment} className="mt-2.5" />
+          )}
         </div>
 
         {/* ⚠ LEVEL WITH THE LAST LINE'S UPLOAD (2026-11-03, Garrett: "line up with the
@@ -823,6 +837,24 @@ function ackLineNote(vendor: string, state: LineState): string {
   if (state === "stale") return "The order changed since it was acknowledged. Upload it again";
   if (state === "unknown") return waypoint ? "Its acknowledgment spreadsheet, which must match the order" : "A PDF or Excel file";
   return waypoint ? "Upload its acknowledgment spreadsheet; it must match the order" : "Upload theirs, a PDF or Excel file";
+}
+
+/**
+ * A check that could not be made, said, with Try again (2026-11-30, item 13):
+ * the band's line, and the line above the work queue's, the dashboard's and
+ * the projects page's lists. One look for all four.
+ */
+export function CheckFailedLine({ text, onRetry, className = "" }: { text: string; onRetry: () => void; className?: string }) {
+  return (
+    <div role="status" data-check-failed="" className={"flex items-center gap-2 flex-wrap " + className}>
+      <AlertTriangle className="w-3 h-3 flex-shrink-0" style={{ color: "#e8b56a" }} />
+      <span className="text-[11px] leading-snug" style={{ color: "#e8c08a" }}>{text}</span>
+      <button onClick={onRetry}
+        className="h-7 px-3 rounded-full text-[10.5px] font-medium inline-flex items-center gap-1.5 bg-white/4 border border-cream/25 text-cream hover:bg-white/8 transition-all">
+        <RotateCw className="w-3 h-3" /> Try again
+      </button>
+    </div>
+  );
 }
 
 /** A box in the band with its label beside it (2026-11-02): one row, label then box. */
