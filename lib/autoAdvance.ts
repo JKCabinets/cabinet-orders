@@ -22,12 +22,12 @@
  * both read it; lib/data has no imports of its own, so that still holds. Nothing
  * in lib/requirements imports this file.
  */
-import { paymentHoldActive, paymentRecordOf, type PaymentFields } from "./data";
+import { paymentHoldActive, paymentRecordOf, riskHoldActive, type PaymentFields, type RiskFields } from "./data";
 
 export const PRODUCTION_COMPLETE_TYPES: readonly string[] = ["order", "sample"];
 
 /** Why an otherwise-ready row will NOT be advanced. */
-export type ProductionAdvanceSkip = "purchase_archived" | "payment_hold" | "project_unavailable";
+export type ProductionAdvanceSkip = "purchase_archived" | "payment_hold" | "risk_hold" | "project_unavailable";
 
 /**
  * Whether the PURCHASE stops a row that otherwise qualifies.
@@ -47,15 +47,20 @@ export type ProductionAdvanceSkip = "purchase_archived" | "payment_hold" | "proj
  *                       usually catches it first; this is not left to that.
  *   project_unavailable A project-linked row whose project was not supplied.
  *                       Not advancing is the safe reading of "unknown".
+ *   risk_hold           (2026-11-30, item 7b) Shopify's fraud verdict holds
+ *                       the purchase (lib/data's riskHoldActive) and nobody has
+ *                       acknowledged it. Both overnight runs ask this, so a
+ *                       held purchase is neither moved nor marked shipped.
  */
 export function productionAutoAdvanceSkip(
   order: PaymentFields & { project_id?: string | null },
-  project: (PaymentFields & { archived?: boolean | null }) | null,
+  project: (PaymentFields & RiskFields & { archived?: boolean | null }) | null,
 ): ProductionAdvanceSkip | null {
   if (order.project_id && !project) return "project_unavailable";
   if (project?.archived) return "purchase_archived";
   const record = paymentRecordOf(order, project);
   if (record && paymentHoldActive(record)) return "payment_hold";
+  if (order.project_id && riskHoldActive(project)) return "risk_hold";
   return null;
 }
 
@@ -82,7 +87,7 @@ export function productionAutoAdvance(
    * The row's project, or null for a standalone row. REQUIRED, so a caller
    * cannot promise an advance without having asked the purchase.
    */
-  project: (PaymentFields & { archived?: boolean | null }) | null,
+  project: (PaymentFields & RiskFields & { archived?: boolean | null }) | null,
 ): { on: string; to: string } | null {
   if (order.stage !== "In production") return null;
   if (order.archived) return null;

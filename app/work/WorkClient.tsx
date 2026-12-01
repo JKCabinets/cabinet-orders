@@ -68,6 +68,8 @@ const REASON_FILTERS: { key: AttentionKind | null; label: string }[] = [
   { key: "sla_due_soon", label: "Due soon" },
   { key: "unclaimed", label: "Unclaimed" },
   { key: "payment_hold", label: "Payment hold" },
+  // Shopify's fraud verdict holds it (2026-11-30, item 7b).
+  { key: "risk_hold", label: "Fraud check" },
   { key: "ship_check", label: "Still on schedule?" },
 ];
 

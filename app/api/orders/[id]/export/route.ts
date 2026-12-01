@@ -4,7 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { groupSkuItemsByStyle, decodeSku, doorStyleNameToCode, colorNameToCode } from "@/lib/skuDecoder";
 import { lookupVendorsForSkus } from "@/lib/vendorLookup";
 import type { SkuItem } from "@/lib/skuDecoder";
-import { poReference, displayOrderNumber } from "@/lib/data";
+import { poReference, displayOrderNumber, purchaseHoldOf } from "@/lib/data";
+import { purchaseOf } from "@/lib/archived";
 import { orderDate } from "@/lib/dates";
 import { latestAckByVendor } from "@/lib/acknowledgments";
 import { customerIssues, ackIssues, ackNotesFor, keyedByName as keyedBy } from "@/lib/orderIssues";
@@ -90,6 +91,23 @@ export async function GET(
   if (error || !order) {
     return new NextResponse("Order not found", { status: 404 });
   }
+
+  // ⚠ THE VENDOR PDF WAITS ON A HOLD (2026-11-30, item 7b; Garrett: one rule
+  // for both holds). Pulling this page is how an order is placed with the
+  // manufacturer -- production starts HERE, at New, before any stage moves --
+  // so a purchase on refund or fraud hold gets the hold's sentence instead,
+  // 409, until somebody acknowledges the hold on the order. A purchase that
+  // cannot be read refuses too (purchaseOf), rather than print an order that
+  // may be held.
+  // Said as text, as the hold is: this page opens in a tab of its own.
+  const plain = (text: string, status: number) =>
+    new NextResponse(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  const purchase = await purchaseOf(order);
+  if (purchase instanceof NextResponse) {
+    return plain("Could not read the purchase this order belongs to, so its vendor PDF was not made. Try again.", 500);
+  }
+  const hold = purchaseHoldOf(order.project_id ? purchase : order);
+  if (hold) return plain(`${hold.label}. Its vendor PDF is held until someone acknowledges the hold on the order.`, 409);
 
   // ── Keyed By: prefer claimed_by / entered_by (the live ownership
   //    source the UI uses), fall back to the legacy `member` initials

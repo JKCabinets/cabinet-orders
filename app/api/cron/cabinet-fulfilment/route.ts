@@ -131,6 +131,9 @@ export async function GET(req: NextRequest) {
     if (stop) {
       await skipOnce(g, stop, units[0].date, stop === "payment_hold"
         ? `Not marked shipped in Shopify: the purchase is on payment hold. Once the hold is cleared, the next run marks it shipped.`
+        // (2026-11-30, item 7b) Shopify's fraud verdict holds it.
+        : stop === "risk_hold"
+        ? `Not marked shipped in Shopify: the purchase is on fraud hold. Once the hold is acknowledged, the next run marks it shipped.`
         : `Not marked shipped in Shopify: the purchase is archived.`);
       continue;
     }

@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import {
   Order, Stage, ORDER_STAGES, STAGE_LIST_BY_TYPE,
   isPaymentHoldStatus, paymentHoldActive, paymentHoldLabel,
+  RISK_HOLD_VERDICTS, riskHoldActive, riskHoldLabel, purchaseHoldOf,
   displayOrderNumber, nextStageFor, poReference, archivesAsOrder, archivedVia,
   sourceLabel, type TeamMember,
 } from "@/lib/data";
@@ -176,6 +177,130 @@ function PaymentHoldBanner({ order }: { order: Order }) {
           <p className="text-[12px] text-cream/55 leading-snug">
             Acknowledged — this order can move forward. The refund still stands;
             see the activity below for who cleared it and why.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shopify's fraud verdict, with its acknowledgement control (2026-11-30, item
+ * 7b) -- the refund banner's twin, beside it.
+ *
+ * Shown while the verdict is one that holds (RISK_HOLD_VERDICTS): red until it
+ * is acknowledged, muted after, because the verdict still stands. The server
+ * holds independently -- every forward move and the vendor PDF -- and accepts
+ * the acknowledgement only from the claim's holder or an admin (Garrett,
+ * 2026-11-30), so this offers the field only to them and says why to anyone
+ * else.
+ */
+function RiskHoldBanner({ order, canAcknowledge, whyNot }: {
+  order: Order;
+  /** The viewer holds the claim, or is an admin, on work not archived. */
+  canAcknowledge: boolean;
+  /** Said in the field's place when the viewer cannot acknowledge. */
+  whyNot: string | null;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { showToast } = useToast();
+
+  const verdict = String(order.risk_recommendation ?? "");
+  if (!(RISK_HOLD_VERDICTS as readonly string[]).includes(verdict)) return null;
+  const active = riskHoldActive(order);
+  const waiting = verdict === "unchecked" || verdict === "pending";
+
+  async function acknowledge() {
+    const text = reason.trim();
+    if (!text) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/orders/" + encodeURIComponent(order.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acknowledge_risk_hold: text }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? data.error ?? "Could not acknowledge");
+        return;
+      }
+      setReason("");
+      showToast("Fraud check acknowledged", { kind: "success" });
+    } catch {
+      setError("Network error — not saved");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const accent = active ? "#e89090" : "rgba(232,227,218,0.45)";
+
+  return (
+    <div
+      data-risk-hold={verdict}
+      className="m-5 mb-0 rounded-brand p-4 flex items-start gap-3"
+      style={{
+        background: active ? "rgba(232,144,144,0.14)" : "rgba(255,255,255,0.04)",
+        border: `0.5px solid ${active ? "rgba(232,144,144,0.50)" : "rgba(232,227,218,0.14)"}`,
+      }}
+    >
+      <div
+        className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+        style={{ background: active ? "rgba(232,144,144,0.22)" : "rgba(255,255,255,0.06)" }}
+      >
+        <ShieldAlert className="w-3.5 h-3.5" style={{ color: accent }} />
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <p className="font-display text-[18px] text-cream leading-tight mb-1">
+          {riskHoldLabel(order)}
+        </p>
+
+        {active ? (
+          <>
+            <p className="text-[12px] text-cream/65 leading-snug mb-3">
+              It cannot go ahead until this is acknowledged: no stage moves
+              forward and its vendor PDF is held. Check the order&apos;s Fraud
+              analysis in Shopify — the customer too, if need be — then record
+              what you found; it goes in the order&apos;s activity against your name.
+              {waiting && " It clears itself when Shopify answers, usually within minutes."}
+            </p>
+            {canAcknowledge ? (
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="What did you find?"
+                  maxLength={300}
+                  className="field-glass flex-1 min-w-[200px] px-3 py-1.5 rounded-full text-[12px]"
+                  style={{ fontSize: "16px" }}
+                />
+                <button
+                  onClick={acknowledge}
+                  disabled={busy || reason.trim().length === 0}
+                  className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    background: "rgba(232,144,144,0.20)",
+                    color: "#e89090",
+                    border: "0.5px solid rgba(232,144,144,0.50)",
+                  }}
+                >
+                  {busy ? "…" : "Acknowledge"}
+                </button>
+              </div>
+            ) : whyNot ? (
+              <p className="text-[11px] text-cream/55">{whyNot}</p>
+            ) : null}
+            {error && <p className="text-[11px] mt-2" style={{ color: "#e89090" }}>{error}</p>}
+          </>
+        ) : (
+          <p className="text-[12px] text-cream/55 leading-snug">
+            Acknowledged — it can go ahead. Shopify&apos;s verdict still stands;
+            see the activity for who cleared it and why.
           </p>
         )}
       </div>
@@ -1177,6 +1302,10 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               // when it is needed, the raw column is null and the buttons never
               // rendered.
               && (liveOrder.stage !== "New" || !!resolvedClaimedBy)
+              // ⚠ AND THAT IS WHERE PRODUCTION STARTS, so a held purchase --
+              // refund or fraud -- shows none (2026-11-30, item 7b): the route
+              // refuses it, and the banner below says why.
+              && !purchaseHoldOf(liveOrder)
               && exportVendors.map((v) => (
               <a
                 key={v}
@@ -1273,6 +1402,15 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               a fact; only the wording and the control change. */}
           {tab === "project" && (<>
           <PaymentHoldBanner order={liveOrder} />
+          {/* Shopify's fraud verdict (2026-11-30, item 7b): its acknowledgement
+              is the claim holder's or an admin's (Garrett). */}
+          <RiskHoldBanner
+            order={liveOrder}
+            canAcknowledge={!readOnly && (isAdmin || (!!resolvedClaimedBy && resolvedClaimedBy === currentUserId))}
+            whyNot={readOnly ? null
+              : !resolvedClaimedBy ? "Claim this order to acknowledge it — only its holder, or an admin, can."
+              : `Claimed by ${claimOwnerName}. Only they, or an admin, can acknowledge it.`}
+          />
 
           {/* ── PIPELINE DETAILS ────────────────────────────────────────────
               The rail, the current stage, the next action and the claim, as

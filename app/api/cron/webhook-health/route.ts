@@ -3,6 +3,7 @@ import { verifyCronAuth } from "@/lib/cronAuth";
 import { supabase } from "@/lib/supabase";
 import { getShopifyToken, isValidShopifyDomain, shopifyGraphql } from "@/lib/shopify";
 import { removeShopifyPurchase } from "@/lib/shopifyRemoval";
+import { readRisks, recordRisk, riskWaiting } from "@/lib/shopifyRisk";
 
 /**
  * Ingestion health — does the OMS have the orders Shopify has?
@@ -66,6 +67,16 @@ import { removeShopifyPurchase } from "@/lib/shopifyRemoval";
  *   webhook was missed -- and skipped from then on, so it neither alarms every
  *   hour nor counts toward that one (SHO-1059 did both until then).
  *
+ * ⚠ AND THE FRAUD VERDICTS STILL WAITING (2026-11-30, item 7b). A purchase is
+ *   held `unchecked` from its arrival until Shopify answers, `pending` while
+ *   Shopify's own check runs. The create asks at once and the risk webhook
+ *   when Shopify has an answer; this asks about every one still waiting, each
+ *   hour, through lib/shopifyRisk -- an answer stored only over an older one.
+ *   One with no verdict RISK_WAIT_HOURS after it arrived goes RED, naming it:
+ *   the hold has waited long enough for a person to look. One a person has
+ *   acknowledged (risk_hold_cleared_for, that same verdict) is still asked
+ *   about, but no longer red: the person has looked, as the red asks.
+ *
  * ⚠ EVERY QUERY THROUGH lib/shopify's STRICT CALL (2026-11-05, item 5 part 4;
  *   11-03 §4 item 7): its version, its 15 s limit, and a refused answer -- HTTP
  *   200 carrying `errors` -- FAILS. This route had its own call, which read a
@@ -83,6 +94,9 @@ const MAX_REMOVALS_PER_RUN = 1;
 
 /** A page of projects read from the database. */
 const PROJECT_PAGE = 1000;
+
+/** Hours a purchase may wait for Shopify's fraud verdict before this goes red. */
+const RISK_WAIT_HOURS = 2;
 
 interface GoneFromShopify {
   projectId: string;
@@ -355,6 +369,51 @@ export async function GET(req: NextRequest) {
     }
   } catch (err) {
     problems.push(`Could not check the OMS's purchases against Shopify, so nothing was removed: ${String(err)}`);
+  }
+
+  // ── Fraud verdicts still waiting (2026-11-30, item 7b) ─────────────
+  // A refused or shapeless answer from Shopify records nothing, and is red.
+  try {
+    const { data: waiting, error: waitErr } = await supabase
+      .from("projects").select("id, shopify_id, created_at, risk_recommendation, risk_hold_cleared_for")
+      .in("risk_recommendation", ["unchecked", "pending"])
+      .not("shopify_id", "is", null).is("shopify_gone_at", null).order("id");
+    if (waitErr) throw new Error(`could not read the purchases waiting on Shopify: ${waitErr.message}`);
+    const rows = (waiting ?? []) as { id: string; shopify_id: string; created_at: string; risk_recommendation: string; risk_hold_cleared_for: string | null }[];
+    detail.risk_waiting = rows.length;
+    if (rows.length > 0) {
+      const readAt = new Date().toISOString();
+      const answers = await readRisks(rows.map((r) => String(r.shopify_id)));
+      const recorded: string[] = [];
+      const stillWaiting: string[] = [];
+      for (const r of rows) {
+        const answer = answers.get(String(r.shopify_id));
+        let verdict: string | null = r.risk_recommendation;
+        if (answer && answer !== "gone") {
+          const rec = await recordRisk(String(r.shopify_id), answer, readAt);
+          if (rec.written) { recorded.push(`${r.id}: ${rec.now}`); verdict = rec.now; }
+          // A later answer is already stored: whatever it says, it is not this run's to judge.
+          else if (rec.why === "older_answer") verdict = null;
+        }
+        const t = Date.parse(r.created_at);
+        // Acknowledged as it stands: a person has looked, so it is not red.
+        const acknowledged = verdict !== null && r.risk_hold_cleared_for === verdict;
+        if (riskWaiting(verdict) && !acknowledged && Number.isFinite(t) && t < Date.now() - RISK_WAIT_HOURS * 3_600_000) {
+          stillWaiting.push(`${r.id} (${verdict})`);
+        }
+      }
+      if (recorded.length > 0) detail.risk_recorded = recorded;
+      if (stillWaiting.length > 0) {
+        detail.risk_still_waiting = stillWaiting;
+        problems.push(
+          `${stillWaiting.length} purchase(s) still have no fraud verdict from Shopify ${RISK_WAIT_HOURS} hours `
+          + `after they arrived, so they stay held: ${stillWaiting.join(", ")}. Look at the order's Fraud analysis `
+          + `in Shopify; if it is safe, acknowledge the hold on the order.`
+        );
+      }
+    }
+  } catch (err) {
+    problems.push(`Could not ask Shopify for the fraud verdicts still waiting, so none was recorded: ${String(err)}`);
   }
 
   if (problems.length > 0) {

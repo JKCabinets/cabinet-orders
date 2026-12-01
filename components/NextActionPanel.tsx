@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Calendar, Check, Send, Upload, X, Zap } from "lucide-react";
-import { nextStageFor, type Order, type PaymentFields, type SkuItem } from "@/lib/data";
+import { nextStageFor, purchaseHoldOf, type Order, type PaymentFields, type RiskFields, type SkuItem } from "@/lib/data";
 import { requirementsFor, dateControlsFor, type RequirementEnrichment, type RequirementState } from "@/lib/requirements";
 import { productionAutoAdvance, productionAutoAdvanceSkip } from "@/lib/autoAdvance";
 import { typeCarriesTracking } from "@/lib/categories";
@@ -180,7 +180,7 @@ interface Props {
    * is not advanced by the cron -- so the promise below cannot be made without
    * it. See productionAutoAdvanceSkip.
    */
-  project: (PaymentFields & { archived?: boolean | null }) | null;
+  project: (PaymentFields & RiskFields & { archived?: boolean | null }) | null;
   /** From useOrderEnrichment, so the modal and the queue cannot disagree. */
   enrichment?: RequirementEnrichment;
   /** Upload-style remedies, one per requirement id that has one. */
@@ -325,7 +325,16 @@ export function NextActionPanel({
   // Unknown counts as outstanding here. See the header.
   const outstanding = rows.filter((r) => r.state !== "met");
   const blocking = outstanding.filter((r) => r.req.gates === true);
-  const ready = blocking.length === 0;
+  /**
+   * ⚠ A HELD PURCHASE DOES NOT MOVE (2026-11-30, item 7b; Garrett: one rule
+   * for both holds). The server refuses every forward move while a refund or
+   * Shopify's fraud verdict holds the purchase and nobody has acknowledged it;
+   * this offered the move anyway, and the refusal came back as "Could not
+   * move". The banner above the band is where it is acknowledged. Read off the
+   * row, which the store resolves from its purchase.
+   */
+  const hold = purchaseHoldOf(order);
+  const ready = blocking.length === 0 && !hold;
 
   const controls = dateControlsFor(order);
 
@@ -383,6 +392,8 @@ export function NextActionPanel({
     : null;
   const headline = !next
     ? "Nothing further \u2014 this is the last stage."
+    : hold
+    ? "On hold \u2014 acknowledge it above to move this on."
     : claimHeadline
     ? claimHeadline
     : trackingIsTheAction
@@ -448,7 +459,7 @@ export function NextActionPanel({
           <div className="flex items-start justify-between gap-3">
             <p className={TITLE}>Next action</p>
             <div className="flex items-center gap-1.5 flex-shrink-0">
-              {!readOnly && showMoveButton && !ready && outstanding.map(({ req }) => {
+              {!readOnly && showMoveButton && !ready && !hold && outstanding.map(({ req }) => {
                 const override = overrides[req.id];
                 if (!override) return null;
                 return (
@@ -715,7 +726,9 @@ export function NextActionPanel({
                 <button
                   onClick={() => onMove(next!)}
                   disabled={busy || !ready}
-                  title={!ready
+                  title={hold
+                    ? `${hold.label}. Acknowledge it above to move this on.`
+                    : !ready
                     ? blocking.map((o) => capitalise(o.req.label)).join(", ") + " outstanding"
                     : autoAdvance
                       ? `Move to ${autoAdvance.to} now, rather than waiting for ${formatMDY(autoAdvance.on)}`

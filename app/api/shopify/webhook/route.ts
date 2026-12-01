@@ -11,6 +11,7 @@ import { logWebhook } from "@/lib/webhookLog";
 import { removeShopifyPurchase } from "@/lib/shopifyRemoval";
 import { readProduct, catalogueRows } from "@/lib/shopifyCatalogue";
 import { keepStaffLineFields, lineItemIdOf } from "@/lib/lineFields";
+import { readRisks, recordRisk } from "@/lib/shopifyRisk";
 // isSampleVendor and lookupVendorsForSkus are no longer imported here.
 // Classification moved into lib/categories (one implementation, shared with
 // grouping), and the per-line vendor now comes from the payload rather than
@@ -508,6 +509,51 @@ function groupFields(items: BuiltItem[]) {
 // with Shopify's line item id as the first pass -- one home for what only the
 // OMS knows about a line, read by this route, the order route and the run.
 
+/** The numeric Shopify order id of a risk delivery: `order_id`, else its gid. */
+function riskOrderId(payload: Record<string, unknown>): string {
+  const own = String(payload.order_id ?? "");
+  if (/^\d+$/.test(own)) return own;
+  return /^gid:\/\/shopify\/Order\/(\d+)$/.exec(String(payload.admin_graphql_api_order_id ?? ""))?.[1] ?? "";
+}
+
+/**
+ * ⚠ SHOPIFY'S FRAUD VERDICT, ASKED ONCE THE PURCHASE IS SAVED (2026-11-30,
+ * item 7b). Shopify's analysis "typically happens immediately", so asking here
+ * usually settles it -- and it covers a risk delivery that arrived before the
+ * purchase existed. THREE SECONDS IN ALL, of the handler's five: no answer, or
+ * a failure, leaves the purchase `unchecked` -- held -- for the risk webhook
+ * or the hourly sweep. Nothing here changes what the create answers.
+ */
+async function askRiskAtCreate(shopifyId: string, projectId: string): Promise<void> {
+  const readAt = new Date().toISOString();
+  const work = (async (): Promise<{ outcome: string; detail: Record<string, unknown> }> => {
+    const answer = (await readRisks([shopifyId], 3_000)).get(shopifyId);
+    if (!answer || answer === "gone") return { outcome: "risk_unchecked_at_create", detail: { reason: "Shopify has no such order" } };
+    const rec = await recordRisk(shopifyId, answer, readAt);
+    return rec.written
+      ? { outcome: "risk_recorded", detail: { verdict: rec.now, was: rec.was } }
+      : { outcome: "risk_unchecked_at_create", detail: { reason: rec.why } };
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const done = await Promise.race([
+      work,
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("no answer from Shopify within 3 s")), 3_000); }),
+    ]);
+    logWebhook(done.outcome, { topic: "orders/create", shopify_id: shopifyId, order_id: projectId, ...done.detail });
+  } catch (e) {
+    // A read still running carries on and records what it finds; its failure
+    // is the sweep's to mend, never an unhandled rejection.
+    work.catch(() => {});
+    logWebhook("risk_unchecked_at_create", {
+      topic: "orders/create", shopify_id: shopifyId, order_id: projectId,
+      reason: e instanceof Error ? e.message : String(e),
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function POST(req: NextRequest) {
   // Pre-emptively reject oversized payloads (defense in depth — also check
   // Content-Length if present).
@@ -613,6 +659,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, synced: rows.length, removed: Number(marked ?? 0) });
   }
 
+  // ─── A new fraud assessment (2026-11-30, item 7b) ──────────────────
+  // ⚠ ITS PAYLOAD HAS NO `id`: the order is `order_id` (or its gid), so it is
+  // handled here, before the order-id check below would answer it 400. The
+  // delivery is only the signal, as for products: the verdict is READ FROM
+  // SHOPIFY (lib/shopifyRisk), within 3 s of the handler's five, and stored
+  // only over an older answer. A failed read or write 500 -- Shopify retries;
+  // no purchase yet 200 -- the create's own read, or the hourly sweep, covers
+  // it; a purchase from before the deploy is never checked (200).
+  if (topic === "orders/risk_assessment_changed") {
+    const orderId = riskOrderId(payload);
+    if (!orderId) return NextResponse.json({ error: "Invalid order id" }, { status: 400 });
+    const readAt = new Date().toISOString();
+    let answer;
+    try {
+      answer = (await readRisks([orderId], 3_000)).get(orderId);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      logWebhook("risk_read_failed", { topic, shopify_id: orderId, reason });
+      return NextResponse.json({ error: reason }, { status: 500 });
+    }
+    if (!answer || answer === "gone") {
+      logWebhook("risk_order_gone", { topic, shopify_id: orderId });
+      return NextResponse.json({ received: true, skipped: "order_gone" });
+    }
+    try {
+      const rec = await recordRisk(orderId, answer, readAt);
+      if (!rec.written) {
+        logWebhook(`risk_${rec.why}`, { topic, shopify_id: orderId, verdict: answer.verdict });
+        return NextResponse.json({ received: true, skipped: rec.why });
+      }
+      logWebhook("risk_recorded", { topic, shopify_id: orderId, order_id: rec.projectId, verdict: rec.now, was: rec.was });
+      return NextResponse.json({ received: true, verdict: rec.now });
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      logWebhook("risk_record_failed", { topic, shopify_id: orderId, reason });
+      return NextResponse.json({ error: reason }, { status: 500 });
+    }
+  }
+
   const shopifyId = String(payload.id ?? "");
   if (!/^\d+$/.test(shopifyId)) {
     return NextResponse.json({ error: "Invalid order id" }, { status: 400 });
@@ -695,6 +780,9 @@ export async function POST(req: NextRequest) {
       ...projectMoney(payload),
       ...consentColumns(consent),
       ...checkoutColumns(checkout),
+      // Held until Shopify's fraud verdict is in (2026-11-30, item 7b):
+      // askRiskAtCreate below asks at once.
+      risk_recommendation: "unchecked",
       created_at: nowIso,
       updated_at: nowIso,
     });
@@ -819,6 +907,9 @@ export async function POST(req: NextRequest) {
         time: today,
       });
     }
+
+    // Shopify's fraud verdict, once everything above is saved (2026-11-30).
+    await askRiskAtCreate(shopifyId, projectId);
   }
 
   // ─── Order updated ────────────────────────────────────────────────────────

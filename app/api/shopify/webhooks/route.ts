@@ -8,10 +8,11 @@
  *
  * GET  — list current webhookSubscriptions: topic, delivery address, and the
  *        API version Shopify serializes each one's payloads in.
- * POST — register EVERY topic in TOPICS (all five) at ONE callback URL, so each
+ * POST — register EVERY topic in TOPICS (all six) at ONE callback URL, so each
  *        reaches our handler and verifies with the same HMAC secret. (It said
  *        "register products/update" until 2026-11-05 -- item 67.) Idempotent:
- *        skips a topic already subscribed at that URL.
+ *        skips a topic already subscribed at that URL. Run once after the
+ *        deploy that added ORDERS_RISK_ASSESSMENT_CHANGED (2026-11-30).
  *
  * ⚠ THROUGH lib/shopify's STRICT CALL (2026-11-05, item 5 part 4): its version,
  * and a refused answer -- HTTP 200 carrying `errors` -- fails instead of
@@ -33,6 +34,10 @@ import { isValidShopifyDomain, shopifyGraphql } from "@/lib/shopify";
  *
  * ORDERS_DELETE delivers as "orders/delete" (singular). The handler accepts
  * both spellings, so this is safe either way.
+ *
+ * ORDERS_RISK_ASSESSMENT_CHANGED (2026-11-30, item 7b): "Triggers when a new
+ * risk assessment is available on the order" -- the signal to read Shopify's
+ * fraud verdict (lib/shopifyRisk). Needs `read_orders`, which the app has.
  */
 const TOPICS = [
   "ORDERS_CREATE",
@@ -40,6 +45,7 @@ const TOPICS = [
   "ORDERS_CANCELLED",
   "ORDERS_DELETE",
   "PRODUCTS_UPDATE",
+  "ORDERS_RISK_ASSESSMENT_CHANGED",
 ] as const;
 
 /**
@@ -128,7 +134,7 @@ export async function GET() {
  *
  * Idempotent per topic: a topic already subscribed at that URL is reported as
  * alreadyExists and left alone. One topic failing does not abort the rest --
- * a missing scope on one should not block the other four.
+ * a missing scope on one should not block the others.
  */
 export async function POST() {
   const auth = await requireAdmin();

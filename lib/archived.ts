@@ -28,6 +28,12 @@ export interface PurchaseState {
   archived: boolean | null;
   payment_status: string | null;
   payment_hold_cleared_for: string | null;
+  /** Shopify's fraud verdict and its acknowledgment (2026-11-30, item 7b): the order route's hold. */
+  risk_recommendation: string | null;
+  risk_level: string | null;
+  risk_hold_cleared_for: string | null;
+  /** Who holds the purchase: only they, or an admin, clear its fraud hold (Garrett, 2026-11-30). */
+  claimed_by: string | null;
 }
 
 /**
@@ -37,7 +43,8 @@ export interface PurchaseState {
  * Refusing on an unreadable purchase is deliberate: the alternative is editing
  * a row that may belong to an archived or refunded purchase because a read
  * failed. The payment hold in PATCH /api/orders/[id] reads the same record, so
- * that route loads it once and uses it twice.
+ * that route loads it once and uses it twice -- and the fraud hold too, and
+ * the vendor PDF (2026-11-30).
  */
 export async function purchaseOf(
   order: { project_id?: string | null },
@@ -45,7 +52,7 @@ export async function purchaseOf(
   if (!order.project_id) return null;
   const { data, error } = await supabase
     .from("projects")
-    .select("archived, payment_status, payment_hold_cleared_for")
+    .select("archived, payment_status, payment_hold_cleared_for, risk_recommendation, risk_level, risk_hold_cleared_for, claimed_by")
     .eq("id", order.project_id)
     .single();
   if (error || !data) {

@@ -3,7 +3,7 @@ import { requireAuth, requireOrderClaim, withClaimOverrideLog, type ClaimOverrid
 import { supabase } from "@/lib/supabase";
 import { writeOrderToShopify } from "@/lib/shopifyOrderWrite";
 import { ALLOWED_STAGES, isStageAllowedForType, isBackwardsMove, verifyAdminPin, fieldsToClearOnBackwardMove, describeFieldsCleared } from "@/lib/stageGuards";
-import { isPaymentHoldStatus, paymentHoldLabel, paymentRecordOf, parseMoney, isStageOfferedForType, activityDate, shapeStageEvents, type OrderType, type Stage } from "@/lib/data";
+import { isPaymentHoldStatus, paymentHoldLabel, paymentRecordOf, riskHoldActive, riskHoldLabel, parseMoney, isStageOfferedForType, activityDate, shapeStageEvents, type OrderType, type Stage } from "@/lib/data";
 import { purchaseOf, archivedVia, archivedReadOnly } from "@/lib/archived";
 import { trackingTargetStage, typeRecordsTracking, type OrderCategory } from "@/lib/categories";
 import { pushClaimNotes } from "@/lib/claimHelpScout";
@@ -463,6 +463,50 @@ export const PATCH = withClaimOverrideLog(async function PATCH(
     }
   }
 
+  // ── Fraud hold (2026-11-30, item 7b) ──────────────────────────────────
+  // Shopify's verdict for the PURCHASE (lib/data's riskHoldActive) -- medium
+  // or high risk, or no answer yet -- holds every forward move until it is
+  // acknowledged, per verdict, as the refund hold above, and from the same
+  // purchase read. Backward moves stay open, as for a refund.
+  //
+  // ⚠ ONLY THE CLAIM'S HOLDER, OR AN ADMIN, ACKNOWLEDGES IT (Garrett,
+  // 2026-11-30). The gate above has already refused anyone else's claim, so
+  // what is left is an unclaimed purchase: claim it first.
+  const riskActive = !!currentRow.project_id && riskHoldActive(purchase);
+  const riskVerdict = String(purchase?.risk_recommendation ?? "");
+  let riskHoldAck: string | null = null;
+  if (riskActive) {
+    const reason =
+      typeof body.acknowledge_risk_hold === "string"
+        ? cleanInput(body.acknowledge_risk_hold).trim().slice(0, 300)
+        : "";
+    if (reason) {
+      if (auth.session.user.role !== "admin" && purchase?.claimed_by !== auth.session.user.id) {
+        return NextResponse.json(
+          {
+            error: "risk_hold_needs_claim",
+            message: "Only the person who holds this order, or an admin, can acknowledge its fraud check. Claim it first.",
+          },
+          { status: 409 },
+        );
+      }
+      riskHoldAck = reason;
+    } else if (
+      typeof body.stage === "string"
+      && body.stage !== currentStage
+      && !isBackwardsMove(currentStage, body.stage, currentType)
+    ) {
+      return NextResponse.json(
+        {
+          error: "risk_hold",
+          risk_recommendation: riskVerdict,
+          message: riskHoldLabel(purchase) + ". Acknowledge it with a reason before moving it forward.",
+        },
+        { status: 409 },
+      );
+    }
+  }
+
   // ⚠ "Shipped" REQUIRES A TRACKING NUMBER, whichever direction you come from.
   //
   // The stage means "dispatched, and here is the proof". Allowing it without
@@ -784,6 +828,28 @@ export const PATCH = withClaimOverrideLog(async function PATCH(
     autoAdvancedTo = "In production";
   }
 
+  // ── The two automatic moves wait on a hold too (2026-11-30, item 7b) ──
+  // A tracking number ships a sample or hardware group, and a start date at
+  // Entered starts production: forward moves the two holds above never saw,
+  // since they ask only a stage sent in the request. ONE RULE FOR BOTH HOLDS
+  // (Garrett, 2026-11-30): refused whole, with the hold's sentence, nothing
+  // written. A request that acknowledges the hold goes through it.
+  if (trackingAdvancesTo || autoAdvancedTo) {
+    const blocking =
+      holdActive && !paymentHoldAck ? { error: "payment_hold", label: paymentHoldLabel(holdStatus) }
+      : riskActive && !riskHoldAck ? { error: "risk_hold", label: riskHoldLabel(purchase) }
+      : null;
+    if (blocking) {
+      return NextResponse.json(
+        {
+          error: blocking.error,
+          message: `${blocking.label}. Acknowledge it with a reason before ${trackingAdvancesTo ? "it is marked shipped" : "production starts"}.`,
+        },
+        { status: 409 },
+      );
+    }
+  }
+
   // ── Backward moves: clear stale forward-progress dates ────────────────
   // E.g. moving At cross dock → In production clears the delivery date —
   // it won't actually be delivered on the date that was booked while the
@@ -816,6 +882,24 @@ export const PATCH = withClaimOverrideLog(async function PATCH(
     return NextResponse.json({ error: shipEdit.error, message: shipEdit.message }, { status: shipEdit.status });
   }
   Object.assign(updates, shipEdit.set);
+
+  // ⚠ THE FRAUD ACKNOWLEDGMENT IS WRITTEN FIRST (2026-11-30, item 7b), on the
+  // PURCHASE -- one covers every group -- and checked: a request that
+  // acknowledges and moves must never move with the acknowledgment unwritten.
+  // Cleared FOR the verdict read above, so a verdict Shopify changes meanwhile
+  // still holds.
+  if (riskHoldAck) {
+    const { error: ackError } = await supabase.from("projects").update({
+      risk_hold_cleared_for: riskVerdict,
+      risk_hold_cleared_at: new Date().toISOString(),
+    }).eq("id", currentRow.project_id);
+    if (ackError) {
+      return NextResponse.json(
+        { error: "risk_hold_not_saved", message: `The acknowledgment was not saved, so nothing changed: ${ackError.message}` },
+        { status: 500 },
+      );
+    }
+  }
   // ⚠ THE GROUP'S DATE, WHEN THE VENDOR DATES SET IT, IS PUT IN THE BODY: the
   // trail's and Shopify's write-back's dateChanged() read the body, and the
   // latest vendor date IS a change to "Est. Production Finish".
@@ -1061,6 +1145,16 @@ export const PATCH = withClaimOverrideLog(async function PATCH(
     await supabase.from("order_activity").insert({
       order_id: id,
       text: `Payment hold (${holdStatus}) acknowledged by ${auth.session.user.name ?? auth.session.user.username} — ${paymentHoldAck}`,
+      time: today,
+    });
+  }
+
+  // The fraud acknowledgment's own row, on the group it was made from; the
+  // write itself went to the purchase before anything else (above).
+  if (riskHoldAck) {
+    await supabase.from("order_activity").insert({
+      order_id: id,
+      text: `Fraud check (${riskVerdict}) acknowledged by ${auth.session.user.name ?? auth.session.user.username} — ${riskHoldAck}`,
       time: today,
     });
   }

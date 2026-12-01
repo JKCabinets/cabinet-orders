@@ -61,6 +61,8 @@ export async function GET(req: NextRequest) {
   type PurchaseRow = {
     id: string; archived: boolean | null;
     payment_status: string | null; payment_hold_cleared_for: string | null;
+    // Shopify's fraud verdict (2026-11-30, item 7b): a held purchase waits too.
+    risk_recommendation: string | null; risk_hold_cleared_for: string | null;
   };
   const projectIds = [...new Set(
     orders.map((o: { project_id?: string | null }) => o.project_id)
@@ -69,7 +71,7 @@ export async function GET(req: NextRequest) {
   if (projectIds.length > 0) {
     const { data: projectRows, error: projectError } = await supabase
       .from("projects")
-      .select("id, archived, payment_status, payment_hold_cleared_for")
+      .select("id, archived, payment_status, payment_hold_cleared_for, risk_recommendation, risk_hold_cleared_for")
       .in("id", projectIds);
     if (projectError) {
       return NextResponse.json({ error: projectError.message }, { status: 500 });
@@ -89,7 +91,8 @@ export async function GET(req: NextRequest) {
   const trailFailures: { id: string; reason: string }[] = [];
 
   // Reported, not silent: cron.log shows which order waited and why. The work
-  // queue surfaces a held order as "Refund acknowledgment required" too.
+  // queue surfaces a held order as "Refund acknowledgment required" -- or, on
+  // a fraud hold, "Fraud check required" -- too.
   const skipped: { id: string; reason: ProductionAdvanceSkip }[] = [];
 
   for (const order of orders) {

@@ -1,5 +1,5 @@
 import type { Order, OrderType } from "@/lib/data";
-import { paymentHoldActive, paymentHoldLabel, STAGE_LIST_BY_TYPE } from "@/lib/data";
+import { paymentHoldActive, paymentHoldLabel, riskHoldActive, riskHoldLabel, STAGE_LIST_BY_TYPE } from "@/lib/data";
 import { dueShipChecks } from "@/lib/shipDates";
 import { formatMDY } from "@/lib/dates";
 import { slaRuleFor, slaTier, slaAgeHours, hoursInStage, formatStageAge } from "@/lib/sla";
@@ -45,6 +45,8 @@ export type AttentionKind =
   | "blocked_missing_data"
   | "unclaimed"
   | "payment_hold"
+  // Shopify's fraud verdict holds the purchase (2026-11-30, item 7b).
+  | "risk_hold"
   | "ack_missing"
   | "receipt_missing"
   // "Still on schedule?" (2026-11-02, feature 9 phase 1): lib/shipDates.
@@ -174,6 +176,19 @@ export function attentionFor(
     });
   }
 
+  // ── Fraud hold (2026-11-30, item 7b) ────────────────────────────────────
+  // A block too: Shopify's verdict -- medium or high risk, or none yet -- holds
+  // every forward move until somebody acknowledges it. Read off the row, which
+  // the store resolves from its purchase (withPurchaseRisk), as the refund's.
+  if (riskHoldActive(order)) {
+    reasons.push({
+      kind: "risk_hold",
+      severity: "high",
+      label: "Fraud check required",
+      detail: riskHoldLabel(order),
+    });
+  }
+
   // ── Gates that need a join ──────────────────────────────────────────────
   //
   // ⚠ ASKED OF lib/requirements, NOT DECIDED HERE. The same table the server
@@ -266,7 +281,7 @@ export function attentionFor(
   // A WARNING, not a block: unanswered, the run marks the lines shipped at
   // 8 a.m. Arizona all the same. A row-readable reason, so every list sees it.
   // The purchase stops it when this list already says the purchase is held.
-  for (const c of dueShipChecks(order, now, paymentHoldActive(order))) {
+  for (const c of dueShipChecks(order, now, paymentHoldActive(order) || riskHoldActive(order))) {
     reasons.push({
       kind: "ship_check",
       severity: "medium",

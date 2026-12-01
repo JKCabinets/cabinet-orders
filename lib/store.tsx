@@ -8,7 +8,7 @@ import { useSession } from "next-auth/react";
 import {
   Order, OrderType, Stage, TeamMember, SkuItem,
   AvatarColor, Role,
-  ORDER_TYPES, shapeOrder, withPurchasePayment, activityDate,
+  ORDER_TYPES, shapeOrder, withPurchasePayment, withPurchaseRisk, activityDate,
   type Project,
   withStageEvent, withCreationEvent,
 } from "./data";
@@ -334,10 +334,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    * resolved row is a new object whenever its project changes. Consumers key on
    * ids, not on this array's identity (useOrderEnrichment says why), so that
    * costs a recompute, never a refetch.
+   *
+   * ⚠ AND SHOPIFY'S FRAUD VERDICT (2026-11-30, item 7b), the same way: the
+   * banner, the band and the work queue's "Fraud check required" read the row.
    */
   const resolvedOrders = useMemo(() => {
-    const next = rawOrders.map(o =>
-      withPurchasePayment(o, o.project_id ? projects[o.project_id] : undefined));
+    const next = rawOrders.map(o => {
+      const project = o.project_id ? projects[o.project_id] : undefined;
+      return withPurchaseRisk(withPurchasePayment(o, project), project);
+    });
     return next.every((o, i) => o === rawOrders[i]) ? rawOrders : next;
   }, [rawOrders, projects]);
 

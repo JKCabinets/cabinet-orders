@@ -412,6 +412,18 @@ export interface Order {
   payment_hold_cleared_for?: string | null;
   payment_hold_cleared_at?: string | null;
   /**
+   * SHOPIFY'S FRAUD VERDICT for the PURCHASE, and which verdict was
+   * acknowledged (2026-11-30, item 7b). No `orders` column carries them: the
+   * store copies them from the row's project (withPurchaseRisk), as it does
+   * the payment status, so the banner, the band and the work queue read the
+   * row. Undefined on a standalone row -- a custom job or a claim is no
+   * Shopify order, and nothing rates it. See riskHoldActive.
+   */
+  risk_recommendation?: string | null;
+  risk_level?: string | null;
+  risk_hold_cleared_for?: string | null;
+  risk_hold_cleared_at?: string | null;
+  /**
    * The purchase this group belongs to. NULL on STANDALONE rows only --
    * custom jobs and warranty claims. A warranty claim is ABOUT a purchase
    * rather than part of one; a custom job runs on its own contract and has
@@ -729,6 +741,110 @@ export function paymentHoldLabel(status: string | null | undefined): string {
   }
 }
 
+/**
+ * ⚠ SHOPIFY'S FRAUD VERDICTS THAT HOLD PRODUCTION (2026-11-30, item 7b;
+ * Garrett: medium and high, and while Shopify has not answered).
+ *
+ *   unchecked    the purchase arrived; Shopify has not been asked, or not
+ *                answered (lib/shopifyRisk asks at once, then hourly)
+ *   pending      Shopify's own check is still running
+ *   investigate  Shopify recommends investigating -- medium risk
+ *   cancel       Shopify recommends cancelling -- high risk
+ *
+ * `accept` (low risk), `none` (no verdict) and NULL (a purchase from before
+ * the deploy) hold nothing. ONE definition, read by the order route, the
+ * export, the overnight runs, the banner, the band and the work queue.
+ */
+export const RISK_HOLD_VERDICTS = ["unchecked", "pending", "investigate", "cancel"] as const;
+
+/** The fraud fields a hold reads: the verdict, its level, and which verdict was acknowledged. */
+export type RiskFields = {
+  risk_recommendation?: string | null;
+  risk_level?: string | null;
+  risk_hold_cleared_for?: string | null;
+  risk_hold_cleared_at?: string | null;
+};
+
+/**
+ * Is this purchase held by its fraud verdict?
+ *
+ * True when the verdict holds AND that exact verdict has not been
+ * acknowledged -- as the refund hold, per status: clearing `investigate`
+ * leaves a later `cancel` holding, and clearing `unchecked` does not pre-clear
+ * the verdict Shopify then gives.
+ */
+export function riskHoldActive(r: RiskFields | null | undefined): boolean {
+  const verdict = String(r?.risk_recommendation ?? "").trim().toLowerCase();
+  if (!(RISK_HOLD_VERDICTS as readonly string[]).includes(verdict)) return false;
+  return String(r?.risk_hold_cleared_for ?? "").trim().toLowerCase() !== verdict;
+}
+
+/** "high risk of fraud", from the level Shopify gave, else the verdict's usual one. */
+function riskLevelWords(level: string | null | undefined, fallback: "high" | "medium"): string {
+  const l = String(level ?? "").trim().toLowerCase();
+  return `${l === "high" || l === "medium" || l === "low" ? l : fallback} risk of fraud`;
+}
+
+/**
+ * Shopify's verdict in words: the banner's heading, the queue's detail, the
+ * order route's and the export's refusal, the trail. Staff words only -- a
+ * customer never sees a fraud verdict.
+ */
+export function riskHoldLabel(r: RiskFields | null | undefined): string {
+  switch (String(r?.risk_recommendation ?? "").trim().toLowerCase()) {
+    case "cancel": return `Shopify recommends cancelling this order \u2014 ${riskLevelWords(r?.risk_level, "high")}`;
+    case "investigate": return `Shopify recommends investigating this order \u2014 ${riskLevelWords(r?.risk_level, "medium")}`;
+    case "pending": return "Shopify's fraud check is still running";
+    case "unchecked": return "Shopify's fraud check has not answered yet";
+    case "accept": return "Shopify's fraud check: low risk";
+    case "none": return "Shopify's fraud check gave no verdict";
+    default: return "This order's fraud check needs attention";
+  }
+}
+
+/**
+ * A row with its fraud fields taken from its PURCHASE -- the store resolves
+ * every row through this once, beside withPurchasePayment. A standalone row,
+ * or a project not loaded yet, is returned as it is; so is a row that already
+ * carries the purchase's values (the same object, so a memo holds).
+ */
+export function withPurchaseRisk<T extends RiskFields & { project_id?: string | null }>(
+  order: T,
+  project: RiskFields | null | undefined,
+): T {
+  if (!order.project_id || !project) return order;
+  const next = {
+    risk_recommendation: project.risk_recommendation ?? null,
+    risk_level: project.risk_level ?? null,
+    risk_hold_cleared_for: project.risk_hold_cleared_for ?? null,
+    risk_hold_cleared_at: project.risk_hold_cleared_at ?? null,
+  };
+  if ((order.risk_recommendation ?? null) === next.risk_recommendation
+      && (order.risk_level ?? null) === next.risk_level
+      && (order.risk_hold_cleared_for ?? null) === next.risk_hold_cleared_for
+      && (order.risk_hold_cleared_at ?? null) === next.risk_hold_cleared_at) {
+    return order;
+  }
+  return { ...order, ...next };
+}
+
+/** What holds a row's purchase, if anything, and in what words: the refund first. */
+export interface PurchaseHold { kind: "payment_hold" | "risk_hold"; label: string }
+
+/**
+ * ⚠ ONE RULE FOR BOTH HOLDS (Garrett, 2026-11-30, item 7b). The record that
+ * holds the row's money and verdict -- its project for a Shopify group
+ * (paymentRecordOf), the row itself for a standalone one, or a row the store
+ * has resolved. Every forward move, the two automatic ones included, and the
+ * vendor PDF ask this.
+ */
+export function purchaseHoldOf(record: (PaymentFields & RiskFields) | null | undefined): PurchaseHold | null {
+  if (!record) return null;
+  if (paymentHoldActive(record)) return { kind: "payment_hold", label: paymentHoldLabel(record.payment_status) };
+  if (riskHoldActive(record)) return { kind: "risk_hold", label: riskHoldLabel(record) };
+  return null;
+}
+
 export const ORDER_STAGES: OrderStage[] = [
   "New", "Entered", "In production", "At cross dock", "Delivered",
 ];
@@ -945,6 +1061,16 @@ export interface Project {
   payment_status?: string | null;
   payment_hold_cleared_for?: string | null;
   payment_hold_cleared_at?: string | null;
+  /**
+   * Shopify's fraud verdict and its acknowledgment (2026-11-30, item 7b;
+   * migrations/2026-11-30-risk-hold.sql) -- see RISK_HOLD_VERDICTS. NULL on a
+   * purchase from before the deploy. ⚠ Declared with the columns (above).
+   */
+  risk_recommendation?: string | null;
+  risk_level?: string | null;
+  risk_checked_at?: string | null;
+  risk_hold_cleared_for?: string | null;
+  risk_hold_cleared_at?: string | null;
   /** Nullable means UNKNOWN. Zero means actually zero -- free shipping is a
    *  real value, and the two must stay distinguishable. */
   subtotal_price?: number | null;

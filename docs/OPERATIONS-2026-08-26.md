@@ -1,6 +1,13 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-11-24 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-11-30 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-11-30 (item 7b, the fraud hold).** §1: an order Shopify rates
+medium or high risk, or has not rated yet, is held until someone acknowledges
+it — its vendor PDF too; one rule for both holds. §6 and §7: `webhook-health`
+asks Shopify for the verdicts still waiting, red after two hours. §8: a sixth
+subscription, `orders/risk_assessment_changed`. §10: the decision. §13: the
+verdict is evidence.
 
 ⚠ **AMENDED 2026-11-24 (item 7a, quote requests into Help Scout).** §10: every
 website quote request becomes a Help Scout conversation, tagged
@@ -228,6 +235,18 @@ wording shown under **Record consent** (on the order's Full Order tab, beside
 "Missing"); once they reply agreeing, press it, paste the conversation's link
 and the time their reply arrived. The flag clears, and the order shows who
 recorded it and the conversation. (Since 2026-10-13.)
+
+**An order on hold — refund or fraud** (2026-11-30, item 7b). Shopify rates every
+order's fraud risk; the OMS holds one Shopify recommends investigating (medium
+risk) or cancelling (high), and every new order until Shopify has answered —
+usually within minutes, and it clears itself. A held order shows a red banner
+on its Overview, "Fraud check required" in the work queue, no vendor PDF, and
+moves no further forward — the refund hold the same. Open the order's Fraud
+analysis in Shopify, contact the customer if need be, then type what you found
+under the banner and press **Acknowledge**: it goes in the activity against
+your name, and the order can go ahead. Only whoever holds the order, or an
+admin, can acknowledge a fraud check — claim it first. A verdict Shopify later
+raises holds it again. Moving an order BACK is never held.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
@@ -746,7 +765,7 @@ list lacked it), Claims to Help Scout ("Claims and quotes to Help Scout" since
 | **`sync-shopify-catalog`** | **The Shopify catalogue** (item 5 part 2, from its deploy) — daily 10:00 UTC; fails when Shopify refuses, is not read whole within 15 s, or answers an id that is not numeric, or the table cannot be written — nothing is written unless the whole catalogue was read |
 | `production-complete` | In production → At cross dock |
 | `teams-digest` | Posts the morning briefing card to Teams — enabled 2026-10-21 |
-| **`jk-webhook-health`** | **Shopify ingestion** — added 2026-08-20; skips cancelled orders since 2026-10-13; a refused Shopify answer is red since 2026-11-05 (item 5 part 4 — it read as "no orders", green) |
+| **`jk-webhook-health`** | **Shopify ingestion** — added 2026-08-20; skips cancelled orders since 2026-10-13; a refused Shopify answer is red since 2026-11-05 (item 5 part 4 — it read as "no orders", green); since 2026-11-30 also asks Shopify for every fraud verdict still waiting, and is red on a purchase with none two hours after it arrived — it stays held — until someone acknowledges the hold on the order (still asked, no longer red) |
 | **`helpscout-sync`** | **Website claims reaching Help Scout**, every 15 minutes; fails when a claim is unsent after four attempts; since 2026-10-07 also sends a claim's progress notes, and fails when one is unsent after four attempts; since 2026-11-24 also website quote requests, and fails when one is unsent after four attempts or the pending ones cannot be read — added 2026-10-05 |
 | **`registry-token`** | **The GHCR registry token** — Mondays 15:00 UTC, `check-registry-token.sh`; fails 14 days before it expires |
 | **`cabinet-fulfilment`** | **Cabinet lines marked shipped in Shopify** (feature 9 phase 1, from its deploy) — daily 15:00 UTC; fails when Shopify refuses or cannot be read, a line cannot be found, a skip cannot be recorded, or the run runs out of time |
@@ -810,7 +829,7 @@ the reason — previously `curl -f` discarded it and logged only `error: 500`.
 | 08:00 daily | 1:00am | `production-complete` | In production → At cross dock once the ship-from-factory date passes. Sole owner of that transition. |
 | 10:00 daily | 3:00am | `sync-shopify-catalog` | Item 5 part 2 (2026-11-04, from its deploy): every variant Shopify has, read whole over GraphQL before anything is written; the rest marked removed, the colours judged — what the admin page's "Sync SKUs" runs. Catches a product deleted in Shopify: no deletion webhook is subscribed. Before cabinet-fulfilment, whose vendor lookups read the catalogue. |
 | 14:00 weekdays | 7:00am | `teams-digest` | Posts the morning briefing card to Teams — see below |
-| **hourly at :20** | | **`webhook-health`** | **Reconciles Shopify's orders against the OMS, both ways** — since 2026-10-19 also every held purchase against Shopify |
+| **hourly at :20** | | **`webhook-health`** | **Reconciles Shopify's orders against the OMS, both ways** — since 2026-10-19 also every held purchase against Shopify; since 2026-11-30 Shopify's fraud verdict for every purchase still waiting on one |
 | every 15 min | | `helpscout-sync` | Website claims, and each claim's progress notes, to Help Scout (§6); website quote requests too, since 2026-11-24 |
 | 15:00 Mondays | 8:00am | `check-registry-token.sh` | The registry token: alarms 14 days before it expires (§6). A script, not a route |
 | 15:00 daily | 8:00am | `cabinet-fulfilment` | Feature 9 phase 1 (built 2026-11-02, from its deploy): marks each vendor's cabinet lines fulfilled in Shopify on their ship date, and each backordered line on its own, so Shopify emails the customer. After production-complete. |
@@ -901,7 +920,11 @@ managed independently and both can deliver the same event.
 
 The OMS now owns all five subscriptions, created through
 `POST /api/shopify/webhooks` and visible at `GET /api/shopify/webhooks`. That
-endpoint is the only reliable view.
+endpoint is the only reliable view. ⚠ **A SIXTH SINCE 2026-11-30 (item 7b):**
+`orders/risk_assessment_changed`, the signal to read Shopify's fraud verdict.
+After that deploy, signed in as an admin, run in the browser console on the OMS
+`fetch("/api/shopify/webhooks", {method: "POST"}).then(r => r.json()).then(console.log)`
+once: it creates what is missing and leaves the five standing (`alreadyExists`).
 
 ⚠ **A delivery has five seconds** (Shopify's documentation, checked 2026-11-04):
 one not answered with a 2xx in time fails; a failed one is retried 8 times over
@@ -1359,6 +1382,18 @@ depends on Shopify is one that breaks when Shopify does, and 2026-08-20
 demonstrated how that goes. Custom orders are hand-entered, having no Shopify
 counterpart.
 
+**A FRAUD VERDICT HOLDS PRODUCTION, BESIDE A REFUND** (the website team's answer,
+2026-11-09; Garrett, 2026-11-30; item 7b). Shopify rates every order and stops
+nothing, and production starts in the OMS — at the vendor PDF, before any stage
+moves. So the OMS reads Shopify's own verdict and holds an order Shopify
+recommends investigating or cancelling (medium and high risk), and every order
+until Shopify has answered, until someone who holds it — or an admin — checks
+and acknowledges it with a reason. A refund and a fraud verdict follow ONE
+rule: neither lets an order forward by any door — the stage, the tracking
+number, the start date, the vendor PDF, the overnight runs — until
+acknowledged. Purchases from before the deploy are never checked (there were
+none). The tag the website team offered is not needed.
+
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is
 undoing the damage. Acknowledgement is per-status rather than a boolean, so
@@ -1697,7 +1732,9 @@ tab (`projects.terms_*`, `refund_policy_updated`), or the Help Scout
 conversation where staff recorded it by email; **the checkout's IP address and
 browser, as Shopify recorded them** (`projects.checkout_ip`,
 `checkout_user_agent`; since 2026-11-03, feature 11 — an order ingested
-before then fills at its next update from Shopify) · order
+before then fills at its next update from Shopify) · **Shopify's fraud verdict
+and, where it held the order, who acknowledged it and why** (`projects.risk_*`
+and the order's activity; since 2026-11-30, item 7b) · order
 confirmation email and its delivery confirmation · AVS and CVV results · 3DS
 result where applicable · signed design approval · **signed proof of delivery —
 now captured by the OMS delivery gate** · communication log (the order's Help
