@@ -21,6 +21,12 @@ import { supabase } from "@/lib/supabase";
  *
  * Custom jobs and warranty claims have no project. They are standalone rows
  * with a NULL project_id, so they simply do not appear here.
+ *
+ * ⚠ NOR A MEASURING BOOKING (2026-12-16, item 19). A purchase that is only a
+ * booking (`kind = 'measuring'`) has no work order; listed here it would sit on
+ * the Projects page as a purchase with nothing in it. The Measuring list
+ * (/api/measuring) is where it is seen. The store's realtime skips it too
+ * (lib/useRealtimeOrders).
  */
 export async function GET(req: NextRequest) {
   const auth = await requireAuth();
@@ -31,6 +37,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await supabase
     .from("projects")
     .select("*")
+    .is("kind", null)
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

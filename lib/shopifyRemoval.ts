@@ -32,6 +32,21 @@ export type RemovalResult =
   | { outcome: "removed"; projectId: string; groups: number };
 
 export async function removeShopifyPurchase(shopifyId: string, topic: string): Promise<RemovalResult> {
+  // ⚠ A MEASURING BOOKING IS MARKED CANCELLED, AND KEPT (2026-12-16, item 19).
+  // First, and whatever happens to the purchase below: an estimate may name the
+  // booking, and its credit's record outlives the order. Once only -- a delete
+  // after a cancel finds it marked. An order that is no booking matches no row.
+  const goneHow: "deleted" | "cancelled" = /cancel/i.test(topic) ? "cancelled" : "deleted";
+  const goneAt = new Date().toISOString();
+  const { error: bookingErr } = await supabase.from("measuring_bookings")
+    .update({ cancelled_at: goneAt, cancelled_how: goneHow, updated_at: goneAt })
+    .eq("shopify_order_id", shopifyId)
+    .is("cancelled_at", null);
+  if (bookingErr) {
+    logWebhook("delete_failed", { shopify_id: shopifyId, topic, table: "measuring_bookings", message: bookingErr.message });
+    return { outcome: "failed", projectId: null, table: "measuring_bookings", message: bookingErr.message };
+  }
+
   const { data: project, error: projectErr } = await supabase
     .from("projects").select("id").eq("shopify_id", shopifyId).maybeSingle();
   if (projectErr) {

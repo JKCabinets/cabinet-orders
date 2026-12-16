@@ -253,6 +253,11 @@ export function useRealtimeProjects(handlers: RealtimeProjectsHandlers) {
                   if (id) handlersRef.current.onDelete(id);
                   return;
                 }
+                // ⚠ A MEASURING BOOKING IS NOT A PURCHASE ON THE BOARD (2026-12-16,
+                // item 19): /api/projects leaves it out, and so does this -- else
+                // the next booking would appear on the Projects page live and
+                // vanish on reload. Its kind never changes.
+                if ((payload.new as { kind?: unknown })?.kind === "measuring") return;
                 handlersRef.current.onUpsert(payload.new as Record<string, unknown>);
               } catch (err) {
                 console.warn("[realtime] project handler failed", err);

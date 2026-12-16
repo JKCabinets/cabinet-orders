@@ -1,6 +1,11 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-11-30 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-16 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-16 (item 19, measuring bookings).** §1: the vendor
+`JK Cabinets 2 You Services`; a measuring visit booked in Shopify is a booking,
+on the Measuring page, not an order. §2: the public lookup's answer for one.
+§10: the decision.
 
 ⚠ **AMENDED 2026-11-30 (item 13).** §1: a screen that could not check
 acknowledgments and receipts says so, with Try again.
@@ -158,6 +163,7 @@ wrong in `lib/categories.ts` until 2026-08-27.
 | **HCI** | `HCI Cabinetry` | Direct | The manufacturer contacts the customer |
 | **J&K** | `J&K Cabinetry` | Direct | The manufacturer contacts the customer |
 | **JK Cabinets 2 You** | `JK Cabinets 2 You` | Direct from JK | Samples — no delivery appointment |
+| **JK Cabinets 2 You Services** (2026-12-16) | `JK Cabinets 2 You Services` | — a visit | The in-home measuring visit and its arrival window: booked and paid online, recognised as a BOOKING by product or SKU, never grouped (OMS-STATE, "Measuring bookings") |
 | **Hardware** | ⚠ **UNKNOWN** | Manufacturer, direct | — |
 
 ⚠ **"Select Cabinetry" is a STOREFRONT ALIAS ONLY.** It does not appear in
@@ -261,6 +267,17 @@ missing from what the screen says needs doing, and an order waiting on one
 cannot be moved from the band. If it keeps failing, the server cannot read the
 acknowledgments or the attachments: the request's own answer says which (the
 browser's network tab, `POST /api/orders/enrichment`, a 500).
+
+**A measuring visit booked in Shopify** (2026-12-16, item 19). A customer books
+an in-home measuring visit on the website and pays in Shopify; it reaches the
+OMS as a BOOKING, not an order — on the **Measuring** page (the sidebar, under
+Shopify), never on the projects page or a queue, and with no fraud hold. Each
+shows the appointment (Arizona time), the customer, the rooms and whether design
+was added, the fee, the visit's address and phone, the order number, and its
+$149 credit — unused, or the order that used MEASURE149. After the visit, press
+**Mark measured** (Undo if pressed by mistake). To cancel a visit, cancel the
+order in Shopify: the booking moves to Cancelled and is kept. Booked together
+with products, the products arrive as a usual order and the visit as a booking.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
@@ -446,6 +463,11 @@ be wrong about something. The response needs a **status per category**.
   because Realtime requires it — acceptable for a small trusted team, not for a
   public endpoint.
 - **Translate every stage** through the table above, keyed on `(type, stage)`.
+- **A measuring booking** (2026-12-16, item 19) is found, with no steps and the
+  note "This order is an in-home measuring visit, so there is nothing to ship
+  or track. Your appointment details are on your confirmation email." — the
+  samples note it fell to before said it was on its way. No appointment: a
+  third query would make a booking's answer slower than a miss's.
 
 ## Order numbers
 
@@ -1407,6 +1429,14 @@ rule: neither lets an order forward by any door — the stage, the tracking
 number, the start date, the vendor PDF, the overnight runs — until
 acknowledged. Purchases from before the deploy are never checked (there were
 none). The tag the website team offered is not needed.
+
+**A MEASURING BOOKING IS A BOOKING, NOT AN ORDER** (Garrett, 2026-12-16; item
+19). Booked and paid in Shopify, it is a purchase — reconciled, refunded,
+cancelled like any — but nothing is produced from it: no work order, no queue,
+no fraud hold. It is seen on its own page, and a cancelled one is kept, marked.
+Its $149 credit goes to ONE later order that used MEASURE149 or ONE estimate,
+never both — a rule the database holds. A checkout carrying two codes together
+is Shopify's to refuse, and the website team's concern (Garrett, 2026-12-16).
 
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is

@@ -12,6 +12,7 @@ import { removeShopifyPurchase } from "@/lib/shopifyRemoval";
 import { readProduct, catalogueRows } from "@/lib/shopifyCatalogue";
 import { keepStaffLineFields, lineItemIdOf } from "@/lib/lineFields";
 import { readRisks, recordRisk } from "@/lib/shopifyRisk";
+import { readBooking, isBookingLine, usedMeasureCredit, type BookingRead } from "@/lib/measuring";
 // isSampleVendor and lookupVendorsForSkus are no longer imported here.
 // Classification moved into lib/categories (one implementation, shared with
 // grouping), and the per-line vendor now comes from the payload rather than
@@ -554,6 +555,92 @@ async function askRiskAtCreate(shopifyId: string, projectId: string): Promise<vo
   }
 }
 
+/**
+ * A measuring booking's columns that Shopify's order decides (2026-12-16, item
+ * 19), for its row and for an update: never the purchase it belongs to, when it
+ * was booked, or what the OMS records about it (measured, cancelled, credit).
+ * The visit's phone and address are the booking's own when its lines carry
+ * them, else the order's.
+ */
+function bookingColumns(
+  b: BookingRead, payload: Record<string, unknown>,
+  who: { customerName: string; customerEmail: string; customerPhone: string; shipTo: string },
+) {
+  const customerId = String(((payload.customer as Record<string, unknown>) ?? {}).id ?? "").trim();
+  return {
+    measuring_line_id: b.measuringLineId,
+    arrival_line_id: b.arrivalLineId,
+    customer_name: who.customerName,
+    customer_email: who.customerEmail.toLowerCase(),
+    customer_phone: b.phone || who.customerPhone,
+    shopify_customer_id: /^\d+$/.test(customerId) ? customerId : null,
+    sku: b.sku,
+    fee_cents: b.feeCents,
+    rooms: b.rooms,
+    with_design: b.withDesign,
+    appointment_at: b.appointmentAt,
+    appointment_label: b.appointmentLabel,
+    service_address: b.serviceAddress || who.shipTo,
+    properties: b.properties,
+    payment_status: payload.financial_status == null ? null : String(payload.financial_status),
+  };
+}
+
+/**
+ * ⚠ MEASURE149 ON AN ORDER: WHICH BOOKING'S CREDIT IT USED (2026-12-16, item 19).
+ * The customer's booking, by Shopify's customer id, else by the email; the most
+ * recent whose credit is unused, a live one before a cancelled one. Marked used
+ * by this order only while unused -- the database's rules refuse a credit given
+ * twice, to two orders or to an order and an estimate. Logged whichever way it
+ * goes; never fails the order, which is saved by now.
+ */
+async function tieMeasureCredit(payload: Record<string, unknown>, shopifyId: string, projectId: string, customerEmail: string): Promise<void> {
+  type Booking = { id: number; order_ref: string; credit_order_ref: string | null; credit_estimate_number: string | null; cancelled_at: string | null };
+  const cols = "id, order_ref, credit_order_ref, credit_estimate_number, cancelled_at";
+  const customerId = String(((payload.customer as Record<string, unknown>) ?? {}).id ?? "").trim();
+  const email = customerEmail.trim().toLowerCase();
+  try {
+    let found: Booking[] = [];
+    if (/^\d+$/.test(customerId)) {
+      const { data, error } = await supabase.from("measuring_bookings").select(cols)
+        .eq("shopify_customer_id", customerId).neq("shopify_order_id", shopifyId).order("booked_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      found = (data ?? []) as Booking[];
+    }
+    if (found.length === 0 && email) {
+      const { data, error } = await supabase.from("measuring_bookings").select(cols)
+        .eq("customer_email", email).neq("shopify_order_id", shopifyId).order("booked_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      found = (data ?? []) as Booking[];
+    }
+    if (found.length === 0) {
+      logWebhook("measure_credit_no_booking", { topic: "orders/create", shopify_id: shopifyId, order_id: projectId });
+      return;
+    }
+    const free = found.filter((b) => !b.credit_order_ref && !b.credit_estimate_number);
+    const pick = free.find((b) => !b.cancelled_at) ?? free[0];
+    if (!pick) {
+      logWebhook("measure_credit_already_used", { topic: "orders/create", shopify_id: shopifyId, order_id: projectId,
+        bookings: found.map((b) => `${b.order_ref}: ${b.credit_order_ref ?? b.credit_estimate_number}`) });
+      return;
+    }
+    const now = new Date().toISOString();
+    const { data: tied, error: tieErr } = await supabase.from("measuring_bookings")
+      .update({ credit_order_id: shopifyId, credit_order_ref: projectId, credit_used_at: now, updated_at: now })
+      .eq("id", pick.id).is("credit_order_id", null).is("credit_estimate_number", null).select("id");
+    if (tieErr) throw new Error(tieErr.message);
+    if (!tied || tied.length === 0) {
+      logWebhook("measure_credit_already_used", { topic: "orders/create", shopify_id: shopifyId, order_id: projectId, bookings: [pick.order_ref], raced: true });
+      return;
+    }
+    logWebhook("measure_credit_used", { topic: "orders/create", shopify_id: shopifyId, order_id: projectId, booking: pick.order_ref,
+      ...(pick.cancelled_at ? { booking_cancelled: true } : {}) });
+  } catch (e) {
+    logWebhook("measure_credit_failed", { topic: "orders/create", shopify_id: shopifyId, order_id: projectId,
+      reason: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 export async function POST(req: NextRequest) {
   // Pre-emptively reject oversized payloads (defense in depth — also check
   // Content-Length if present).
@@ -732,7 +819,19 @@ export async function POST(req: NextRequest) {
     // load leaves skuMapsUnavailable() true and every line is flagged
     // decoder_unavailable, so the order still ingests.
     try { await ensureSkuMaps(); } catch { /* degrade to decoder_unavailable */ }
-    const { customerName, customerEmail, customerPhone, shipTo, deliveryMethod, skuItems, skuAnomalies, reviewNotes, notes, today, orderNumber, consent, checkout } = buildOrder(payload);
+
+    // ── A measuring booking (2026-12-16, item 19) ─────────────────────────
+    //
+    // ⚠ TAKEN OUT BEFORE ANYTHING IS GROUPED. A booking's two lines carry a
+    // vendor on no list, so they became a Cabinet order at New. Its lines are
+    // kept as the booking (lib/measuring); every other line is ingested as
+    // before, and an order that is ONLY a booking has no work order at all.
+    const allLines = (payload.line_items as Array<Record<string, unknown>>) ?? [];
+    const booking = readBooking(allLines, shopifyInput);
+    const workLines = booking ? allLines.filter((l) => !isBookingLine(l)) : allLines;
+    const bookingOnly = booking !== null && workLines.length === 0;
+
+    const { customerName, customerEmail, customerPhone, shipTo, deliveryMethod, skuItems, skuAnomalies, reviewNotes, notes, today, orderNumber, consent, checkout } = buildOrder(booking ? { ...payload, line_items: workLines } : payload);
     const projectId = orderNumber ? `SHO-${orderNumber}` : `SHO-${shopifyId.slice(-6)}`;
     // One timestamp for the project and every group, so the New SLA clock --
     // which measures from the order date -- is identical across them.
@@ -748,12 +847,15 @@ export async function POST(req: NextRequest) {
     // skuItems is lineItems.map(...), so index i of one IS index i of the
     // other. That alignment is what lets a payload vendor decide which group
     // owns a line the resolver cannot see.
-    const payloadLines = (payload.line_items as Array<Record<string, unknown>>) ?? [];
+    // The booking's lines are not among these (2026-12-16): workLines.
+    const payloadLines = workLines;
     const grouped = groupLinesByCategory(skuItems, payloadLines);
     const categories = GROUP_ORDER.filter(c => grouped.has(c));
     // An order with no line items still gets a cabinet group. A project with
     // no groups is invisible work -- nothing lists it, nothing can claim it.
-    if (categories.length === 0) categories.push("order");
+    // ⚠ EXCEPT A BOOKING (2026-12-16): it has no work, and the Measuring list
+    // is where it is seen.
+    if (categories.length === 0 && !bookingOnly) categories.push("order");
 
     const unknownVendors = Array.from(new Set(
       payloadLines.map(l => String(l.vendor ?? "").trim()).filter(isUnknownVendor)));
@@ -782,7 +884,11 @@ export async function POST(req: NextRequest) {
       ...checkoutColumns(checkout),
       // Held until Shopify's fraud verdict is in (2026-11-30, item 7b):
       // askRiskAtCreate below asks at once.
-      risk_recommendation: "unchecked",
+      // ⚠ NOT A BOOKING (2026-12-16, item 19): nothing is produced from it, so
+      // nothing waits on the verdict -- never checked, as a purchase from before
+      // 7b, and the hourly sweep passes it by.
+      risk_recommendation: bookingOnly ? null : "unchecked",
+      ...(bookingOnly ? { kind: "measuring" } : {}),
       created_at: nowIso,
       updated_at: nowIso,
     });
@@ -805,6 +911,37 @@ export async function POST(req: NextRequest) {
         scope: "project", reason: projectError.message,
       });
       return NextResponse.json({ error: projectError.message }, { status: 500 });
+    }
+
+    // ── The booking (2026-12-16, item 19) ─────────────────────────────────
+    // An upsert on the Shopify order: a delivery retried after a failure below
+    // finds the row and points it at this purchase. A failure here takes the
+    // purchase with it and answers 500, so Shopify retries the whole order.
+    if (booking) {
+      const placed = Date.parse(String(payload.created_at ?? ""));
+      const { error: bookingErr } = await supabase.from("measuring_bookings").upsert({
+        shopify_order_id: shopifyId,
+        project_id: projectId,
+        order_ref: projectId,
+        booked_at: Number.isFinite(placed) ? new Date(placed).toISOString() : nowIso,
+        ...bookingColumns(booking, payload, { customerName, customerEmail, customerPhone, shipTo }),
+        updated_at: nowIso,
+      }, { onConflict: "shopify_order_id" });
+      if (bookingErr) {
+        logWebhook("insert_failed", { order_id: projectId, shopify_id: shopifyId, scope: "booking", reason: bookingErr.message });
+        await supabase.from("projects").delete().eq("id", projectId);
+        return NextResponse.json({ error: bookingErr.message }, { status: 500 });
+      }
+      logWebhook("booking_recorded", {
+        order_id: projectId, shopify_id: shopifyId, sku: booking.sku || null,
+        appointment_at: booking.appointmentAt, only: bookingOnly,
+      });
+      // ⚠ A BOOKING AND NOTHING ELSE ENDS HERE: no group, no trail, no fraud
+      // hold. Shopify is answered as for any order.
+      if (bookingOnly) {
+        logWebhook("ingested", { order_id: projectId, shopify_id: shopifyId, groups: [], lines: 0, booking: "only" });
+        return NextResponse.json({ received: true });
+      }
     }
 
     // ── One group per category present ────────────────────────────────────
@@ -860,7 +997,12 @@ export async function POST(req: NextRequest) {
         groups: categories, reason: error.message,
       });
       // Leave no orphan: a project with no groups is invisible work, and
-      // nothing would ever retry it.
+      // nothing would ever retry it. Its booking too (2026-12-16), which no
+      // credit can have reached yet: the retry writes it again.
+      if (booking) {
+        await supabase.from("measuring_bookings").delete().eq("shopify_order_id", shopifyId)
+          .is("credit_order_id", null).is("credit_estimate_number", null);
+      }
       await supabase.from("projects").delete().eq("id", projectId);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -869,6 +1011,7 @@ export async function POST(req: NextRequest) {
       order_id: projectId, shopify_id: shopifyId,
       groups: categories, lines: skuItems.length,
       vendors: Array.from(new Set(payloadLines.map(l => String(l.vendor ?? "").trim()))),
+      ...(booking ? { booking: "with_work" } : {}),
     });
 
     for (const cat of categories) {
@@ -908,6 +1051,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // The measuring credit, when the order used its code (2026-12-16, item 19).
+    if (usedMeasureCredit(payload)) await tieMeasureCredit(payload, shopifyId, projectId, customerEmail);
+
     // Shopify's fraud verdict, once everything above is saved (2026-11-30).
     await askRiskAtCreate(shopifyId, projectId);
   }
@@ -932,8 +1078,26 @@ export async function POST(req: NextRequest) {
     if (project) {
       const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
       try { await ensureSkuMaps(); } catch { /* degrade to decoder_unavailable */ }
-      const { skuItems, skuAnomalies, reviewNotes, notes, shipTo, customerPhone, customerEmail, deliveryMethod, consent, checkout } = buildOrder(payload);
-      const payloadLines = (payload.line_items as Array<Record<string, unknown>>) ?? [];
+      // A booking's lines are its own, as at create (2026-12-16, item 19): the
+      // groups are matched against the rest.
+      // ⚠ ONLY FOR A BOOKING THIS OMS KEPT. A booking ingested before the deploy
+      // is a Cabinet order holding both lines; taking them out here would match
+      // that group against no lines and empty it. Its row says which.
+      const allLines = (payload.line_items as Array<Record<string, unknown>>) ?? [];
+      const bookingRead = readBooking(allLines, shopifyInput);
+      let booking: BookingRead | null = null;
+      if (bookingRead) {
+        const { data: kept, error: keptErr } = await supabase
+          .from("measuring_bookings").select("id").eq("shopify_order_id", shopifyId).maybeSingle();
+        if (keptErr) {
+          logWebhook("update_failed", { topic, shopify_id: shopifyId, order_id: project.id, scope: "booking_read", reason: keptErr.message });
+          return NextResponse.json({ error: keptErr.message }, { status: 500 });
+        }
+        if (kept) booking = bookingRead;
+      }
+      const workLines = booking ? allLines.filter((l) => !isBookingLine(l)) : allLines;
+      const { customerName, skuItems, skuAnomalies, reviewNotes, notes, shipTo, customerPhone, customerEmail, deliveryMethod, consent, checkout } = buildOrder(booking ? { ...payload, line_items: workLines } : payload);
+      const payloadLines = workLines;
       const grouped = groupLinesByCategory(skuItems, payloadLines);
 
       // Project-level: money and payment status. Refreshing these is what
@@ -960,6 +1124,19 @@ export async function POST(req: NextRequest) {
       if (projectUpdateErr) {
         logWebhook("update_failed", { topic, shopify_id: shopifyId, order_id: project.id, scope: "project", reason: projectUpdateErr.message });
         return NextResponse.json({ error: projectUpdateErr.message }, { status: 500 });
+      }
+
+      // ⚠ ITS BOOKING KEPT CURRENT (2026-12-16, item 19): the payment, the
+      // customer, an appointment moved by an order edit -- the row read above.
+      if (booking) {
+        const { error: bookingErr } = await supabase.from("measuring_bookings").update({
+          ...bookingColumns(booking, payload, { customerName, customerEmail, customerPhone, shipTo }),
+          updated_at: new Date().toISOString(),
+        }).eq("shopify_order_id", shopifyId);
+        if (bookingErr) {
+          logWebhook("update_failed", { topic, shopify_id: shopifyId, order_id: project.id, scope: "booking", reason: bookingErr.message });
+          return NextResponse.json({ error: bookingErr.message }, { status: 500 });
+        }
       }
 
       const { data: groups, error: groupsReadErr } = await supabase
@@ -990,7 +1167,8 @@ export async function POST(req: NextRequest) {
       const fulfilmentCategories = (fl: Record<string, unknown>): Set<OrderCategory> => {
         const items = (fl.line_items as Array<Record<string, unknown>> | undefined) ?? [];
         const cats = new Set<OrderCategory>();
-        for (const li of items) cats.add(categoryForVendor(shopifyInput(li.vendor)));
+        // A kept booking's lines belong to no group (2026-12-16, item 19).
+        for (const li of items) if (!(booking && isBookingLine(li))) cats.add(categoryForVendor(shopifyInput(li.vendor)));
         return cats;
       };
 

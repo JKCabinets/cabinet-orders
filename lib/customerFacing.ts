@@ -147,6 +147,18 @@ export const NOTE_NO_CABINETS =
   + "also in your account and on your confirmation email.";
 
 /**
+ * Shown for a purchase that is only an in-home measuring booking (2026-12-16,
+ * item 19). It has nothing to ship, so the samples note above would be false.
+ *
+ * ⚠ NO APPOINTMENT HERE. The lookup runs the same two queries on every path (see
+ * its header); a third, for the booking, would make a booking's answer
+ * measurably slower than a miss. The confirmation email has the appointment.
+ */
+export const NOTE_MEASURING =
+  "This order is an in-home measuring visit, so there is nothing to ship or "
+  + "track. Your appointment details are on your confirmation email.";
+
+/**
  * A claim's type in the customer's words -- the labels on the website's claim
  * form (its note of 2026-10-05), used wherever a customer can read claim text:
  * the first thread of the Help Scout conversation. The stable keys never leave

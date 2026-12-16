@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { checkRateLimit } from "@/lib/auth";
 import { trackingLinkFor } from "@/lib/carriers";
 import {
-  cabinetStages, TRACKING_GROUP_LABEL, NOTE_NO_CABINETS,
+  cabinetStages, TRACKING_GROUP_LABEL, NOTE_NO_CABINETS, NOTE_MEASURING,
   type CustomerStage,
 } from "@/lib/customerFacing";
 import type { OrderType } from "@/lib/data";
@@ -196,7 +196,8 @@ async function handle(
   // holds internal_notes. None of them belong in a public response.
   const [projectRes, groupRes] = await Promise.all([
     supabase.from("projects")
-      .select("id, customer_email, created_at")
+      // kind (2026-12-16, item 19): a purchase that is only a measuring booking.
+      .select("id, customer_email, created_at, kind")
       .eq("id", reference)
       .maybeSingle(),
     supabase.from("orders")
@@ -270,8 +271,9 @@ async function handle(
     placed_on: formatTimestamp(project.created_at),
     scheduled_date: scheduled,
     // ⚠ CABINET ORDERS CARRY PER-STAGE NOTES INSTEAD. This is now only the
-    // samples-only case, where there are no steps and it is the whole answer.
-    delivery_note: cabinets ? null : NOTE_NO_CABINETS,
+    // samples-only case, where there are no steps and it is the whole answer --
+    // and a measuring booking (2026-12-16), which has nothing to ship.
+    delivery_note: cabinets ? null : project.kind === "measuring" ? NOTE_MEASURING : NOTE_NO_CABINETS,
     stages,
     tracking,
     // ⚠ ALWAYS EMPTY. Warranty updates go to the customer by email -- push

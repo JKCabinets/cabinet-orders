@@ -7,7 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, LineChart, ShieldCheck, Archive, Settings, LogOut,
   Calendar, ChevronDown, Menu, X, PackageX, FileText, Package,
-  Inbox, Layers, Boxes, Wrench, AlertTriangle,
+  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Order, OrderType, STAGE_LIST_BY_TYPE } from "@/lib/data";
@@ -291,6 +291,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               <NavItem href="/orders/cabinets" icon={<Boxes className="w-3.5 h-3.5" />} label="Cabinets" count={cabinetCount} lateCount={cabinetLate} pathname={pathname} />
               <NavItem href="/orders/hardware" icon={<Wrench className="w-3.5 h-3.5" />} label="Hardware" count={hardwareCount} lateCount={hardwareLate} pathname={pathname} />
               <NavItem href="/samples" icon={<Package className="w-3.5 h-3.5" />} label="Samples" count={sampleCount} lateCount={sampleLate} pathname={pathname} />
+              {/* ⚠ MEASURING VISITS (2026-12-16, item 19): booked and paid in
+                  Shopify, so they arrive by ingest -- but a booking is no work
+                  order, so it has no stage, no SLA and no count here. */}
+              <NavItem href="/measuring" icon={<Ruler className="w-3.5 h-3.5" />} label="Measuring" pathname={pathname} />
             </SidebarSection>
 
             {/* ── Offline / service ──
