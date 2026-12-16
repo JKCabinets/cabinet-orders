@@ -11,43 +11,43 @@ bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
 2026-12-16: the catalogue sync's second red (§6.22), item 17 proposed, item
 18 — estimates — designed (§6.23) and decided (§6.24), and item 19 — measuring
-bookings — designed (§6.25).
+bookings — designed (§6.25), built, deployed and LIVE (§6.26); item 20 found.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo33.tar.gz HEAD && cd ~ && sha256sum repo33.tar.gz > repo33_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo34.tar.gz HEAD && cd ~ && sha256sum repo34.tar.gz > repo34_tar_gz.sha256
    ```
-2. **Upload** `repo33.tar.gz`, `repo33_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-11-30b.tar.gz` (sha256 `c9daacf2…`) with its
-   `harness-2026-11-30b_tar_gz.sha256` — it carries items 10, 12, item 6's
-   three bundles', item 7a's, and items 7b and 13's files (§6.13, §6.15, §6.17,
-   §6.19, §6.21). Check both hashes — by VALUE: an upload
+2. **Upload** `repo34.tar.gz`, `repo34_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-16.tar.gz` (sha256 `6ec50534…`, as
+   downloaded 2026-12-16) — it carries items 10, 12, item 6's three
+   bundles', item 7a's, items 7b and 13's, and item 19's files (§6.13, §6.15,
+   §6.17, §6.19, §6.21, §6.26). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-items 18 and 19 decided (2026-12-16)"*, `HEAD~1` `6e77745` *"Docs: item 18,
-estimates, designed (2026-12-16)"*, `HEAD~2` `22d003b` *"Docs: items 7b and
-13 live (2026-12-01)"*, `HEAD~3` `0a2bb27` *"Item 13: a failed check, said
-(2026-11-30)"* (deployed), `HEAD~4` `1fdc88b` *"Item 7b: Shopify's fraud
-verdict holds a purchase (2026-11-30)"*, `HEAD~5` `9141b88` *"Docs: items 7b
-and 13 designed (2026-11-30)"*, `HEAD~6` `360bd31` *"Docs: item 7a live
-(2026-11-30)"*, `HEAD~7` `3636ed5` *"Item 7a: quote requests into Help Scout
-(2026-11-24)"* (deployed), `HEAD~8` `420ff9c` *"Docs: item 7a designed
-(2026-11-24)"*, `HEAD~9` `52fb37a` *"Docs: item 6 bundle 3 live
-(2026-11-23)"*, `HEAD~10` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
-(2026-11-23)"* (deployed). **The next chain checks: `HEAD`'s subject is that
-one, tree clean.** ⚠ **The running image is `0a2bb27`, items 7b and 13** (§6.21);
+item 19 live (2026-12-16)"*, `HEAD~1` `d6de949` *"Item 19: measuring
+bookings, recognised (2026-12-16)"* (deployed), `HEAD~2` `ff749cb` *"Docs:
+items 18 and 19 decided (2026-12-16)"*, `HEAD~3` `6e77745` *"Docs: item 18,
+estimates, designed (2026-12-16)"*, `HEAD~4` `22d003b` *"Docs: items 7b and
+13 live (2026-12-01)"*, `HEAD~5` `0a2bb27` *"Item 13: a failed check, said
+(2026-11-30)"* (deployed), `HEAD~6` `1fdc88b` *"Item 7b: Shopify's fraud
+verdict holds a purchase (2026-11-30)"*, `HEAD~7` `9141b88` *"Docs: items 7b
+and 13 designed (2026-11-30)"*, `HEAD~8` `360bd31` *"Docs: item 7a live
+(2026-11-30)"*, `HEAD~9` `3636ed5` *"Item 7a: quote requests into Help Scout
+(2026-11-24)"* (deployed). **The next chain checks: `HEAD`'s subject is that
+one, tree clean.** ⚠ **The running image is `d6de949`, item 19** (§6.26);
 against this docs `HEAD` the image check reads MISMATCH until the next deploy,
 by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
-2026-11-30 before the deploy, its check line as expected) **and item 7b's**
+2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
-as expected).
+as expected) **and item 19's** (`2026-12-16-measuring-bookings.sql`, run
+2026-12-16 before the deploy, its check line as expected).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -152,6 +152,22 @@ migration probed, transcribed and proven first.
   mounted and clicked in jsdom; `make_patch_script.py` builds the patch,
   pinned deletion included.
 
+**The 2026-12-16 lessons (item 19):**
+- **Supabase's SQL editor warns of a new table without RLS whatever the file
+  does.** **Run without RLS** runs the file as pasted; a file that enables RLS
+  itself says so in its check line (`"rls": true`). The other button adds a
+  statement of its own, and the result shown may no longer be the check.
+- **A new table: confirm the server's grants on production**
+  (`has_table_privilege`). The earlier migrations granted `service_role`
+  explicitly; item 19's relied on Supabase's default privileges, as the
+  harness's copy of production has them — all true.
+- **A failure common to both trees is the harness's until shown otherwise:**
+  `prod_base` lacked `damage_reports`, so every Shopify cancel or delete
+  failed in both; a stand-in now (§6.26).
+- **A rule new at create meets rows made under the old one:** an update must
+  ask which rows the new code made before applying it — item 19's guard,
+  proven load-bearing (§6.26).
+
 **The 2026-11-30/12-01 lessons (items 7b and 13):**
 - **A browser's `net::ERR_NAME_NOT_RESOLVED` is the laptop's own lookup**:
   nothing was sent, so a call like the subscription POST is simply run again
@@ -227,9 +243,10 @@ migration probed, transcribed and proven first.
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
      2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
-     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16 and 17 open;
-     18 (estimates) designed 2026-12-16 (§6.23) and decided (§6.24); 19
-     (measuring bookings) designed (§6.25) — built first.
+     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17 and 20
+     open; 18 (estimates) designed 2026-12-16 (§6.23) and decided (§6.24) —
+     1a next; 19 (measuring bookings) ✅ DONE — designed (§6.25), built,
+     deployed and LIVE 2026-12-16 (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -277,11 +294,17 @@ migration probed, transcribed and proven first.
      credit in it — built in three deploys, 1a, 1b and 1c, after item 19.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
-     the webhook files lines by vendor: today a booking becomes a Sample order
-     and a Cabinet order at New, both work no one can do. Designed (§6.25):
-     recognised by its products, kept as a purchase with no work order, its
-     details and its credit in `measuring_bookings`, a Measuring list. Agreed
-     with item 18's answers; built first, alone.
+     the webhook files lines by vendor: a booking became ONE Cabinet order at
+     New holding both lines (corrected, §6.26 — this said a Sample order and
+     a Cabinet order), work no one can do. Designed (§6.25): recognised by its
+     products, kept as a purchase with no work order, its details and its
+     credit in `measuring_bookings`, a Measuring list. ✅ **DONE — built,
+     deployed and LIVE 2026-12-16 (§6.26)**; no booking yet.
+   - **20. The build's npm audit** (found deploying item 19, §6.26). The
+     image build's `npm ci` reports 12 vulnerabilities (9 moderate, 1 high, 2
+     critical); OMS-STATE §7 has `npm audit --omit=dev` at 0 on 2026-10-07.
+     Which packages, and whether any ships in the app, to look at. Its own
+     item.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -2509,7 +2532,8 @@ optional upgrades, cost and profitability.
    minimum, and the employee answers the first-time question, the OMS
    showing any earlier purchase it finds for the customer's email or phone —
    a measuring booking named as one, and counted as an earlier order until the
-   store's own rule is confirmed (a promotion setting).
+   store's own rule is confirmed (a promotion setting) — ⚠ overtaken
+   2026-12-16: the rule is manual, no such setting (§6.26).
    The discount is its percent of the qualifying amount, rounded once. **One
    discount per estimate:** a promotion, or (Manager) one of its own, never
    both. Applied, Valid until is held to the promotion's end: "Valid until
@@ -2638,7 +2662,8 @@ never with the promotion, the employee choosing one; the store's conditions —
 $2,500, 60 days, once, the tag; first-time as the employee confirms with the
 OMS's facts, a measuring booking counting as an earlier order until the
 store's own rule is confirmed (Garrett to look at the 5% discount's customer
-eligibility, and at what checkout does when both apply); and item 19, below.
+eligibility, and at what checkout does when both apply — answered, §6.26);
+and item 19, below.
 
 **The catalogue's own facts** (Garrett's read-only query, 2026-12-16):
 product 15487986663724 is in `shopify_products` with vendor **"JK Cabinets 2
@@ -2646,7 +2671,8 @@ You Services"**, its arrival windows current (`MA-…`, $0) and its older
 "Measuring Appointment" variants removed on 12-08. Product 15487725175084 is
 there as ONE variant only, removed 12-08, with no SKU, $0 and vendor **"JK
 Cabinets 2 You"** — none of the MS- SKUs. Where those are now: one more query
-before item 19 is built (§6.25).
+before item 19 is built (§6.25). ⚠ Answered (§6.26): on 15487725175084, vendor
+"JK Cabinets 2 You Services".
 
 ### 6.25 Item 19 — measuring bookings, recognised: the design (2026-12-16)
 
@@ -2663,7 +2689,10 @@ their facts:** every reader of `projects` (found by search), `ProjectsClient`
 reads every variant, unfiltered).
 
 **Found:**
-- **A booking today becomes two work orders.** The webhook files each line by
+- ⚠ **CORRECTED 2026-12-16 (§6.26): ONE work order, not two.** Both lines'
+  vendor is "JK Cabinets 2 You Services", so a booking became one Cabinet
+  order at New holding both; what follows read an older catalogue row.
+  **A booking today becomes two work orders.** The webhook files each line by
   its vendor (`categoryForVendor`). The measuring line — "JK Cabinets 2 You",
   JK's stock vendor — makes a **Sample** order at New (New → Shipped →
   Delivered). The $0 arrival window — "JK Cabinets 2 You Services", on no list
@@ -2739,3 +2768,123 @@ order by product_id, sku;
 ```
 
 **The order of work:** item 19; then estimates' 1a, 1b, 1c (§6.24).
+
+### 6.26 Item 19 — AS BUILT, migrated, deployed, LIVE (2026-12-16)
+
+- **The query before building** (Garrett, 2026-12-16): the MS- SKUs are on
+  product 15487725175084 — MS-2R-M to MS-10R-D, $149 to $279 — with vendor
+  **"JK Cabinets 2 You Services"**, the arrival windows' vendor too; the old
+  "Measuring Appointment" variants were removed 12-08. ⚠ **So §6.25's first
+  finding was wrong** (corrected there): a booking did not become a Sample
+  order and a Cabinet order. Both lines' vendor is on no list, so it became
+  **ONE Cabinet order at New holding both lines**, logged `unknown_vendor` and
+  held by the fraud check. The proof's control shows exactly that.
+- **The pins** (Garrett's check, 16 files at `ff749cb`): PINS MATCH, and no
+  `lib/measuring.ts`. The chain checked the base of every file the patch
+  changes besides.
+- **Built as designed** (§6.25), fifteen files —
+  `patch_item19_measuring_bookings_2026-12-16.py`, sha256 `0cc8ed51…`; the
+  migration also handed over on its own to paste, `289c14d3…`:
+  1. `migrations/2026-12-16-measuring-bookings.sql` (new): `projects.kind`
+     (NULL or `measuring`, `projects_kind_check`); `measuring_bookings` —
+     the Shopify order (unique), the purchase (on delete set null),
+     `order_ref`, the line ids, the customer (the email lower case, a rule),
+     the SKU, `fee_cents`, rooms, design, the appointment and its window's
+     words, the visit's address and phone, every line property, the payment,
+     `booked_at`, measured at and by, cancelled at and how, the credit's order
+     (id, number, when) and `credit_estimate_number`; the rules
+     `measuring_bookings_measured`, `_cancelled`, `_credit_order` (all or
+     none) and `_one_credit` (an order or an estimate, never both); each
+     credit unique; RLS on, no policy. It ends with its check, which names any
+     order already holding a booking's SKUs and counts catalogue SKUs shaped
+     like a booking's on another product.
+  2. `lib/measuring.ts` (new): the one rule — a booking's line by its product
+     or by an EXACT SKU shape (`MS-4R-DX` is a cabinet); rooms and design from
+     MS-; the appointment from MA-, Arizona (UTC-7 all year; a day that does
+     not exist is NULL); money in exact cents; the window still on the order
+     (`current_quantity`) after an edit; `MEASURE149` in any case.
+  3. The webhook: a booking's lines out before grouping; a booking alone is a
+     purchase with no group, `kind = 'measuring'`, never checked for fraud;
+     its row upserted on the Shopify order, a failure taking the purchase
+     back (500, Shopify retries), a failed groups insert taking the booking
+     too; `orders/updated` refreshes it; a fulfilment of its lines is no
+     cabinet fulfilment; `MEASURE149` tied to the customer's booking.
+     `lib/shopifyRemoval`: the booking marked cancelled first, once, and kept
+     — for the webhook and the hourly reconcile alike.
+  4. `/api/projects` and the store's projects realtime leave a booking out;
+     the public lookup answers one with `NOTE_MEASURING` (`lib/customerFacing`)
+     from the column it already selects — still two queries on every path.
+  5. `GET /api/measuring`, `PATCH /api/measuring/[id]`, the Measuring page
+     (`app/measuring`), the sidebar's entry under Shopify.
+  6. OMS-STATE ("Measuring bookings", §3; §2) and OPERATIONS (§1, §2, §10),
+     amended in the same commit.
+- **Changed from the design, inside its intent** (told Garrett with the
+  patches): (1) **Mark measured** and Undo on the page, recorded by name — the
+  design kept who measured and the visit's state, and Shopify knows nothing
+  of a visit; the state is read (booked, measured, cancelled), not stored; a
+  cancelled booking is refused (409); a second mark leaves the first.
+  (2) ⚠ **An update takes a booking's lines out only for a booking the OMS
+  kept**: one ingested before the deploy is a Cabinet order holding both
+  lines, and taking them out would empty it — the proof shows the guard
+  load-bearing. (3) The lookup's words are Claude's: *"This order is an
+  in-home measuring visit, so there is nothing to ship or track. Your
+  appointment details are on your confirmation email."* — Garrett's to
+  change. (4) `credit_estimate_number` is in this migration, so "never both"
+  is a rule from the start; item 18 writes it. (5) No count on the sidebar
+  entry: a booking is no work. **Not in 19:** a custom job offering its
+  customer's booking (§6.25 point 6) is item 18's, with the job's Estimates
+  section (1a); the one-off conversion (§6.25 point 7) — nothing to convert
+  (the check: no booking already work).
+- **The proof** (`proof_item19.txt`, 91 checks, the box the control): the
+  migration twice on production's schema, its nineteen rules, the browser's
+  roles refused; the REAL webhook on PostgreSQL — a booking, the measuring
+  line alone, with samples, with cabinets, by SKU alone, by product alone,
+  look-alike SKUs (cabinets, as the control), a day that does not exist, an
+  ordinary order (byte-identical to the control), a duplicate, the risk
+  webhook (never checked), an edit moving the window and a refund, a booking
+  from before the deploy updated (its lines kept), a fulfilment, a cancel
+  then a delete, a delete, a booking with samples cancelled, `MEASURE149` by
+  customer id and by email, used, already used, on an estimate, no booking,
+  the booking's and the groups' saves failing and Shopify's retry; the guard
+  removed (the group emptied); the REAL `webhook-health` green with a booking
+  and removing one gone (marked deleted); the REAL store, projects page and
+  sidebar (control: the booking listed, an empty purchase, refunds counted);
+  the REAL lookup (the same two reads on every path); the page and its routes
+  (new); `lib/measuring` under three time zones; the typecheck, the same as
+  the control's.
+- **The harness** (`harness-2026-12-16.tar.gz`, sha256 `6ec50534…`): item
+  19's tests, `prove_item19.py`, `item19_fail.sql`; and
+  `damage_reports_standin.sql` — `prod_base` never had `damage_reports`, so
+  EVERY Shopify cancel or delete failed at it in both trees until then.
+- **Migrated** (Garrett, 2026-12-16, before the deploy). The SQL editor warned
+  that the new table would have no RLS — the file enables it itself — so
+  **Run without RLS**, which runs the file as pasted. The check line as
+  expected: `kind` text, no default; `kinds` `{}` (no purchase in the
+  database); no booking; the five rules; RLS on, no policy; no booking
+  already work; no look-alike. ⚠ **The earlier migrations that made tables
+  granted `service_role` explicitly; this one relies on Supabase's default
+  privileges**, as the harness's copy of production has them — checked on
+  production after the migration (`has_table_privilege`): `service_role`
+  select, insert, update and delete, all true; `anon` and `authenticated`
+  true as well, harmless with RLS on and no policy.
+- **Deployed** (Garrett): `d6de949` *"Item 19: measuring bookings,
+  recognised (2026-12-16)"*, through the chain — every base and result hash,
+  `next typegen`, `tsc`, the cron diffs, fifteen staged — and `kamal deploy`;
+  the image check `DEPLOYED d6de949`. Kamal's build folder held a stale clone
+  ("Error preparing clone … deleting and retrying"): it deleted it and cloned
+  again — harmless.
+- **LIVE** (Garrett): `/measuring` reads "No measuring visits booked",
+  **Measuring** under Samples in the sidebar with no count (a screenshot);
+  `measuring_bookings` empty. **No booking yet**: the first real one is the
+  end-to-end check — on Measuring with its appointment in Arizona time, not
+  on Projects; cancelled in Shopify, moved to Cancelled.
+- **Answered for item 18** (Garrett, 2026-12-16, after §6.24): *"First order
+  rule will be manual"* — the employee answers the first-time question, the
+  OMS showing the facts it finds; no setting counting a measuring booking as
+  an earlier order (§6.24, part 1 point 6, overtaken). Both codes at one
+  checkout: *"Shopify blocks this and its not on you, this would be for the
+  website team."*
+- **Found, deploying:** the image build's `npm ci` reports **12
+  vulnerabilities (9 moderate, 1 high, 2 critical)**; OMS-STATE §7 records
+  `npm audit --omit=dev` at 0 on 2026-10-07. Which packages, and whether any
+  ships in the app, to look at — §4 item 20.
