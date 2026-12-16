@@ -5,18 +5,20 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-12-01** by the 2026-11-10/12-01 session: §4 items 1–4 done, items 8, 9,
+2026-12-16** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
-catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5).
+catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
+2026-12-16: the catalogue sync's second red (§6.22), item 17 proposed, and
+item 18 — estimates — designed (§6.23).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo32.tar.gz HEAD && cd ~ && sha256sum repo32.tar.gz > repo32_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo33.tar.gz HEAD && cd ~ && sha256sum repo33.tar.gz > repo33_tar_gz.sha256
    ```
-2. **Upload** `repo32.tar.gz`, `repo32_tar_gz.sha256`, this file, and the
+2. **Upload** `repo33.tar.gz`, `repo33_tar_gz.sha256`, this file, and the
    harness archive `harness-2026-11-30b.tar.gz` (sha256 `c9daacf2…`) with its
    `harness-2026-11-30b_tar_gz.sha256` — it carries items 10, 12, item 6's
    three bundles', item 7a's, and items 7b and 13's files (§6.13, §6.15, §6.17,
@@ -27,21 +29,21 @@ catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-items 7b and 13 live (2026-12-01)"*, `HEAD~1` `0a2bb27` *"Item 13: a failed
-check, said (2026-11-30)"* (deployed), `HEAD~2` `1fdc88b` *"Item 7b: Shopify's
-fraud verdict holds a purchase (2026-11-30)"*, `HEAD~3` `9141b88` *"Docs:
-items 7b and 13 designed (2026-11-30)"*, `HEAD~4` `360bd31` *"Docs: item 7a
-live (2026-11-30)"*, `HEAD~5` `3636ed5` *"Item 7a: quote requests into Help
-Scout (2026-11-24)"* (deployed), `HEAD~6` `420ff9c` *"Docs: item 7a designed
-(2026-11-24)"*, `HEAD~7` `52fb37a` *"Docs: item 6 bundle 3 live
-(2026-11-23)"*, `HEAD~8` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
-(2026-11-23)"* (deployed), `HEAD~9` `9e29196` *"Docs: item 6 bundle 3
-designed (2026-11-23)"*, `HEAD~10` `ec1c8da` *"Docs: item 6 bundle 2 live
-(2026-11-23)"*, `HEAD~11` `0a80482` *"Item 6, bundle 2: the quiet admin and
-ops failures (2026-11-23)"* (deployed). **The next chain
-checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
-`0a2bb27`, items 7b and 13** (§6.21); against this docs `HEAD` the
-image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
+item 18, estimates, designed (2026-12-16)"*, `HEAD~1` `22d003b` *"Docs: items
+7b and 13 live (2026-12-01)"*, `HEAD~2` `0a2bb27` *"Item 13: a failed check,
+said (2026-11-30)"* (deployed), `HEAD~3` `1fdc88b` *"Item 7b: Shopify's fraud
+verdict holds a purchase (2026-11-30)"*, `HEAD~4` `9141b88` *"Docs: items 7b
+and 13 designed (2026-11-30)"*, `HEAD~5` `360bd31` *"Docs: item 7a live
+(2026-11-30)"*, `HEAD~6` `3636ed5` *"Item 7a: quote requests into Help Scout
+(2026-11-24)"* (deployed), `HEAD~7` `420ff9c` *"Docs: item 7a designed
+(2026-11-24)"*, `HEAD~8` `52fb37a` *"Docs: item 6 bundle 3 live
+(2026-11-23)"*, `HEAD~9` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
+(2026-11-23)"* (deployed), `HEAD~10` `9e29196` *"Docs: item 6 bundle 3
+designed (2026-11-23)"*, `HEAD~11` `ec1c8da` *"Docs: item 6 bundle 2 live
+(2026-11-23)"*. **The next chain checks: `HEAD`'s subject is that one, tree
+clean.** ⚠ **The running image is `0a2bb27`, items 7b and 13** (§6.21);
+against this docs `HEAD` the image check reads MISMATCH until the next deploy,
+by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected) **and item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
@@ -70,15 +72,16 @@ no orders, and the OMS held no Shopify purchase (§6.5). **One test order
 since: #1079** (SHO-1079, HCI only, at New when seen) — items 10 and 12 were
 checked on it (§6.7, §6.9), and item 6's first bundle, when it was still the
 only purchase (2026-11-23, §6.13); it can go with the next clean-up. **And
-#1080** (SHO-1080, HCI only, 2026-12-01): item 7b's live check (§6.21), left
-at Entered — Garrett to cancel it.
+#1080** (SHO-1080, HCI only, 2026-12-01): item 7b's live check (§6.21);
+cancelled in Shopify by Garrett the same day (*"Test order was canceled"*).
 
 **Cron** — eight jobs (`scripts/cron/crontab`, installed 2026-11-05):
 `sync-shopify-catalog`, 10:00 UTC daily, joined them. ⚠ **The deploy chain runs
 `npx next typegen` before `npx tsc --noEmit`** (§3). **healthchecks.io:** eight
 checks, the dashboard's "Catalog sync" row holding the Avis and Shopify ones.
-`sync-shopify-catalog` went red once, 2026-11-17 — a slow read, nothing written;
-run by hand the same day, three times clean (§6.4).
+`sync-shopify-catalog` went red twice, 2026-11-17 and 2026-12-02 — each a slow
+read at Shopify, nothing written, the next run clean (§6.4, §6.22); a second
+try before going red is proposed as item 17 (§4 item 5).
 
 **The GHCR token** expires **2027-01-02 21:39:50 UTC**; the Monday check turns
 red from its 2026-12-21 run (OPERATIONS §5). **The website team:** as 11-04
@@ -224,7 +227,8 @@ migration probed, transcribed and proven first.
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
      2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
-     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15 and 16 open.
+     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16 and 17 open;
+     18 (estimates) designed 2026-12-16 (§6.23).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -258,6 +262,16 @@ migration probed, transcribed and proven first.
      `OrderTable`), which still show. The server refuses the PDF either way —
      the tab shows the hold's sentence — so it is a look, not a gap. A
      one-line change, if wanted.
+   - **17. The catalogue sync tries once more before going red** (proposed
+     2026-12-16). Two slow mornings at Shopify in fifteen days (11-17, 12-02:
+     §6.4, §6.22), each the 15 s read, each leaving the catalogue a day old
+     and the check red until the next day's run. The run would read once
+     more, after a short wait, before it answers red — the check unchanged, a
+     second failure still red. Not yet chosen.
+   - **18. Estimates** (Garrett, 2026-12-16: *"I want to implement a estimate
+     system into the oms. See mockup and notes."*). Designed 2026-12-16
+     (§6.23), in three parts — build, save and print; send from the OMS;
+     prices and credits. Part 1 is built once the design is agreed.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -301,6 +315,7 @@ migration probed, transcribed and proven first.
    - The daily catalogue sync does not try again: one slow morning leaves the
      catalogue a day old and the check red until someone runs it (§6.4).
      Recorded; a design only if it recurs or Garrett wants it to retry.
+     ⚠ It recurred 2026-12-02 (§6.22): item 17 (§4 item 5).
    - `cron.log` holds four checks' ping ids: `run-cron.sh` logs a `/fail` ping
      it could not send with only `/fail` cut (OPERATIONS §6).
    - The projects page calls `attentionFor(g)` with no enrichment, so its
@@ -383,7 +398,7 @@ handoffs — each session's decisions; item 5's are in
 `SESSION-HANDOFF-2026-11-03.md` §6.3, and the 2026-11-10/18 session's in §6
 below. One fact, one home.
 
-## 6. 2026-11-10 to 12-01 — this session's designs and results
+## 6. 2026-11-10 to 12-16 — this session's designs and results
 
 Items 1 to 4 of §4: done and recorded there (`8ffab24`). Items 8 and 9 of the
 11-03 list (§4 item 5): designed below, each agreed by Garrett and committed
@@ -397,8 +412,9 @@ item 11 as done (§6.11), item 6's first bundle's design (§6.12), that
 bundle as built and live (§6.13), the second bundle's design (§6.14), that
 bundle as built and live (§6.15), the third bundle's design (§6.16),
 that bundle as built and live (§6.17), item 7a's design (§6.18), item 7a as
-built and live (§6.19), items 7b and 13's design (§6.20), and items 7b and
-13 as built and live (§6.21).
+built and live (§6.19), items 7b and 13's design (§6.20), items 7b and 13 as
+built and live (§6.21), the catalogue sync's second red (§6.22), and item 18's
+design, the estimates (§6.23).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -2027,3 +2043,308 @@ check fails; proven above.
 - **The harness:** `harness-2026-11-30b.tar.gz` (sha256 `c9daacf2…`) carries
   items 10, 12, item 6's bundles, 7a, and 7b and 13's files (§0) — its README
   has the new pieces and the stand-in's empty-update fix.
+
+### 6.22 2026-12-02 — `sync-shopify-catalog` red again: a slow read, nothing written
+
+- **What happened.** Garrett: healthchecks.io's "Catalog sync down" email —
+  `sync-shopify-catalog` DOWN at 2026-12-02 03:00:17 −0700. `cron.log`,
+  uploaded 2026-12-16 and read whole (11,678 lines, sha256 `d09e1e74…`):
+  `[2026-12-02T10:00:01Z] /api/cron/sync-shopify-catalog rc=22 response=HTTP
+  502 {"ok":false,"error":"Shopify's catalogue was not read within 15s"}` —
+  the read's own budget, as on 11-17 (§6.4): a call to Shopify still
+  unanswered at 15 s. **Nothing was written** — the read is whole before any
+  write; the catalogue stayed as 12-01's sync left it.
+- **The log, read whole** (§3): lines 1–8,040 are the 11-17 snapshot
+  (`682d16cc…`) byte for byte, but for the 33 ping ids overwritten in place
+  on 11-23 (§6.15); no id-shaped string anywhere in the file. Lines
+  8,041–11,678, one entry each: every job on its schedule every day, against
+  the crontab, and ONE entry not clean — this one. The next morning's run
+  (12-03) clean, 2,673 variants and 134 products, and the check UP again.
+- **Run by hand** (Garrett, 2026-12-16): 9.2 s, `rc=0`, 2,804 variants and
+  136 products; the container `0a2bb27`, up two weeks. The read keeps its
+  margin. **A slow moment at Shopify at 3 a.m. Arizona, the second in fifteen
+  days; nothing changed on our side.**
+- **Proposed: item 17** (§4 item 5) — the run reads once more before it
+  answers red.
+
+### 6.23 Item 18 — estimates: the design (2026-12-16)
+
+Garrett (2026-12-16): *"I want to implement a estimate system into the oms.
+See mockup and notes."*, with `JK_Estimate_Spec_with_Recommendations.docx`
+(sha256 `a2820570…`) and `JK_Estimate_Mockup_for_OMS.pdf` (`41de1648…`); then
+*"Brand details are in C:\Users\garre\Documents\JK Brand Guide"*. Garrett keeps
+all three; a session building this needs the two files uploaded and the brand
+folder reachable. The spec is in two parts — the spec, and "Proposed additions
+for the first release"; where they disagree, the questions below.
+
+**Read whole** (box pins at `22d003b`): the export route `d443feb6`, the quote
+route `3595c6a9`, `app/custom/page.tsx` `409bde00`, `CustomSpecsPanel`
+`f893834c`, the specs route `0d1e50b6`, `QuoteSubmissionPanel` `40633dd3`,
+`lib/quoteSubmission.ts` `0eeabc4d`, `lib/quoteHelpScout.ts` `576897c9`,
+`lib/helpscout.ts` `ca0b8cec`, `lib/auth.ts` `2a798456`, `lib/authOptions.ts`
+`9ff21a46`, `next.config.mjs` `19140c7b`, `proxy.ts` `1241bdf4`,
+`app/layout.tsx` `94d9516d`, `app/globals.css` `3154dce4`, `tailwind.config.ts`
+`91ffa3ef`, `Sidebar` `97d36292`, `AppShell` `ac72ddc3`, `OrdersHubClient`
+`8b8d88ad`, `lib/dates.ts` `82c32894`, `lib/data.ts` `8ff46611`,
+`lib/customerFacing.ts` `72fae582`, `lib/vendorFamily.ts` `4b4f6b32`, the team
+route `d3401315`, `migrations/2026-09-30-custom-specs-rooms.sql` `3eda27a5`,
+`migrations/2026-11-24-quote-helpscout.sql` `3dbf0fc3`,
+`migrations/2026-09-01-projects-rls.sql` `8e2855c2`, `package.json`
+`de613fd2`, `Dockerfile` `bdbc6bb0`. **In part, for its facts:** `OrderModal`
+`8b13a2ca` — where a custom job's panels mount (lines 1801–1823); to be read
+whole before building. **The documents, whole:** the spec, both parts; the
+mockup's three pages, rendered, every figure checked; the brand guide's 16
+pages (`d3bbdd52…`) and its fonts' READ ME; the logo file
+`jk-lockup-on-white.svg` (`b0ce9089…`: JK Green and Copper, no script, no
+outside reference).
+
+**Found:**
+- **Nothing in the OMS prices a job.** A custom job carries a hand-typed
+  `total_price`, its specs (rooms → style groups: manufacturer, door style,
+  colour) and, for a quote request, what the customer asked for — an
+  estimate's natural starting point: its customer and its rooms.
+- **The vendor PDF is the model for a printed page**: a route that answers a
+  page of its own — its own CSP, US Letter `@page`, the footer in the page's
+  bottom margin box (Chromium 131+), headings that repeat, one button hidden
+  in print. Not to copy: it loads Lato from Google, where the app's rule since
+  2026-10-01 is that nothing is fetched from a third party (`app/layout.tsx`);
+  and it is a staff page — the estimate is the customer's.
+- **The fonts.** The app ships Cormorant Garamond and DM Sans (`app/fonts`,
+  through `next/font`, which a route's own page cannot reach). The brand
+  guide's folder has the exact files its print pieces used, and Cormorant
+  Garamond LF — the same faces with lining figures by default, the guide's
+  rule for prices ("so "$5,000" never reads as "$5,ooo""). The mockup was made
+  from the same files (its embedded fonts: Cormorant Garamond Medium,
+  SemiBold and Italic; DM Sans 9pt and 9pt Medium).
+- **The brand guide's rules that bind an estimate:** the 5% offer is the
+  store's automatic discount — first-time customers, Select, J&K and HCI
+  cabinetry, $5,000 or more of those lines; it ends March 31, 2027, 11:59 p.m.
+  Arizona, and is not to be printed on anything still out after that unless
+  extended. *"Never print the name Waypoint next to a price"* — and Garrett's
+  rule of 2026-11-23: customers see Select, never Waypoint. Copper is for
+  headlines and labels only (3.3:1 on white), never body copy. "Premium
+  cabinets delivered to your door." is an approved line; the contact lines
+  are jkcabinets2you.com and 480-219-9580.
+- **Money must be whole cents.** The mockup's figures all check — 5% of
+  $15,743.50 is $787.175, rounded once to $787.18; 8.7% of $14,956.32 is
+  $1,301.19984, so $1,301.20; the total $16,458.52, $16,607.52 before the
+  credit. In floating point they come out right by luck: 5% of $1,281.10 is
+  $64.055, which `Math.round(x * 100) / 100` makes $64.05.
+- **The spec and its additions disagree** four times: the measuring credit
+  ($149 filled in, or the fee actually paid); two print views or three (the
+  mockup's first page is labelled "Room totals" and shows each category);
+  delete any estimate, or drafts only; and whether a sent estimate is ever
+  frozen.
+
+**The design — three parts, each designed, built and deployed in turn:**
+- **Part 1 — build, save, print** (in full below): the estimates and their
+  list, the branded page printed or saved as PDF from the browser, statuses
+  and revisions (question 7), and the link to a custom job (question 8).
+- **Part 2 — send from the OMS**, designed once part 1 is live: the PDF made
+  on the server and kept, byte for byte, as sent; emailed through Help Scout —
+  in the quote's own conversation where there is one, since every customer
+  reply goes through Help Scout (2026-10-01); the send recorded (revision,
+  sender, recipient, time) and a failed one retried, as claims and quotes
+  are. A PDF made on the server needs a renderer in the image — headless
+  Chromium, printing part 1's page as it is, or a PDF library drawing it a
+  second time: part 2's own question.
+- **Part 3 — prices and credits**: the offer's settings editable (rate,
+  minimum, lines, dates); the measuring credit tied to the payment it came
+  from, redeemable once; SKU lines priced from the catalogue, each kept at its
+  price when sent.
+
+**Part 1, in full:**
+1. **Where.** "Estimates" in the sidebar under Offline / service, after Custom
+   Jobs: `/estimates`, the list; `/estimates/new`; `/estimates/JK-1042`, one
+   estimate. Who opens it: question 1.
+2. **The number.** `JK-` and a number from a database sequence, from 1001
+   (question 2): never reused — a deleted draft's number is gone, and a save
+   that fails may skip one. Given at the first save; until then the builder
+   reads "Not saved yet". A revision keeps its number: JK-1042-R1, -R2. A
+   duplicate takes a new one.
+3. **The fields** — the spec's table: Date (Arizona's today); Valid until (30
+   days, 60 days or a date — kept as a date, printed "January 15, 2027 (30
+   days)" as the mockup); Prepared by (the active team, yourself first — the
+   name kept with the estimate, so a later rename never changes one already
+   sent); the customer (name, phone, email, project address); Cabinet line,
+   Door style and Finish as text ("Painted Linen; island in Painted Navy", as
+   the mockup); Measured by (JK Cabinets 2 You, Customer, or not yet); Notes,
+   printed. From the additions: **Staff notes**, never printed; **Delivery**
+   Priced (an amount), Included (printed in the Project panel, no charge
+   line) or Pending ("Delivery pending" printed beside the total); the print
+   view (question 4).
+4. **Rooms.** Added, renamed, moved up and down, deleted (asked first when it
+   holds amounts). A new room starts with Cabinets, Hardware and Molding &
+   trim; Panels & fillers, Accessories and Other (named as you like) are added
+   as needed. Each category is one amount or SKU lines — item, description,
+   qty (whole or to two places), unit price; amount = qty × unit price,
+   rounded to the cent. Switching a category's method shows both totals and
+   asks; both are kept until cleared, and only the one chosen counts (an
+   itemized print shows a one-amount category as one line). Every subtotal
+   live.
+5. **The totals** — one function, `estimateTotals` in `lib/estimateMath.ts`,
+   pure and in whole cents, used by the builder (live), the server (which
+   stores the total for the list and never takes the browser's) and the page:
+   rooms subtotal; − discount (rate × subtotal, rounded once, half up); +
+   delivery when priced; + sales tax (rate × (subtotal − discount), rounded
+   once — question 6); − measuring credit; = the total. A total below $0.00
+   is refused. A line that comes to $0.00 is left off the page.
+6. **The discount.** A percent and its words. "First-order discount (5%)" in
+   one click (question 5) while the offer runs — to March 31, 2027, Arizona —
+   and the rooms subtotal is $5,000.00 or more ($4,999.99 is not); applied, it
+   holds Valid until to March 31, 2027 at the latest, and the builder says
+   why. Any other discount typed with its own words.
+7. **The measuring credit** — question 3.
+8. **Two people, one estimate.** One Save for the whole estimate, "Unsaved
+   changes" while there are any, and a warning before leaving with them. A
+   save names the version it started from; the database refuses one made over
+   a newer save (as a room of a job's specs is), and the builder says whose
+   and when — "Garrett Battles saved this at 3:12 PM, after you opened it." —
+   with two choices: load theirs (yours dropped), or save yours over theirs.
+   Who last edited, and when, on the estimate and the list.
+9. **Statuses and revisions** (question 7). Draft, then **Mark as sent** —
+   asked first: "It is kept exactly as it is now; to change it, make a
+   revision (JK-1042-R1)." From then the database refuses any change to that
+   revision, whoever writes — a route or the SQL editor. **Approved** or
+   **Declined** set by hand on a sent one, with who and when; **Expired**
+   shown when Valid until has passed and it is still Sent (read from the date,
+   never stored). **Revise** copies it into the next revision, a draft; the
+   one sent stays as sent. Printing changes nothing. **Delete**: drafts only —
+   a deleted R1 leaves the estimate as sent. **Duplicate**: a new number, a
+   draft, today's date and its own Valid until, the measuring credit cleared,
+   so one payment cannot be credited twice. Approving creates no order.
+10. **A custom job's estimates** (question 8). On the job's Overview, under
+    the customer's preferences: an **Estimates** card listing its estimates
+    (number, status, total) and **New estimate**, which opens the builder
+    filled from the job, once: the customer's name, phone, email and address;
+    the rooms by name, from its specs (or the rooms the customer requested);
+    from its first style group the Cabinet line, Door style and Finish
+    (another group's colour as "Island in Painted Navy") — a Waypoint
+    manufacturer written "Select Cabinetry". The estimate keeps the job's id;
+    the job's trail gets a line when one is made, sent, approved or declined.
+    A job deleted leaves its estimates, unlinked.
+11. **Waypoint never printed.** A save is refused when any printed field says
+    "Waypoint", in any case, naming the field: "Customers see Select, never
+    Waypoint. Change it in: Cabinet line." Staff notes may say it.
+12. **The page** — the mockup's: `GET /api/estimates/JK-1042/print`, a page of
+    its own like the vendor PDF's; US Letter, portrait, 0.6 in margins. The
+    logo (`jk-lockup-on-white`, about 0.9 in tall, as the mockup), "Premium
+    cabinets delivered to your door." and "jkcabinets2you.com · 480-219-9580"
+    — no street address, no emails; "Estimate" with its number, date, valid
+    until and prepared by; the Prepared for and Project panels on Sage panel,
+    a row left out when empty; "Estimate by room" and the view's name; the
+    rooms in the chosen view; Notes beside the totals; the total band, Cream
+    on JK Green, the figure in Cormorant Garamond LF SemiBold. The footer on
+    every page, in the margin: "This is an estimate, not a contract or
+    purchase order. Pricing is valid until January 15, 2027." and "Page 1 of
+    2". A room kept on one page when it fits; an itemized table that runs on
+    repeats its headings. Colours as the spec's table; Copper for small
+    capital labels only. Dates in the mockup's long form; amounts "$1,301.20"
+    and "−$787.18" (a true minus, as the mockup). The fonts and the logo are
+    the brand guide's own files, served by the OMS (`public/brand/`, about 385
+    KB, with the licence) — nothing fetched from anyone else. One button,
+    **Print / Save as PDF**, hidden in print; the page's title
+    `JK-Estimate-1042-Ellis` — the customer's last name, a company's "LLC"
+    dropped as `poReference` does — which Chrome and Edge offer as the file
+    name. A draft prints as it stands; with unsaved changes the builder's
+    button reads **Save and print**.
+13. **Never on the page:** staff notes, the status, who edited it, the job's
+    id, anything internal.
+
+**Where it lives.** `migrations/<date>-estimates.sql` (new): the table
+`estimates`, one row per revision — `id` (`JK-1042`, `JK-1042-R1`), `number`,
+`revision`, `status`, the estimate as ONE document (`doc`, jsonb, its amounts
+in whole cents), `total_cents`, the list's columns copied from the document by
+the database on every write (customer, dates, prepared by) so the two cannot
+disagree, the job's id (`on delete set null`), `version`, and who and when it
+was made, saved, sent and decided; the number's sequence;
+`estimate_doc_problem()`, which says what is wrong with a document and never
+raises (the specs' validator's pattern, its counts capped: 30 rooms, 200 lines
+a category); the rules — the document valid, the status one of four, one row
+per number and revision, the id its number's, a sent revision frozen and
+never deleted (a trigger, so every writer is held to it); the functions that
+create, save (the version checked under a row lock), set a status, revise and
+delete, `service_role`'s only; the list's view (the latest revision of each
+number); row level security on, with no policy for `anon` or `authenticated`
+— only the server reads it, and nothing in a browser needs it live.
+Idempotent, DROP-free, ending with its check; **run in Supabase's SQL editor
+BEFORE the deploy**. New: `lib/estimateDoc.ts` (the shape, its reading, a new
+estimate, the job's prefill, the Waypoint check), `lib/estimateMath.ts` (cents
+and totals), the routes (`app/api/estimates/route.ts` — the list, create and
+duplicate; `[id]/route.ts` — read, save, delete; `[id]/status/route.ts` —
+sent, approved, declined, revise; `[id]/print/route.ts` — the page), the pages
+(`app/estimates/page.tsx` and its list, `app/estimates/[id]/page.tsx` and the
+builder), `components/JobEstimatesCard.tsx`, `public/brand/` (the logo, five
+fonts, `OFL.txt`). Changed: `Sidebar` (the entry), `OrderModal` (the card, one
+line). No new package. Docs: OMS-STATE (what an estimate is), OPERATIONS (the
+number, the brand files, the rules), this file.
+
+**The proof** — most of it is new, so the control is the deployed code where
+something changes (the sidebar, the modal) and the spec's own figures
+elsewhere; on the sandbox's PostgreSQL with production's schema and the
+migration:
+- the migration twice; every rule refusing its case — a sent revision changed
+  or deleted from the SQL editor, a bad document, a bad id; the functions
+  `service_role`'s only;
+- `estimateTotals`: the mockup's sample to the cent (13,851.00, 1,892.50,
+  15,743.50, −787.18, 350.00, 1,301.20, −149.00, 16,458.52; 16,607.52 before
+  the credit); the offer at $4,999.99, $5,000.00 and $5,000.01; the kitchen's
+  cabinets as $12,485 and as the matching SKU list, every figure unchanged;
+  5% of $1,281.10 → $64.06; quantities to two places;
+- the REAL routes: numbers in order, never reused after a delete; two saves
+  at once — one stands, the other told whose, nothing lost unseen; sent
+  frozen; approved, declined, expired; revise; delete a draft only; duplicate;
+  the Waypoint refusal; the job's prefill and its trail lines;
+- the REAL builder and list in jsdom: the sample entered by hand, the totals
+  live, the method switch, the conflict's two choices;
+- the REAL page in headless Chrome, saved as PDF, beside the mockup: the
+  sample in each view against the mockup's pages 1 and 2; a three-page
+  itemized estimate — the footer and "Page X of Y" on every page, a room kept
+  whole, a long table's headings repeated; empty rows and $0.00 lines left
+  out; no request leaving the OMS;
+- the REAL modal: the card, New estimate, a Waypoint job written Select; the
+  sidebar's entry; both screens otherwise as the control's;
+- the typecheck with a planted error in each changed file; the patch on
+  box-shaped trees, its binary files by hash.
+
+**Live:** the migration (its check line), the deploy; then the mockup's
+sample entered by hand — its figures to the cent — printed in each view and
+saved as PDF; marked sent, an edit refused, then R1.
+
+**Not in part 1, on purpose:** sending from the OMS and the kept PDF (part
+2); the offer's settings, the credit's link to a payment, catalogue prices
+(part 3); an order made from an approved estimate (the additions: "Order
+creation requires a separate action"); inclusions, exclusions and a next step
+as fields of their own — the printed Notes carry them, as the mockup's do; a
+design fee — an Other line can carry one; whether it is credited is the
+spec's open question, for part 3.
+
+**Questions:**
+1. **Who opens Estimates** — every signed-in team member, as custom jobs
+   (recommended: two people use it, and on a small team a lock-out costs more
+   than an open door), or admins only?
+2. **The first number** — JK-1001 (recommended), or another (the mockup's
+   1042 is sample data)?
+3. **The measuring credit** — typed as the fee actually paid, blank until it
+   is (recommended: the fee "starts at $149", so an autofill credits $149
+   whatever was paid; the link to the payment is part 3), or $149 filled in
+   when "Measured by: JK Cabinets 2 You" is chosen, as the spec's table has
+   it?
+4. **The print views** — three: Category summary (the mockup's page 1, the
+   default), Room totals (one amount a room) and Itemized (page 2)
+   (recommended, as the additions), or the spec's two?
+5. **The first-order offer on custom quotes** — offered as the mockup
+   computes it: 5% of the rooms subtotal at $5,000 or more, to March 31, 2027
+   (recommended until you decide otherwise: it is chosen per estimate, so
+   leaving it off changes nothing stored), or never on a custom quote (the
+   spec's open question; the store's own discount counts only Select, J&K and
+   HCI lines)?
+6. **Sales tax** — the mockup's rule until the accountant answers: the rooms
+   subtotal less the discount taxed, delivery and the credit not
+   (recommended: one function to change), or wait for the accountant?
+7. **Statuses and revisions in part 1** (recommended: "Mark as sent" freezes
+   what the customer has even while the email goes by hand, and a change
+   after it is a revision), or all in part 2?
+8. **The job link in part 1** — New estimate from a custom job, filled from
+   it, and the job's card listing its estimates (recommended), or estimates on
+   their own for now?
