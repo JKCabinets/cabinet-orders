@@ -9,8 +9,9 @@ into it rather than copying it, and records the rest. ⚠ **AMENDED through
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
-2026-12-16: the catalogue sync's second red (§6.22), item 17 proposed, and
-item 18 — estimates — designed (§6.23).
+2026-12-16: the catalogue sync's second red (§6.22), item 17 proposed, item
+18 — estimates — designed (§6.23) and decided (§6.24), and item 19 — measuring
+bookings — designed (§6.25).
 
 ## 0. A new session, first
 
@@ -29,19 +30,18 @@ item 18 — estimates — designed (§6.23).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18, estimates, designed (2026-12-16)"*, `HEAD~1` `22d003b` *"Docs: items
-7b and 13 live (2026-12-01)"*, `HEAD~2` `0a2bb27` *"Item 13: a failed check,
-said (2026-11-30)"* (deployed), `HEAD~3` `1fdc88b` *"Item 7b: Shopify's fraud
-verdict holds a purchase (2026-11-30)"*, `HEAD~4` `9141b88` *"Docs: items 7b
-and 13 designed (2026-11-30)"*, `HEAD~5` `360bd31` *"Docs: item 7a live
-(2026-11-30)"*, `HEAD~6` `3636ed5` *"Item 7a: quote requests into Help Scout
-(2026-11-24)"* (deployed), `HEAD~7` `420ff9c` *"Docs: item 7a designed
-(2026-11-24)"*, `HEAD~8` `52fb37a` *"Docs: item 6 bundle 3 live
-(2026-11-23)"*, `HEAD~9` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
-(2026-11-23)"* (deployed), `HEAD~10` `9e29196` *"Docs: item 6 bundle 3
-designed (2026-11-23)"*, `HEAD~11` `ec1c8da` *"Docs: item 6 bundle 2 live
-(2026-11-23)"*. **The next chain checks: `HEAD`'s subject is that one, tree
-clean.** ⚠ **The running image is `0a2bb27`, items 7b and 13** (§6.21);
+items 18 and 19 decided (2026-12-16)"*, `HEAD~1` `6e77745` *"Docs: item 18,
+estimates, designed (2026-12-16)"*, `HEAD~2` `22d003b` *"Docs: items 7b and
+13 live (2026-12-01)"*, `HEAD~3` `0a2bb27` *"Item 13: a failed check, said
+(2026-11-30)"* (deployed), `HEAD~4` `1fdc88b` *"Item 7b: Shopify's fraud
+verdict holds a purchase (2026-11-30)"*, `HEAD~5` `9141b88` *"Docs: items 7b
+and 13 designed (2026-11-30)"*, `HEAD~6` `360bd31` *"Docs: item 7a live
+(2026-11-30)"*, `HEAD~7` `3636ed5` *"Item 7a: quote requests into Help Scout
+(2026-11-24)"* (deployed), `HEAD~8` `420ff9c` *"Docs: item 7a designed
+(2026-11-24)"*, `HEAD~9` `52fb37a` *"Docs: item 6 bundle 3 live
+(2026-11-23)"*, `HEAD~10` `0e1e4b2` *"Item 6, bundle 3: one rule everywhere
+(2026-11-23)"* (deployed). **The next chain checks: `HEAD`'s subject is that
+one, tree clean.** ⚠ **The running image is `0a2bb27`, items 7b and 13** (§6.21);
 against this docs `HEAD` the image check reads MISMATCH until the next deploy,
 by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -228,7 +228,8 @@ migration probed, transcribed and proven first.
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
      2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
      2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16 and 17 open;
-     18 (estimates) designed 2026-12-16 (§6.23).
+     18 (estimates) designed 2026-12-16 (§6.23) and decided (§6.24); 19
+     (measuring bookings) designed (§6.25) — built first.
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -271,7 +272,16 @@ migration probed, transcribed and proven first.
    - **18. Estimates** (Garrett, 2026-12-16: *"I want to implement a estimate
      system into the oms. See mockup and notes."*). Designed 2026-12-16
      (§6.23), in three parts — build, save and print; send from the OMS;
-     prices and credits. Part 1 is built once the design is agreed.
+     prices and credits. ⚠ Garrett's decisions the same day (§6.24) make part 1
+     the first release — sending, the promotion's settings and the measuring
+     credit in it — built in three deploys, 1a, 1b and 1c, after item 19.
+   - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
+     18's measuring credit). A booking is a Shopify order of two lines, and
+     the webhook files lines by vendor: today a booking becomes a Sample order
+     and a Cabinet order at New, both work no one can do. Designed (§6.25):
+     recognised by its products, kept as a purchase with no work order, its
+     details and its credit in `measuring_bookings`, a Measuring list. Agreed
+     with item 18's answers; built first, alone.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -413,8 +423,9 @@ bundle as built and live (§6.13), the second bundle's design (§6.14), that
 bundle as built and live (§6.15), the third bundle's design (§6.16),
 that bundle as built and live (§6.17), item 7a's design (§6.18), item 7a as
 built and live (§6.19), items 7b and 13's design (§6.20), items 7b and 13 as
-built and live (§6.21), the catalogue sync's second red (§6.22), and item 18's
-design, the estimates (§6.23).
+built and live (§6.21), the catalogue sync's second red (§6.22), item 18's
+design, the estimates (§6.23), Garrett's decisions on it (§6.24), and item
+19's design, measuring bookings (§6.25).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -2348,3 +2359,383 @@ spec's open question, for part 3.
 8. **The job link in part 1** — New estimate from a custom job, filled from
    it, and the job's card listing its estimates (recommended), or estimates on
    their own for now?
+
+### 6.24 Item 18 — Garrett's decisions; part 1 as decided (2026-12-16)
+
+⚠ **Supersedes §6.23 where they differ.**
+
+**Decided** (Garrett, 2026-12-16, answering §6.23's questions and adding to
+them; his words in brief):
+1. **Access:** Estimates has its own permission; Jackie and Garrett full
+   access. Later, authorized employees create, edit and send; administrators
+   control pricing overrides, promotional settings, deletion and
+   profitability.
+2. **Numbers:** JK-EST-1001 up; revisions JK-EST-1002-R1, -R2; never reused,
+   a deleted draft's included.
+3. **Measuring:** the fee actually paid, blank until received. Four fields
+   kept apart — Measured by, Measurement status, Measuring fee paid, Apply
+   measuring credit — taken from the custom job where it holds them. The
+   credit carries through revisions and later into the order, never applied
+   twice.
+4. **Print views:** all three — Category Summary (the default, the mockup's
+   page 1), Room Totals, Itemized; switching changes nothing stored.
+5. **The first-order promotion,** its eligibility the website's: first-time
+   customers; a $5,000 minimum in qualifying products; Select, J&K and HCI;
+   applied by the employee's choice; no unintended stacking; ends March 31,
+   2027 — Valid until held to it, with a short note saying so. A way to mark
+   the eligible part of a one-amount category. The promotion's settings
+   configurable: percent, minimum, eligibility, end.
+6. **Sales tax:** the mockup's rule for building and testing; the accountant
+   confirms the taxable parts before live use. Configurable rates, taxable
+   categories, tax-exempt customers, and the treatment of delivery,
+   discounts and credits.
+7. **Statuses in part 1:** Draft, Sent, Approved, Declined, Expired,
+   Archived (Converted to Order later). Sent locks that revision and keeps the
+   exact PDF, customer, selections, pricing, discounts, credits, taxes and
+   expiry; any change after is a new revision; a catalogue price change
+   never alters an issued estimate. Drafts deleted; issued ones archived.
+8. **Custom jobs in part 1:** an Estimates section in each job — a new
+   estimate, and every estimate and revision of the job — filled from the
+   job: customer, address, rooms, cabinet collection, door style and finish,
+   measuring, and its product selections. Standalone estimates too, linked to
+   a job later.
+
+**And, in the same message:** money in whole cents, with automated checks for
+half-cent rounding, mixed eligibility, several rooms and the thresholds.
+**Waypoint may be shown on an estimate** (*"Waypoint is allowed to be shown
+on custom estimate forms"*): §6.23 point 11's refusal is dropped, and a
+Waypoint manufacturer is written as recorded. The brand guide's *"Never print
+the name Waypoint next to a price"* and the 2026-11-23 rule stand for every
+other customer-facing place. Delivery Included, Priced or Pending — pending
+saying an additional charge may apply. Internal notes and customer notes
+apart. **Preview PDF, Download PDF, Print, Send Estimate and Mark as Sent in
+part 1**: Send makes a branded email like the order confirmation, the PDF
+attached; who sent it, when, to whom and which revision recorded; a failed
+one kept for retry. The page: the mockup as foundation, the small text
+larger, inclusions and exclusions, each finish told apart, a short next step,
+the brand's colours and type. Automatic draft saving, and protection against
+two people overwriting each other. The data shaped for later: Kitchen
+Designer imports, SKU imports with quantities and prices, optional upgrades,
+internal cost and profitability, converting to orders, customer approval,
+follow-up reminders.
+
+**What this changes in §6.23:** sending (its part 2) and the offer's settings
+and the measuring credit (its part 3) move into part 1, which becomes the
+first release, built in three deploys (answer 4). Later, with the data
+ready for each: Converted to Order, customer approval, reminders, the imports,
+optional upgrades, cost and profitability.
+
+**Part 1, as decided:**
+1. **Access.** `team_members.estimates_access`: none (every member today);
+   **Estimates** — open, create, edit, preview, download, print, send, mark
+   sent, approve, decline, revise, archive, link to a job; **Manager** — also
+   delete a draft, a discount that is not a promotion, a changed catalogue
+   price, the promotion and tax settings, the accountant's switch, and cost
+   and margin when they come. Set by an admin on the Team page. The migration
+   makes Garrett Battles and Jackie Battles Martin managers, by name, its
+   check line naming who holds what. Read from the database on every request,
+   never from the session, so a change counts at once. The sidebar's
+   Estimates, and a custom job's Estimates section, show only to those with
+   access.
+2. **The number.** JK-EST-1001 up, from a database sequence; JK-EST-1002-R1
+   for a revision; never reused; given at the first save.
+3. **The data.**
+   - `estimates`, one per number: the custom job (linked, or later), the
+     measuring booking whose credit it applies (item 19, §6.25), archived at
+     and by, the order it became (empty until
+     Converted to Order), who made it and when.
+   - `estimate_revisions`, one per revision: the status; its content as one
+     versioned document (customer, rooms, finishes, lines, discount,
+     delivery, tax treatment, notes, view) with its totals in cents as
+     columns; the save version and the edit lease; who and when saved, sent
+     and decided; once sent, the kept PDF's path and sha256. A trigger
+     freezes a sent revision — content, totals, PDF — whoever writes, and
+     refuses its deletion.
+   - `estimate_sends`, each email: the revision, the recipient, who, when,
+     pending / sent / failed, attempts, the last error, the Help Scout ids.
+     The approval link and the reminders hang here later.
+   - `estimate_events`, the estimate's own trail: made, linked, sent,
+     emailed, approved, declined, archived, revised.
+   - `measuring_bookings`, item 19's (§6.25): each booking paid in Shopify,
+     and where its credit went — one estimate or one Shopify order, never two
+     (the safeguard). Measured by and the visit's status kept with it.
+   - `estimate_promotions`: name, percent, minimum, the eligible lines
+     (Select and Waypoint, J&K, HCI), first-time only, starts, ends — the
+     first row the website's 5% first-order offer, ending 2027-03-31 23:59:59
+     Arizona.
+   - The tax settings and rates: rates by name (a city), the taxable
+     categories, delivery taxed or not, the discount and the credit taken off
+     before tax or not — set to the mockup's rule — and "confirmed by the
+     accountant", off.
+   - The kept PDFs in a new private bucket, `estimate-pdfs`. ⚠ Like every
+     stored file, in no backup (§4 item 14).
+   - **A line, shaped for later:** where it came from (typed, the job, the
+     catalogue — with the price and the day it was taken — and later the
+     Kitchen Designer), an internal cost (empty; never sent to a browser
+     without Manager access, never printed), and "optional" (later: upgrades
+     priced apart from the total).
+4. **The builder.** Rooms, each with its **finishes** — style groups with a
+   name ("Perimeter", "Island"), cabinet line, door style and finish — so
+   finishes are told apart on the page. Categories as §6.23 (one amount or
+   lines), each line under one of its room's finishes; a one-amount category
+   carries its **promotion-eligible amount** (the whole when its finish's
+   cabinet line is eligible, else nothing; editable). **Customer notes**,
+   printed; **internal notes**, never. **Included** and **Not included**, two
+   short lists, printed. **Next step**, a short paragraph, printed; its
+   default a setting.
+5. **Saving.** Automatic: two seconds after the last change, and on leaving;
+   "Saved 3:12 PM" in the header. **One editor at a time:** opening a draft
+   takes its edit lease — renewed every 30 s while the page is open, lapsing
+   two minutes after it closes. Anyone else sees it read-only: "Jackie
+   Battles Martin is editing this (since 3:12 PM)", with **Take over**, which
+   asks first and tells the first editor plainly that it was taken. Every save
+   still names the version it started from, so nothing is overwritten unseen
+   even if a lease is lost.
+6. **The totals** (`lib/estimateMath.ts`: whole cents, half up; one function
+   for the builder, the server and the PDF): rooms subtotal; − the discount;
+   + delivery when priced; + tax by the settings; − the measuring credit when
+   applied; = the total. **The measuring credit**, as the store's MEASURE149
+   (decided 2026-12-16): $149, from the customer's own booking; offered when
+   the rooms subtotal is $2,500 or more, within 60 days of the booking —
+   Valid until held to the 60th day, with a note, as the promotion's end
+   holds it — once per customer (a booking whose credit is on another
+   estimate or was used on a Shopify order is not offered, the builder saying
+   where it went), and never to a customer tagged no-measure-credit (asked of
+   Shopify when applied; no answer, not offered). **Never with the
+   promotion** — the store's code combines with no other discount: the
+   employee picks one, the builder showing which saves more. **The promotion** applies only when the employee
+   chooses it, it runs on the estimate's date, the qualifying amount — the
+   eligible lines and the eligible parts of one-amount categories — meets its
+   minimum, and the employee answers the first-time question, the OMS
+   showing any earlier purchase it finds for the customer's email or phone —
+   a measuring booking named as one, and counted as an earlier order until the
+   store's own rule is confirmed (a promotion setting).
+   The discount is its percent of the qualifying amount, rounded once. **One
+   discount per estimate:** a promotion, or (Manager) one of its own, never
+   both. Applied, Valid until is held to the promotion's end: "Valid until
+   March 31, 2027, when the first-order offer ends." **Tax** by the settings:
+   the rate by name, the taxable categories, delivery, the discount and the
+   credit as set; a tax-exempt customer (the reason kept, not printed) pays
+   none, and the page says "Tax exempt". **While "confirmed by the
+   accountant" is off,** every builder says so, and Send Estimate and Mark as
+   Sent are refused with the reason. A revision keeps the settings it was
+   sent with; later changes alter only drafts.
+7. **Statuses.** Draft; **Sent** — by Send Estimate or Mark as Sent: the
+   revision frozen and its PDF made and kept; **Approved** or **Declined**,
+   by hand, on a sent one; **Expired**, a sent one past Valid until (read
+   from the date, never stored); **Archived**, an issued estimate hidden from
+   the list until asked for, and restorable. Revise makes the next revision,
+   a draft. Delete: a draft, by a Manager. Duplicate: a new number, a draft,
+   no measuring credit.
+8. **The custom job.** On the job's Overview, for those with access: an
+   **Estimates** section — the customer's measuring booking (measured by,
+   status, fee paid, apply credit), its estimates with every revision (number, status, total, date), and **New
+   estimate**, filled from the job: the customer and address; the rooms
+   (from its specs, else the rooms requested); each room's finishes from its
+   style groups, the manufacturer as recorded; the measuring booking; and the
+   job's own SKU lines (qty, SKU, description, vendor), each priced from the
+   catalogue where the SKU is found — that price and its day kept on the
+   line, never moved by a later catalogue change. A standalone estimate is
+   linked to a job whenever wanted, the job's details offered, not forced.
+   The job's trail gets a line when an estimate is made, sent, approved or
+   declined.
+9. **The page** — the mockup's (§6.23 point 12), and: no text under 8 pt;
+   each room's finishes under its heading ("Perimeter — Select Cabinetry ·
+   Shaker · Painted Linen", "Island — Painted Navy"); Included and Not
+   included; a Next step box; pending delivery "Delivery pending — an
+   additional charge may apply." beside the total; a draft marked "Draft" in
+   its header, an issued one not. Its file name `JK-Estimate-1002-R1-Ellis.pdf`.
+   **Preview PDF** opens it in a tab, **Download PDF** saves it, **Print**
+   opens it ready to print. A sent revision's PDF is the kept file, byte for
+   byte; a draft's is made fresh each time. Made with React PDF (answer 1).
+10. **Send Estimate** — asked first, the recipient (editable) and the
+    revision shown; the revision frozen and its PDF kept; the email recorded
+    pending, then sent. Sent: who, when, to whom, which revision. Failed:
+    "Not sent: …" with **Retry**, and the 15-minute job tries again, red after
+    four attempts, as claims and quotes are; every attempt sends the same
+    kept PDF. An attempt whose outcome is unknown is checked in Help Scout
+    before it is sent again. A Help Scout reply, tried first as a draft (answer 2).
+11. **The list** — number, customer, date, valid until, total, prepared by,
+    status, last edited; searched by customer, number, email or phone;
+    filtered by status; archived ones hidden unless asked.
+12. **Settings** (Managers), `/estimates/settings`: promotions, tax rates and
+    treatment, the accountant's switch, the next step's default.
+
+**Where it lives:** the migration (the tables, the sequence, the rules and
+triggers, the functions, the bucket, row level security, the first promotion
+and the tax defaults, the two managers), run before the deploy that needs it;
+`lib/estimateDoc`, `lib/estimateMath`, `lib/estimateAccess`, the PDF's and the
+send's modules; the routes and pages under `estimates`; the job's section;
+the Team page and the team route (the access); `Sidebar`; `OrderModal`;
+`helpscout-sync` and the health row (the sends); OMS-STATE, OPERATIONS and
+this file. Read whole before building: `OrderModal`, the Team page and route,
+`lib/shopifyCatalogue`, `lib/skuOptions`, `helpscout-sync`, `health-summary`,
+`lib/claimHelpScout`, `lib/usePresence`.
+
+**The proof** — §6.23's, and: each access level at every route (none refused;
+Estimates; Manager); autosave and the lease in two browsers — take-over, a
+lapsed lease, a stale save refused; the promotion at $4,999.99, $5,000.00 and
+$5,000.01 of qualifying products, a mixed estimate, a one-amount category's
+eligible part, one discount only, an estimate dated March 31, 2027 and April
+1, Valid until held; each tax setting, a tax-exempt customer, Send refused
+while unconfirmed; half-cent cases; several rooms; a kept PDF served again
+byte for byte, a catalogue price changed after sending leaving it unchanged;
+Send with Help Scout stood in — sent, refused and retried, an unknown outcome
+checked and not doubled, red after four.
+
+**Answered** (Garrett, 2026-12-16):
+1. **React PDF, inside the OMS** (*"Let's go with `@react-pdf/renderer`"*): the
+   PDF close to the mockup in type, spacing, colour and finish; the brand's own
+   fonts, logo and colours; Preview, Download, Print and the email ONE
+   generated PDF; all three views, Category Summary the default; a long
+   estimate with repeating headings, page numbers and the totals kept
+   together; a sent revision's exact PDF kept for good, with its revisions.
+   Samples first — made the same day outside the repo (React PDF 4.9.2, the
+   brand guide's fonts and logo): the mockup's estimate in each view, one page
+   each but Itemized, which runs to two at the larger text; a made-up
+   five-room job of four pages, its kitchen running on with its headings
+   repeated. *"Everything looks and sounds good."* Chromium only if React PDF
+   falls short. **What the samples taught:** a wrapping text in a row with
+   `flex: 1` gets no height and the rows print over each other, and a bare
+   line height is misread — so every wrapping text has a width and every line
+   height is in points; a room kept whole but taller than a page is squeezed
+   onto it and the footer lost — so a room is kept whole only when it fits a
+   fresh page; a fixed element inside a room repeats on each page the room
+   runs onto (the column headings); two renders differ only in their creation
+   date — a sent PDF is kept as its bytes, its date the sending's. The figures
+   to the cent: $16,458.52, and $16,607.52 before the credit.
+2. **A Help Scout reply** (*"start with the Help Scout reply"*): from the
+   shared mailbox, in the quote's thread; tried first as a draft reply nobody
+   receives, since the mailbox may not keep every style; a branded email
+   service only if the draft cannot come close — and then with Reply-To the
+   Help Scout mailbox. The order confirmation to match (a picture of the
+   email, sha256 `a8d679a1…`): a cream ground, a white card, the JK mark, a
+   kicker with a rule, a serif headline, a moss pill button, "What happens
+   next" with numbered steps, a JK Green footer — "If you have any questions,
+   reply to this email or contact us at Info@jkcabinets2you.com".
+3. **Measuring is paid in Shopify, always** (Garrett's facts): at checkout,
+   when the visit is booked — no paying at the visit; trade accounts pay full
+   price. Each booking is ONE order of two lines: **In-Home Measuring Service**
+   (product 15487725175084, tagged `measuring`; MS-2R-M to MS-10R-M, $149 to
+   $229, measuring only; MS-2R-D to MS-10R-D, $199 to $279, with a $50 design
+   fee that is not refunded; taxed; nothing shipped) and an **Arrival window**
+   (product 15487986663724, $0; its SKU the date and time, `MA-20261210-0930`;
+   the appointment, service address, rooms and phone on the line). The credit
+   today is the code **MEASURE149** — $149 off a cabinet order of $2,500 or
+   more, one use per customer, combined with no other discount, the Online
+   Store only — for the customers who bought 15487725175084 in the last 60
+   days and are not tagged `no-measure-credit`; the booking page asks for the
+   same email at checkout. A cabinet order's MEASURE149 ties to the same
+   customer's earlier MS- order. **No booking yet** (the segment holds no
+   one). ⚠ For Converted to Order, later: a code for the Online Store alone may
+   not apply to a draft order — then staff apply the credit by hand, the
+   booking's order number the reference.
+4. **Three deploys** (*"I would go with your recommendation"*).
+
+**And the five that followed** (*"Everything looks and sounds good, lets
+proceed to build"* — the recommendations): the credit $149, as the store's;
+never with the promotion, the employee choosing one; the store's conditions —
+$2,500, 60 days, once, the tag; first-time as the employee confirms with the
+OMS's facts, a measuring booking counting as an earlier order until the
+store's own rule is confirmed (Garrett to look at the 5% discount's customer
+eligibility, and at what checkout does when both apply); and item 19, below.
+
+**The catalogue's own facts** (Garrett's read-only query, 2026-12-16):
+product 15487986663724 is in `shopify_products` with vendor **"JK Cabinets 2
+You Services"**, its arrival windows current (`MA-…`, $0) and its older
+"Measuring Appointment" variants removed on 12-08. Product 15487725175084 is
+there as ONE variant only, removed 12-08, with no SKU, $0 and vendor **"JK
+Cabinets 2 You"** — none of the MS- SKUs. Where those are now: one more query
+before item 19 is built (§6.25).
+
+### 6.25 Item 19 — measuring bookings, recognised: the design (2026-12-16)
+
+Proposed with the measuring questions (2026-12-16) and agreed with them
+(*"Everything looks and sounds good, lets proceed to build"*). Built first,
+alone: a booking can arrive any day, and estimates' credit reads what it keeps.
+
+**Read whole** (box pins at `6e77745`): the order webhook
+`app/api/shopify/webhook/route.ts` `e47fc4e1`, `lib/categories.ts` `ce26771f`,
+the hourly `webhook-health` `f0e36b5f`; `lib/data.ts` and the projects route
+earlier. **In part, for
+their facts:** every reader of `projects` (found by search), `ProjectsClient`
+(it lists every purchase the store holds), `lib/shopifyCatalogue` (the sync
+reads every variant, unfiltered).
+
+**Found:**
+- **A booking today becomes two work orders.** The webhook files each line by
+  its vendor (`categoryForVendor`). The measuring line — "JK Cabinets 2 You",
+  JK's stock vendor — makes a **Sample** order at New (New → Shipped →
+  Delivered). The $0 arrival window — "JK Cabinets 2 You Services", on no list
+  — falls to a **Cabinet** order at New, logged `unknown_vendor`, with the
+  acknowledgment gate, production dates and the receipt gate it can never
+  meet. Both unclaimed in the queues, both held by the purchase's fraud check;
+  nothing records the booking as a booking.
+- **Nothing reads a booking's details**: the appointment, the rooms, whether
+  design was added, the service address.
+- **The MS- SKUs are not in the catalogue** (§6.24): Shopify's sync reads every
+  variant, so either they live on another product, or that product is not what
+  the store sells now. Recognising a booking by its SKU as well as its product
+  holds either way; the query below says which.
+
+**The design:**
+1. **A booking is recognised by its products**: a line is a booking's when its
+   product is 15487725175084 or 15487986663724, or its SKU begins `MS-` or
+   `MA-` — both rules in one place, `lib/measuring.ts`. An order whose every
+   line is a booking's IS a booking; an order with other lines too has the
+   booking taken out, the rest ingested as now.
+2. **Still a purchase**: its project saved as every Shopify order's is —
+   customer, money, payment status, consent — so the hourly reconcile, a
+   refund, a cancel and a delete work as they do; marked `kind = 'measuring'`,
+   with **no work order**. Not on the Projects page, the queues, the dashboard
+   or any count; its fee stays in revenue, which it is. **No fraud hold** —
+   nothing is produced from it; its verdict stays in Shopify (never checked,
+   as a purchase from before 7b).
+3. **`measuring_bookings`**, one per booking: the purchase and the Shopify
+   order, the measuring line's id, the customer (name, email, phone, Shopify's
+   customer id), the fee in cents and its SKU, the rooms and whether design
+   was added (read from the SKU: `MS-4R-D`, four rooms, with design), the
+   appointment (from the `MA-` SKU, Arizona time) and what its line carries
+   (appointment, service address, rooms, phone); measured by and the visit's
+   status (booked, measured, cancelled); and **where its credit went** — one
+   estimate's number, or one Shopify order that used MEASURE149, never both and
+   never two (a rule in the database: the safeguard).
+4. **Kept current**: `orders/updated` refreshes a booking (payment status, an
+   appointment moved); a cancel or a delete marks it cancelled and keeps the
+   row — an estimate may name it — while its purchase goes as now.
+5. **MEASURE149 on a later order**: a cabinet order carrying the code is tied
+   to that customer's booking (Shopify's customer id, else the email), and the
+   booking's credit marked used by that order — logged either way.
+6. **Where staff see it**: a **Measuring** list beside Estimates — upcoming
+   visits first: the appointment, customer, rooms, design or not, fee,
+   address, phone, the order number, and its credit (unused, on JK-EST-1002,
+   used on SHO-1112); and a custom job whose customer matches (email, else
+   phone) offers its booking in its Estimates section, linked by a person.
+7. **Before it is live**: a booking that arrives now becomes the two work
+   orders above. Leave them, and say; the deploy brings a one-off conversion
+   for any that came.
+
+**Where it lives**: a migration (`projects.kind`, `measuring_bookings`, its
+rules, `service_role`'s functions; run before the deploy), `lib/measuring.ts`,
+the order webhook, the projects route and the store's realtime (a booking is
+not loaded as a purchase), the list's route and page. Read whole before
+building: `lib/shopifyRemoval`, `lib/store`, `lib/useRealtimeOrders`,
+`ProjectsClient`, the public lookup, `teams-digest`, the revenue route.
+
+**The proof**, the deployed code as the control: the REAL webhook on
+PostgreSQL with a booking's own payload — both lines, the measuring line
+alone, a booking with samples, a cabinet order carrying MEASURE149, an update,
+a cancel and a delete: the purchase and its booking, no work order (the
+control: the Sample and Cabinet orders); the REAL reconcile green with a
+booking; the Projects page, the queues and the counts without it; the list.
+
+**Before building**, one read-only query (Garrett's to run) — where the MS-
+SKUs live:
+```sql
+select product_id, id as variant_id, sku, vendor, price, title, removed_at
+from shopify_products
+where sku like 'MS-%' or title ilike '%measur%'
+order by product_id, sku;
+```
+
+**The order of work:** item 19; then estimates' 1a, 1b, 1c (§6.24).
