@@ -4,10 +4,16 @@ Record of dependency-scanner findings that have been **reviewed and consciously
 not actioned**, with the reasoning, so a future scan doesn't re-investigate them
 from scratch. Reviewed 2026-07-28.
 
-⚠ **Re-read 2026-10-29.** Next.js moved to 16.4.0 on 2026-10-07, when `npm audit
---omit=dev` reported 0 — the `sharp` and `postcss` entries below name
-`next@16.2.x` and may be gone. Re-check with `npm ls sharp postcss` before
-relying on them.
+⚠ **Re-read 2026-12-18.** Next.js moved to 16.5.3 (from 16.4.0, which `npm
+audit` listed under two critical advisories — "Fixed" below). `npm audit
+--omit=dev` then lists ONE entry: `semver` (moderate, ReDoS in range parsing),
+from `jsonwebtoken` 9.0.3 — not yet triaged (handoff §4 item 20). The `sharp`
+and `postcss` entries below name `next@16.2.x` and are stale: `npm ls sharp
+postcss` gives `sharp@0.35.6` and `postcss@8.5.23` under `next@16.5.3`, and
+the audit lists neither. The full audit (`npm audit`, as the image build's
+`npm ci` counts it) lists 11: that one, and ten in build-time tools (ESLint's
+and the TypeScript linter's packages, `cross-spawn`, `minimatch`,
+`postcss-selector-parser`, `zod`) — item 20.
 
 Anything NOT listed here should be treated as un-triaged and investigated.
 
@@ -81,7 +87,19 @@ upstream.
 
 ---
 
-## Fixed this session (for context, not open items)
+## Fixed 2026-12-18 (for context, not open items)
+
+- `next` and `eslint-config-next` 16.4.0 → **16.5.3** — 16.4.0 was listed under
+  GHSA-2464-fhr4-w9xw (critical: remote code execution through the image
+  optimizer when SVG files are used), GHSA-673q-mjm6-r5xr (critical: remote
+  code execution in `use cache` functions returning typed arrays),
+  GHSA-p3m5-59mp-jv5r (high: denial of service through Server Actions) and
+  seven moderate (cache disclosure and poisoning, an SVG-rejection bypass, an
+  HttpOnly cookie exposure on Edge routes, response injection). The app uses
+  none of `next/image`, `use cache`, Server Actions or Edge routes, but every
+  Next server answers `/_next/image`. Why and what: OMS-STATE §7.
+
+## Fixed 2026-07-28 (for context, not open items)
 
 - `next-auth` 4.24.14 → **4.24.15** — auth token-integrity patches (CWE-180/345).
 - `next` 16.2.6 → **16.2.12** — SSRF / DoS / cache CWEs.

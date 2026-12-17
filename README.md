@@ -25,7 +25,7 @@ wrong.
 
 ## In one breath
 
-Next.js 16.4.0 (pinned exactly) · React 19 · TypeScript · Tailwind · Supabase
+Next.js 16.5.3 (pinned exactly) · React 19 · TypeScript · Tailwind · Supabase
 (Postgres, RLS, Realtime, Storage) · Kamal → Docker → one Hetzner CPX31,
 `5.78.220.153`, behind kamal-proxy. **No staging: every deploy is production.**
 
