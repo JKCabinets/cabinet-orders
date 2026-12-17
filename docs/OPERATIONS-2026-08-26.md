@@ -2,6 +2,11 @@
 
 **As of 2026-09-15, amended through 2026-12-17 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
 
+⚠ **AMENDED 2026-12-17, later (item 18).** §8: the app holds `read_customers`
+since 2026-12-17 (the Dev Dashboard's version 7). §10: estimates revised to
+Garrett's notes and mockup for parts 1b and 1c (`SESSION-HANDOFF-2026-11-06.md`
+§6.28).
+
 ⚠ **AMENDED 2026-12-17 (item 18, estimates part 1a).** §1: estimates — who
 may, how one is made and saved, the offer, the measuring credit; Waypoint may
 be shown on an estimate. §8: the credit needs the app's `read_customers`
@@ -1043,6 +1048,14 @@ handler is read against that version's payloads first.
   `read_products`, `write_orders`, `write_merchant_managed_fulfillment_orders`).
   Without it Shopify refuses the question, and the credit is refused with
   "Shopify did not answer…" — no answer, not applied (the design).
+  ⚠ **Granted 2026-12-17:** the app's version `cabinet-orders-sync-7` in the
+  Dev Dashboard (version 6's settings, `read_customers` added), released and
+  accepted in the store by Garrett (Settings → Apps → Cabinet Orders Sync:
+  Customers granted). From part 1b it also tells a trade account — a
+  Company's contact in Shopify — and its tier, the catalog on the company's
+  location ("Trade 5%", "Trade 10%"). A permission is added this way: a new
+  version in the Dev Dashboard, then accepted in the store, then the scopes
+  check on the box.
 - Shopify still sends the **order confirmation** — tied to checkout, keep it.
 - Point the store's customer-facing email at Help Scout so replies land there
   — ✓ DONE per the website team (2026-10-29): the sender is `info@`, Help
@@ -1492,7 +1505,11 @@ customer's own, never with the offer. Tax by the mockup's rule until the
 accountant confirms the taxable parts, and nothing is sent until then. Waypoint
 may be shown on an estimate. Built in three deploys: 1a (build, save, list,
 settings, the job), 1b (the PDF, statuses, revisions), 1c (sending through Help
-Scout).
+Scout). ⚠ **Revised 2026-12-17 for 1b and 1c** (Garrett's notes and mockup;
+handoff §6.28): Waypoint is printed as **Select Cabinets** on everything a
+customer sees; the measuring credit stacks with the offers; trade accounts
+come from Shopify, and the first-order offer is retail only; offers count
+the cabinets only; no accountant's switch; a live preview of the one PDF.
 
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is

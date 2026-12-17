@@ -5,49 +5,54 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-12-16** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
+2026-12-17** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
 2026-12-16: the catalogue sync's second red (§6.22), item 17 proposed, item
 18 — estimates — designed (§6.23) and decided (§6.24), and item 19 — measuring
 bookings — designed (§6.25), built, deployed and LIVE (§6.26); item 20 found.
+On 2026-12-17: item 18's part 1a built, migrated, deployed and LIVE, and the
+Shopify app given `read_customers` (§6.27); item 18 revised to Garrett's notes
+and mockup, and decided (§6.28) — 1b next; item 21 found.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo34.tar.gz HEAD && cd ~ && sha256sum repo34.tar.gz > repo34_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo35.tar.gz HEAD && cd ~ && sha256sum repo35.tar.gz > repo35_tar_gz.sha256
    ```
-2. **Upload** `repo34.tar.gz`, `repo34_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-16.tar.gz` (sha256 `6ec50534…`, as
-   downloaded 2026-12-16) — it carries items 10, 12, item 6's three
-   bundles', item 7a's, items 7b and 13's, and item 19's files (§6.13, §6.15,
-   §6.17, §6.19, §6.21, §6.26). Check both hashes — by VALUE: an upload
+2. **Upload** `repo35.tar.gz`, `repo35_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-17.tar.gz` (sha256 `0c8f7248…`, as
+   handed over 2026-12-17) — it carries items 10, 12, item 6's three
+   bundles', item 7a's, items 7b and 13's, item 19's and item 18 part 1a's
+   files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 19 live (2026-12-16)"*, `HEAD~1` `d6de949` *"Item 19: measuring
-bookings, recognised (2026-12-16)"* (deployed), `HEAD~2` `ff749cb` *"Docs:
-items 18 and 19 decided (2026-12-16)"*, `HEAD~3` `6e77745` *"Docs: item 18,
-estimates, designed (2026-12-16)"*, `HEAD~4` `22d003b` *"Docs: items 7b and
-13 live (2026-12-01)"*, `HEAD~5` `0a2bb27` *"Item 13: a failed check, said
-(2026-11-30)"* (deployed), `HEAD~6` `1fdc88b` *"Item 7b: Shopify's fraud
-verdict holds a purchase (2026-11-30)"*, `HEAD~7` `9141b88` *"Docs: items 7b
-and 13 designed (2026-11-30)"*, `HEAD~8` `360bd31` *"Docs: item 7a live
-(2026-11-30)"*, `HEAD~9` `3636ed5` *"Item 7a: quote requests into Help Scout
-(2026-11-24)"* (deployed). **The next chain checks: `HEAD`'s subject is that
-one, tree clean.** ⚠ **The running image is `d6de949`, item 19** (§6.26);
-against this docs `HEAD` the image check reads MISMATCH until the next deploy,
-by design. ⚠ **Production's
+item 18 part 1a live, revised and decided (2026-12-17)"*, `HEAD~1` `b50a3c5`
+*"Item 18: estimates, part 1a (2026-12-17)"* (deployed), `HEAD~2` `bd52960`
+*"Docs: item 19 live (2026-12-16)"*, `HEAD~3` `d6de949` *"Item 19: measuring
+bookings, recognised (2026-12-16)"* (deployed), `HEAD~4` `ff749cb` *"Docs:
+items 18 and 19 decided (2026-12-16)"*, `HEAD~5` `6e77745` *"Docs: item 18,
+estimates, designed (2026-12-16)"*, `HEAD~6` `22d003b` *"Docs: items 7b and
+13 live (2026-12-01)"*, `HEAD~7` `0a2bb27` *"Item 13: a failed check, said
+(2026-11-30)"* (deployed), `HEAD~8` `1fdc88b` *"Item 7b: Shopify's fraud
+verdict holds a purchase (2026-11-30)"*, `HEAD~9` `9141b88` *"Docs: items 7b
+and 13 designed (2026-11-30)"*. **The next chain checks: `HEAD`'s subject is
+that one, tree clean.** ⚠ **The running image is `b50a3c5`, item 18 part 1a**
+(§6.27); against this docs `HEAD` the image check reads MISMATCH until the
+next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
-as expected) **and item 19's** (`2026-12-16-measuring-bookings.sql`, run
-2026-12-16 before the deploy, its check line as expected).
+as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
+2026-12-16 before the deploy, its check line as expected) **and item 18 part
+1a's** (`2026-12-17-estimates.sql`, run 2026-12-17 before the deploy, its check
+line as expected).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -60,7 +65,10 @@ docs: part 2 (`4ccd94d`, its live record `2a7a20c`), part 3 (design `841fe89`,
 included — every current row with its options recorded; no colour mapping
 discontinued (11-03 §6.3, "Part 2, LIVE").
 
-**Shopify:** every call the OMS makes is GraphQL **`2026-10`**, through
+**Shopify:** ⚠ **the app's permissions** since 2026-12-17 — the Dev
+Dashboard's `cabinet-orders-sync-7`, accepted in the store — add
+**`read_customers`** to `read_inventory`, `read_products`, `write_orders` and
+`write_merchant_managed_fulfillment_orders` (§6.27). Every call the OMS makes is GraphQL **`2026-10`**, through
 `lib/shopify`'s one strict call and one constant; **no REST is left**. The
 webhook subscriptions — **six** since 2026-12-01, `ORDERS_RISK_ASSESSMENT_CHANGED`
 added by item 7b (§6.21) — deliver in **`2026-10`** — the app's own setting in
@@ -151,6 +159,16 @@ migration probed, transcribed and proven first.
   stand-in now sends an array-typed RPC argument as an array; a page can be
   mounted and clicked in jsdom; `make_patch_script.py` builds the patch,
   pinned deletion included.
+
+**The 2026-12-17 lessons (item 18, part 1a):**
+- **A migration runs minutes before its deploy, so it must serve the live
+  code too:** a column the running code reads stays until a later deploy no
+  longer reads it; a rule that changes accepts both the old shape and the new
+  (§6.28: the accountant's columns kept; documents v1 and v2 both valid).
+- **Two requests on leaving a page race:** the builder's save and its lease's
+  release went as one request, the server doing them in order (§6.27).
+- **A permission a design relies on is checked on the box before the build**,
+  not assumed: `read_customers` had never been granted (§6.27).
 
 **The 2026-12-16 lessons (item 19):**
 - **Supabase's SQL editor warns of a new table without RLS whatever the file
@@ -243,10 +261,12 @@ migration probed, transcribed and proven first.
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
      2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
-     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17 and 20
-     open; 18 (estimates) designed 2026-12-16 (§6.23) and decided (§6.24) —
-     1a next; 19 (measuring bookings) ✅ DONE — designed (§6.25), built,
-     deployed and LIVE 2026-12-16 (§6.26).
+     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17, 20 and
+     21 open; 18 (estimates) designed 2026-12-16 (§6.23) and decided
+     (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
+     Garrett's notes and mockup and decided (§6.28) — 1b next; 19 (measuring
+     bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
+     (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
      item 12). `useOrderEnrichment` returns nothing on a refused or
      failed request — silent by design (`lib/useOrderEnrichment` lines 28–31,
@@ -292,6 +312,10 @@ migration probed, transcribed and proven first.
      prices and credits. ⚠ Garrett's decisions the same day (§6.24) make part 1
      the first release — sending, the promotion's settings and the measuring
      credit in it — built in three deploys, 1a, 1b and 1c, after item 19.
+     ✅ **1a DONE — built, migrated, deployed and LIVE 2026-12-17 (§6.27).**
+     Revised the same day to Garrett's notes and 12-page mockup, and decided
+     (§6.28): **1b** — the editor as the mockup, the customer PDF and the
+     statuses; **1c** — sending.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -304,7 +328,12 @@ migration probed, transcribed and proven first.
      image build's `npm ci` reports 12 vulnerabilities (9 moderate, 1 high, 2
      critical); OMS-STATE §7 has `npm audit --omit=dev` at 0 on 2026-10-07.
      Which packages, and whether any ships in the app, to look at. Its own
-     item.
+     item. ⚠ And building 1a in the sandbox (§6.27), the Next.js CLI's own
+     notice of a security release for its version — to read with them.
+   - **21. The Measuring page's actions are not pills** (found building item
+     18 part 1a, §6.27). Item 19's **Mark measured** and **Undo** are plain
+     buttons; OMS-STATE §1: every action is a pill. A small change, if
+     wanted. Not yet chosen.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -2888,3 +2917,310 @@ order by product_id, sku;
   vulnerabilities (9 moderate, 1 high, 2 critical)**; OMS-STATE §7 records
   `npm audit --omit=dev` at 0 on 2026-10-07. Which packages, and whether any
   ships in the app, to look at — §4 item 20.
+
+### 6.27 Item 18, part 1a — AS BUILT, migrated, deployed, LIVE (2026-12-17)
+
+- **The pins** (Garrett's check, at `bd52960`): PINS MATCH. The chain checked
+  the base of every file the patch changes besides.
+- **Built as decided** (§6.24), 32 files —
+  `patch_item18_estimates_1a_2026-12-17.py`, sha256 `c51107a7…`; the
+  migration also handed over on its own to paste, `08596f0f…`:
+  1. `migrations/2026-12-17-estimates.sql` (new): `team_members.
+     estimates_access` (NULL, `estimates` or `manager`, a rule), the two
+     Managers **by id** — `1` (Garrett Battles) and `member-1776815848028`
+     (Jackie Martin; there is also an Alex Martin), only where nothing is
+     set; `estimate_number_seq` from 1001; the document's rules
+     (`estimate_doc_problem`, `estimate_totals_problem` and small JSON
+     checks, none of which raises); `estimates` (the job, on delete set null;
+     the booking; archived; the order it becomes; made by; a deleted draft's
+     tombstone), `estimate_revisions` (status, `doc`, the totals in cents,
+     the list's columns copied from `doc` by a trigger, version, lease, who
+     saved, sent and decided, the PDF's path and sha256),
+     `estimate_events`, `estimate_promotions` (the First-order offer: 5%,
+     $5,000, Select/J&K/HCI, first-time, to 2027-03-31 23:59:59 Arizona),
+     `estimate_tax_rates` (Queen Creek, AZ, 8.95%), `estimate_settings` (the
+     mockup's rule; the accountant's switch off; the next step's default; 30
+     days; the credit $149, $2,500, 60 days); the writes — the lease and its
+     release (the database's clock), the credit's claim (checked first, then
+     changed), create (a refusal decided before `nextval`, so no number is
+     spent on it), save, link, delete a draft. RLS on every table, no
+     policy; `anon` and `authenticated` refused; `service_role` granted
+     explicitly — tables, the sequence and every function, the validators
+     included. It ends with its check.
+  2. `lib/estimateMath` (whole cents, `BigInt` half-up, ONE totals function
+     for the builder, the server and the page), `lib/estimateDoc` (the
+     document; `readDoc`, the server's strict reading; `settle`, the terms
+     the server owns; the Manager-only changes; the job's prefill),
+     `lib/estimateAccess`, `lib/estimateServer` (`prepareDoc`, every save's
+     one path), `lib/useEstimatesAccess`.
+  3. The routes under `/api/estimates` — the list and create/duplicate; one
+     estimate's read, save (with the lease let go in the same request),
+     link and delete; the lease; a new one's document; the customer's
+     bookings and purchases; settings; access (admin) and the caller's own.
+  4. The pages `/estimates`, `/estimates/new`, `/estimates/[ref]`,
+     `/estimates/settings`; `EstimateStatus`, `JobEstimatesPanel`,
+     `components/pill.ts`; the sidebar's entry after Custom Jobs; the job's
+     section in `OrderModal`; the Team page's Estimates access.
+  5. OMS-STATE ("Estimates — part 1a", §3) and OPERATIONS (§1, §8, §10),
+     amended in the same commit.
+- **Changed from the design, inside its intent** (told Garrett with the
+  patch): the Managers by id, not name; leaving the builder saves and lets
+  the lease go in ONE request (two raced: a release landing first refused the
+  save); the Settings page reads the caller's access from its own route,
+  never a cached guess; every action a pill (OMS-STATE §1) — ⚠ item 19's
+  Measuring page breaks it (**Mark measured**, **Undo**), §4 item 21.
+- **The proof** (`proof_est1a.txt`, 230 checks, none failed; the box at
+  `bd52960` the control): the migration twice, a fuzz, two saves truly at
+  once; the money in four time zones; the TypeScript documents judged by the
+  SQL rules; 70 route checks — each access level at every route, the lease,
+  conflicts, the server's totals, the mockup's figures, the Manager-only
+  changes, the offer at $4,999.99, $5,000.00 and $5,000.01 and on 2027-03-31
+  and 04-01, every refusal of the credit, settings, purchases found with `_`
+  escaped, link, odd input, Expired; 19 builder checks; the shared screens in
+  both trees (no access: the sidebar and the modal identical); 17 page
+  checks; the typecheck the control's; an error planted in each of the 29
+  TypeScript files, each caught; `next build`. The patch: check, apply, run
+  again, an anchor missing, another base, no sandbox path
+  (`proof_patch_est1a.txt`).
+- **The harness** (`harness-2026-12-17.tar.gz`, sha256 `0c8f7248…`, 271
+  entries): 1a's tests and `prove_est1a.py`; the Supabase stand-in gained
+  `ilike` and array-typed columns.
+- **Migrated** (Garrett, 2026-12-17, before the deploy; **Run without RLS**):
+  the check line as expected — access `1` and `member-1776815848028`
+  manager; next number 1001; the six tables; RLS on, no policy; the promotion
+  as seeded, ending `2027-04-01 06:59:59+00`; Queen Creek 8950; the mockup's
+  rule, the accountant's switch off; `service_role` all true, the browser's
+  roles all false.
+- **Deployed:** `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* —
+  the running container's version, `b50a3c55…`, as `kamal app exec` reports
+  it; the docs chain checks `HEAD` is that commit.
+- **LIVE** (Garrett's screenshots): `/estimates` reads "No estimates yet";
+  **Estimates** under Custom Jobs; Settings; a custom job's Estimates
+  section; a draft with a room "Laundry Room".
+- **Shopify's `read_customers`** (2026-12-17). The scopes check listed four —
+  `read_inventory`, `read_products`, `write_merchant_managed_fulfillment_orders`,
+  `write_orders` — so every measuring credit would have been refused
+  ("Shopify did not answer"). At Garrett's request Claude made
+  `cabinet-orders-sync-7` in the Dev Dashboard — version 6's settings
+  exactly (its scopes, webhooks `2026-10`, the app URL, embedded) with
+  `read_customers` added; Garrett verified with his passkey and it was
+  released (12:42 p.m. Arizona); he accepted the updated permissions in the
+  store, whose app page then read **Customers: granted**. `read_customers`
+  covers `Customer`, `Company` and `CompanyLocation`; a company location's
+  catalog needs `read_products`, which the app has. The app is older than
+  Shopify's 2026-12-10 rule for new custom apps, so it keeps its access to
+  protected customer data. The docs chain runs the scopes check and the
+  read-only probe (tags, company profiles, the catalogs' titles — no customer
+  details) and commits only if both answer.
+- **Then Garrett's notes and a 12-page mockup** — the estimate as he wants
+  it: §6.28.
+
+### 6.28 Item 18 — revised to Garrett's notes and mockup: the design, decided (2026-12-17)
+
+⚠ **Supersedes §6.23 and §6.24 where they differ.** Garrett, 2026-12-17,
+with 1a live: *"See mockup to match and notes attached"* — a 12-page mockup
+(`JK_OMS_Estimate_Mockup.pdf`, 1500×1010 pt) and ten notes: a new estimate,
+rooms and categories, manufacturers and finishes, promotions, tax, the
+editor's layout, the measuring credit, a live preview, review and sending,
+testing. *"Please use this as a visual reference while maintaining our
+existing OMS styling."* The mockup's figures, checked to the cent: rooms
+$15,743.50; First order 5% −$715.25 (5% of the Cabinets alone, $14,305.00);
+delivery $350.00, taxed; tax 8.95% of $15,378.25 = $1,376.35; the measuring
+credit −$149.00, WITH the offer; total **$16,605.60** — and with delivery
+pending, **$16,224.28** (tax on $15,028.25 = $1,345.03).
+
+**Decided** (Garrett, 2026-12-17, answering the questions):
+1. **Trade accounts, from Shopify** (*"please read it from Shopify rather
+   than using a tag or a list in Estimate settings. There's no trade tag on
+   our customers."*): every trade account is a Company, the buyer a contact.
+   Trade when `Customer.companyContactProfiles` holds one or more; the tier
+   the catalog assigned to the company's location, **"Trade 5%"** or
+   **"Trade 10%"**. No list in Settings (*"would drift out of sync with
+   Shopify"*); a manual override on an estimate for edge cases (*"a
+   contractor whose account isn't set up yet"*), Shopify the default. The
+   store's rules: trade customers pay full price for the In-Home Measuring
+   Service ($149 to $279); **they don't get the 5% first-order discount**;
+   MEASURE149 works the same for them as for everyone.
+2. **The measuring credit stacks with promotions** (*"follow the mockup, so
+   the credit always stacks with promotions"*) — §6.24's "never with the
+   promotion" is overtaken, in the builder, the server and the database.
+3. **`read_customers`** — granted 2026-12-17 (§6.27): the tag check and the
+   trade accounts.
+4. **Two deploys, 1b and 1c** (*"Yes"*).
+
+Taken as written (proposed with the questions; not corrected): offers count
+the **Cabinets** only (the mockup's figures); the number given when the
+estimate opens, an untouched blank discarded; the tax sentence in Garrett's
+words; **"Select Cabinets"** (his spelling; the storefront elsewhere says
+"Select Cabinetry"); the Applies-to list; the file name `JK-EST-1001.pdf`;
+pills, not the mockup's square buttons; the trade override a Manager's; the
+trade discount on qualifying cabinetry only; a contact whose locations hold
+different tiers shown as such, a Manager choosing.
+
+**The deploys:** **1b** — notes 1–8, the Before sending checklist, the
+customer PDF (preview, download, print) and the statuses: Mark as sent
+(frozen, its PDF kept), Approved, Declined, Expired, Archived, Revise. One
+migration, run before it. **1c** — Send estimate: the review (page 12), the
+Help Scout reply with the PDF, retries; first a draft reply in Help Scout, to
+see what it keeps of the branded email (§6.24 answer 2).
+
+**1b, as decided:**
+1. **A new estimate** is made at once: its number, today's date (Arizona),
+   Valid through the default 30 days; everything else blank — customer,
+   Prepared by ("Choose team member"), no rooms. (§6.24 point 2's "given at
+   the first save" is overtaken.) Numbers never reused; an estimate still
+   untouched when its maker leaves it is discarded, its number skipped and
+   recorded on its trail. Anything typed is kept, blanks and empty rooms
+   included, and reopens exactly as saved. **One search** — "Find a
+   customer or job by name, phone, email or job number": customers from the
+   OMS's own records (Shopify purchases, measuring bookings, earlier
+   estimates), one entry per email, else phone, the latest details; **Use
+   customer** fills the four fields (asking before replacing typed ones).
+   Custom jobs (`QUO-…`, `CST-…`) with their address and the rooms they would
+   bring; **Link & import** links the estimate and imports the customer,
+   rooms, finishes, the measuring booking and the job's SKU lines (priced
+   from the catalogue as in 1a) — on an estimate with rooms already, it asks:
+   add them, or link only. **Enter manually** opens the fields. Chosen, the
+   card folds to one line (name, city · email, Valid through, Prepared by). A
+   job's **New estimate** does the same — made at once, linked, imported.
+2. **Rooms and categories.** Add room: an empty room, its name blank, no
+   finishes, no categories, open. Add category: Cabinets, Hardware, Molding &
+   trim, Panels & fillers, Accessories, Other (named in place). Rooms and
+   categories fold, each showing its total folded ("8 lines · $12,485.00").
+   One amount or Lines, both kept (1a). Lines: SKU, Description, Qty, Unit
+   price, Amount.
+3. **Manufacturers and finishes.** A finish is four dropdowns — **Applies to**
+   (Main cabinets, Island, Perimeter, Uppers, Vanity, Pantry, Other),
+   **Manufacturer** (Select Cabinets, J&K Cabinetry, HCI Cabinetry, Waypoint
+   Cabinetry, Superior Cabinetry, Primary Kitchens, Canyon Creek Cabinetry,
+   Other), **Door style**, **Finish**; Other typed in the same field (page
+   5). Added through "Add a finish" (page 4), edited in the room's row (page
+   6); several a room. 1a's cabinet line and manufacturer text are one
+   control now. Door styles and finishes by manufacturer: the catalogue's
+   for Select/Waypoint, J&K and HCI (`/api/sku-options`, as a job's style
+   groups); for the rest, what earlier estimates typed for that
+   manufacturer. **Waypoint** is chosen and shown inside the OMS; every
+   customer-facing output — PDF, preview, email, file name — prints **Select
+   Cabinets** (§6.24's "Waypoint may be shown" is overtaken). Typed text is the
+   gap — a room name, a line, a note, an Other manufacturer saying
+   "Waypoint" — so the checklist holds sending until it is changed; nothing
+   is rewritten silently. The offer's brand groups follow the manufacturer:
+   Select Cabinets and Waypoint are Select / Waypoint; J&K; HCI; the rest
+   Other. With two or more finishes in a room, Cabinets lines show a Finish
+   column.
+4. **Promotions.** Offers count the **Cabinets** only ("Minimum qualifying
+   cabinetry"; 1a counted hardware and trim under an eligible finish too); a
+   one-amount category's part that counts and a line's override stay, folded
+   under More options. Percents shown and typed with the sign (5%, 10%,
+   7.5%). Each promotion (Settings → Promotions, page 10): discount, minimum
+   qualifying cabinetry, **eligible customers** (Retail and trade / Retail
+   only / Trade accounts only), qualifying brands, start, end, first-time
+   customers only, **Combine with other offers** (off by default), active,
+   and the words it prints as ("First order · 5%"); a sentence saying it, a
+   Promotion preview of sample dollars, an Eligibility card written from the
+   settings ("With these settings, only one offer can apply to an
+   estimate."). Combining: a second promotion only when both allow it, each
+   its percent of its own qualifying cabinetry; a Manager's own discount
+   alone. **The First-order offer becomes Retail only** (decided 1). **The
+   Trade discount**: the customer's tier — 5% or 10% — of qualifying
+   cabinetry, trade accounts only. **The customer's kind**: looked up by
+   email (`customerByIdentifier`), `companyContactProfiles`, the contact's
+   company locations and their catalogs' titles — "Trade account · Trade
+   10%" or "Retail customer" on the customer card, with when it was checked;
+   no answer from Shopify — an offer for retail or trade only does not
+   apply, saying why, until checked again; a Manager's override ("not set up
+   in Shopify yet"), with its reason, on the trail. The Discount panel: who
+   it is for, the brands, the dates, the first-time question with the
+   earlier purchases (1a), and the dollars — "Saves $715.25 — 5% of
+   $14,305.00 qualifying cabinetry" — or why not.
+5. **Tax.** The accountant's confirmation is gone — the banner, the Settings
+   card, the hold on sending; its columns stay, unread (dropping them breaks
+   the live 1a between the migration and the deploy). **"Estimated tax"**
+   everywhere; the PDF says *"Final tax will be reflected on your purchase
+   order or contract."* (the mockup's two other wordings not used). Settings
+   → Estimated tax (page 11) with a Calculation preview on the mockup's
+   estimate, live as boxes are ticked; its explanation written from the
+   switches ("Discounts reduce the taxable amount. Delivery is taxable. The
+   measuring credit applies after tax.") — 1a's fixed sentence, which said
+   "delivery not" beside a ticked box, is gone.
+6. **The layout.** Header: number, status, Saved ✓; **Editor | Split view |
+   Preview**; **Print view** (Category summary the default, Room totals,
+   Itemized); **Send estimate**; **⋯ More** — Download PDF, Print,
+   Duplicate, Activity history, Mark as sent, Delete draft (Manager). Main
+   column: Customer & project; Rooms; Notes & scope — Included, Excluded
+   (one line each, as the mockup; 1a's lists joined), Customer notes, Next
+   step ("Printed on estimate"), **Internal notes** (a lock, "Team only"),
+   Activity history. Right column, kept in view while scrolling: the
+   summary — **Total before delivery** while delivery is pending — then
+   Discount, Delivery, Measuring, Est. tax, folded, each showing its value;
+   then Before sending. Labels and figures larger and brighter. **Estimate
+   settings** in the sidebar, its tabs Promotions, Estimated tax and
+   Defaults. The OMS's look kept; every action a pill.
+7. **The measuring credit.** Measured by JK Cabinets 2 You shows the
+   customer's booking: its order, appointment, "Dec 10, 2026 · $149.00 paid"
+   — Shopify's payment, no longer typed (a trade customer's full price is
+   simply what was paid) — and whether measured. Each condition with ✓ or why
+   not: payment `paid`; the rooms subtotal at $2,500 ("$2,500 room minimum
+   met", or what is left); "Eligible through Feb 8, 2027"; not used
+   elsewhere, or where; not tagged no-measure-credit. **Never twice**: one
+   claim a booking, held by the estimate NUMBER, so every revision shares it;
+   a sent revision keeps its claim even if a later draft drops the credit;
+   Duplicate never copies it; an estimate and a Shopify order's MEASURE149
+   never both (item 19's rule).
+8. **One generated document.** Split view (editor left, PDF right — page 8);
+   Preview (the whole PDF; the three views side by side — page 9). The PDF is
+   made on the server by ONE React PDF module (§6.24 answer 1) from the saved
+   estimate: the preview, Download, Print and 1c's attachment are the same
+   file; the preview refreshes after each autosave ("Updating…" meanwhile).
+   The page as page 8 — Prepared for, Cabinet selections (each finish: Select
+   Cabinets · Shaker · Painted Linen; Measured by), Estimate by room
+   (Category summary a table of rooms by category; Room totals; Itemized),
+   Scope, Customer note, the totals with the dark total bar, Your next step,
+   Valid through and Issued, the tax sentence, page numbers. Every view has
+   the same totals block, so the three always agree. A draft says Draft.
+   `JK-EST-1001.pdf`, `-R1`. **Samples first**, as for 1a, for Garrett's
+   look before the build goes on.
+9. **Before sending.** Required — they hold Send and Mark as sent: the
+   customer's name; the email (Send only); Prepared by; a priced room, every
+   room named; a tax rate or tax exempt with its reason; no "Waypoint" in
+   customer text; a total not below $0.00. Informational: delivery pending;
+   an offer or credit chosen but not applying; a room with no finish; a line
+   with no price. Each opens its field. **Mark as sent**: asked, then the
+   revision frozen and its PDF made and kept (bytes, sha256), who and when;
+   Approve, Decline (by hand), Expired (by date), Archive and restore, Revise
+   (the next revision a draft, `-R1`, the credit kept). **Send estimate
+   (1c)**, page 12: To — the linked Help Scout conversation's customer, or a
+   new conversation to the estimate's email; Cc; the subject (editable),
+   the email as it will look, the attachment (name, view, pages), the total,
+   where it goes.
+10. **Existing estimates and the proof.** A 1a draft (document v1) opens
+    in the new shape (v2) with nothing lost: a finish's name → Applies to;
+    its cabinet line and manufacturer text → the manufacturer (Waypoint
+    words → Waypoint; the others by name; else Other, with the text); the
+    Included and Not included lists → one line each; a typed measuring
+    status or fee with no booking → a line in Internal notes. A draft follows
+    the new rules, so its totals may move. **The database takes both shapes**,
+    so 1a works until the deploy. The proof, as note 10: a three-room estimate
+    made, saved, reopened (blanks kept), edited, previewed, marked sent and
+    revised (1c: sent, Help Scout stood in); the mockup's figures to the cent,
+    and $16,224.28 pending; the three PDFs read back — the same totals,
+    Select Cabinets, and never "Waypoint" in any PDF, file name, subject or
+    email; the credit never twice — revisions, a duplicate, another estimate,
+    a Shopify order; trade and retail with each offer (Shopify stood in: a
+    contact, none, two tiers, no answer); every 1a document shape upgraded
+    whole; 1a's proofs again; the typecheck; `next build`.
+
+**The migration (1b):** promotions gain the words they print as, eligible
+customers and combining; the First-order offer Retail only, and the Trade
+discount added; documents v1 AND v2 accepted; the promotion-and-credit rule
+dropped; the credit's claim held by any standing revision; events for a
+credit applied or removed, a blank discarded, a customer's kind overridden;
+the statuses' writes (mark sent, approve, decline, archive, restore, revise)
+and a trigger freezing a sent revision; the bucket `estimate-pdfs`
+(⚠ like every stored file, in no backup, §4 item 14); the accountant's
+columns left, unread. **1c's:** `estimate_sends` (§6.24 point 3).
+
+**Read whole before building** (beyond 1a's files, read for this design):
+`app/api/sku-options`, `lib/skuOptions`, `lib/vendorFamily`, `lib/helpscout`,
+`lib/quoteHelpScout`, `components/Sidebar`, the measuring bookings migration;
+and for 1c, `lib/claimHelpScout`, `helpscout-sync`, `health-summary`.
