@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
@@ -16,6 +16,9 @@ import { AppShell, PageHeader } from "@/components/AppShell";
 import { useToast } from "@/components/Toast";
 import { RetireMemberDialog } from "@/components/RetireMemberDialog";
 import type { ClaimsOutcome } from "@/lib/store";
+import { ESTIMATES_ACCESS_LABEL } from "@/lib/useEstimatesAccess";
+
+type EstimatesAccess = "estimates" | "manager" | null;
 
 /** " — 2 handed on, 1 released": what happened to a leaving member's open work. */
 function claimsNote(c?: ClaimsOutcome): string {
@@ -63,6 +66,35 @@ export default function AdminTeamPage() {
   const isAdmin = user?.role === "admin";
 
   const { showToast } = useToast();
+
+  // ⚠ ESTIMATES ACCESS (2026-12-17, item 18): its own route, read and written
+  // apart from the store and the team routes. It counts at the member's next
+  // request -- nobody is signed out.
+  const [estimatesAccess, setEstimatesAccessMap] = useState<Record<string, EstimatesAccess> | null>(null);
+  useEffect(() => {
+    if (!isAdmin) return;
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/estimates/access", { cache: "no-store" });
+        const body = await res.json().catch(() => null);
+        if (!live || !res.ok || !Array.isArray(body?.members)) return;
+        setEstimatesAccessMap(Object.fromEntries((body.members as { id: string; estimates_access: EstimatesAccess }[]).map((m) => [m.id, m.estimates_access ?? null])));
+      } catch { /* the control stays hidden */ }
+    })();
+    return () => { live = false; };
+  }, [isAdmin]);
+  const setEstimatesAccess = useCallback(async (member: TeamMember, access: EstimatesAccess) => {
+    try {
+      const res = await fetch("/api/estimates/access", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: member.id, access }) });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.member) { showToast(body?.error ?? "Could not change Estimates access", { kind: "error" }); return; }
+      setEstimatesAccessMap((m) => ({ ...(m ?? {}), [member.id]: body.member.estimates_access ?? null }));
+      showToast(`${member.name}: Estimates — ${ESTIMATES_ACCESS_LABEL[(body.member.estimates_access ?? "none") as "none" | "estimates" | "manager"]}`, { kind: "success" });
+    } catch {
+      showToast("Could not change Estimates access. Check your connection.", { kind: "error" });
+    }
+  }, [showToast]);
 
   if (session && !isAdmin) {
     return (
@@ -211,6 +243,8 @@ export default function AdminTeamPage() {
                     }}
                     onDelete={() => { setConfirmActionId(null); setRetiring(member); }}
                     onCancelAction={() => setConfirmActionId(null)}
+                    estimatesAccess={estimatesAccess ? (estimatesAccess[member.id] ?? null) : undefined}
+                    onEstimatesAccess={(a) => setEstimatesAccess(member, a)}
                   />
                 )}
               </div>
@@ -274,10 +308,12 @@ export default function AdminTeamPage() {
   );
 }
 
-function MemberRow({ member, onEdit, onChangePassword, onProfile, onRequestAction, isConfirmingAction, onDeactivate, onDelete, onCancelAction }: {
+function MemberRow({ member, onEdit, onChangePassword, onProfile, onRequestAction, isConfirmingAction, onDeactivate, onDelete, onCancelAction, estimatesAccess, onEstimatesAccess }: {
   member: TeamMember; onEdit: () => void; onChangePassword: () => void; onProfile: () => void;
   onRequestAction: () => void; isConfirmingAction: boolean;
   onDeactivate: () => void; onDelete: () => void; onCancelAction: () => void;
+  /** undefined: not loaded (the control hidden); null: none. */
+  estimatesAccess?: EstimatesAccess; onEstimatesAccess: (access: EstimatesAccess) => void;
 }) {
   const { onlineUsers } = useStore();
   return (
@@ -290,6 +326,19 @@ function MemberRow({ member, onEdit, onChangePassword, onProfile, onRequestActio
             <RoleBadge role={member.role} />
           </div>
           <p className="text-[10px] text-[rgba(232,227,218,0.30)] mt-0.5">@{member.username} · initials: {member.initials}</p>
+          {estimatesAccess !== undefined && (
+            <label className="mt-1 flex items-center gap-1.5 text-[10px] text-[rgba(232,227,218,0.45)]">
+              Estimates
+              <select
+                aria-label={`Estimates access for ${member.name}`}
+                value={estimatesAccess ?? "none"}
+                onChange={(e) => onEstimatesAccess(e.target.value === "none" ? null : (e.target.value as "estimates" | "manager"))}
+                className="bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.10)] rounded-md px-1.5 py-0.5 text-[10px] text-[#e8e3da]"
+              >
+                {(["none", "estimates", "manager"] as const).map((k) => <option key={k} value={k}>{ESTIMATES_ACCESS_LABEL[k]}</option>)}
+              </select>
+            </label>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-1.5">

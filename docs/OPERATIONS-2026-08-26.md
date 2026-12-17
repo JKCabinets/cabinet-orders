@@ -1,6 +1,11 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-16 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-17 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-17 (item 18, estimates part 1a).** §1: estimates — who
+may, how one is made and saved, the offer, the measuring credit; Waypoint may
+be shown on an estimate. §8: the credit needs the app's `read_customers`
+permission. §10: the decisions.
 
 ⚠ **AMENDED 2026-12-16 (item 19, measuring bookings).** §1: the vendor
 `JK Cabinets 2 You Services`; a measuring visit booked in Shopify is a booking,
@@ -184,6 +189,10 @@ order's own "Production Start Date" (the earliest line's) and "Est. Production
 Finish" (the latest) stay beside them — the website may read those by name
 (OMS-STATE, "Ship from factory").
 
+⚠ **ON AN ESTIMATE, WAYPOINT MAY BE SHOWN** (Garrett, 2026-12-16: "Waypoint is
+allowed to be shown on custom estimate forms"). A finish's manufacturer is
+written as recorded. Everywhere else customer-facing, the rule above stands.
+
 ⚠ **No hardware vendor is known.** `lib/categories.ts` carries
 `HARDWARE_VENDORS = ["Top Knobs", "Blum"]`, taken from a mockup and never seen
 in a real payload. **Create one test product carrying the intended string and
@@ -278,6 +287,31 @@ $149 credit — unused, or the order that used MEASURE149. After the visit, pres
 **Mark measured** (Undo if pressed by mistake). To cancel a visit, cancel the
 order in Shopify: the booking moves to Cancelled and is kept. Booked together
 with products, the products arrive as a usual order and the visit as a booking.
+
+**Estimates** (2026-12-17, item 18, part 1a). In the sidebar under Offline /
+service, for those an admin has given access on the Team page (each member's
+row: No access, Estimates, Manager — it counts at once, nobody signs out).
+Make one with **New estimate** on the Estimates page, or from a custom job's
+Estimates section, which fills it from the job: the customer, the rooms and
+their style groups, the measuring booking, and the job's lines priced from the
+catalogue that day. It gets its number, JK-EST-1001 up, when first saved;
+after that it saves itself two seconds after each change ("Saved 3:12 PM").
+**One person edits at a time**: anyone else opening it reads it, with "Jackie
+Martin is editing this", and **Take over** if needed — the first person is told
+at their next save. Rooms hold finishes (Perimeter, Island — the cabinet line,
+manufacturer, door style, finish) and categories, each one amount or SKU lines.
+**The first-order offer** (5% of Select, J&K and HCI cabinetry, $5,000 or more,
+to March 31, 2027) is chosen by you, after you check the customer is
+first-time — the builder lists earlier purchases it finds; applied, Valid
+until is held to March 31. **The measuring credit** ($149) is the customer's
+own booking's, within 60 days of booking, on a rooms subtotal of $2,500 or
+more, once — never with the offer; the builder says where a used one went, and
+Shopify is asked whether the customer is tagged no-measure-credit. **A
+Manager** also deletes a draft, gives a discount of its own, changes a
+catalogue price, and keeps Settings: the offer, tax rates (Queen Creek, AZ,
+8.95%, the store's), what is taxed (the mockup's rule until the accountant
+confirms it — the switch is off, and every builder says so), the defaults.
+Printing, sending and revisions come next (parts 1b and 1c).
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
@@ -1002,6 +1036,13 @@ handler is read against that version's payloads first.
   scope only. Check the app's Admin API scopes before phase 1 goes live. The
   run sends `notifyCustomer: true` (Shopify's default is false) and never an
   empty line list (that fulfils a whole fulfilment order).
+- ⚠ **Estimates ask Shopify about a customer's tags** (2026-12-17, item 18):
+  the measuring credit is never applied to a customer tagged
+  `no-measure-credit`, and that needs the app's **`read_customers`**
+  permission — not among those recorded on 2026-10-29 (`read_inventory`,
+  `read_products`, `write_orders`, `write_merchant_managed_fulfillment_orders`).
+  Without it Shopify refuses the question, and the credit is refused with
+  "Shopify did not answer…" — no answer, not applied (the design).
 - Shopify still sends the **order confirmation** — tied to checkout, keep it.
 - Point the store's customer-facing email at Help Scout so replies land there
   — ✓ DONE per the website team (2026-10-29): the sender is `info@`, Help
@@ -1437,6 +1478,21 @@ no fraud hold. It is seen on its own page, and a cancelled one is kept, marked.
 Its $149 credit goes to ONE later order that used MEASURE149 or ONE estimate,
 never both — a rule the database holds. A checkout carrying two codes together
 is Shopify's to refuse, and the website team's concern (Garrett, 2026-12-16).
+
+**ESTIMATES, PART 1 AS DECIDED** (Garrett, 2026-12-16; item 18;
+`SESSION-HANDOFF-2026-11-06.md` §6.24). Estimates have their own permission —
+Estimates or Manager, set on the Team page — because pricing overrides,
+promotions, deletion and (later) profitability are a Manager's. Numbers
+JK-EST-1001 up, never reused. Saving is automatic and one person edits at a
+time, so nobody overwrites anybody unseen. Money is whole cents, one function
+for the builder, the server and the page. The first-order offer is the
+website's, chosen per estimate, the first-time question answered by the
+employee; the measuring credit is the store's MEASURE149 — once, the
+customer's own, never with the offer. Tax by the mockup's rule until the
+accountant confirms the taxable parts, and nothing is sent until then. Waypoint
+may be shown on an estimate. Built in three deploys: 1a (build, save, list,
+settings, the job), 1b (the PDF, statuses, revisions), 1c (sending through Help
+Scout).
 
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is

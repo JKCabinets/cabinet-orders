@@ -7,9 +7,10 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, LineChart, ShieldCheck, Archive, Settings, LogOut,
   Calendar, ChevronDown, Menu, X, PackageX, FileText, Package,
-  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler,
+  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler, Calculator,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
 import { Order, OrderType, STAGE_LIST_BY_TYPE } from "@/lib/data";
 import { attentionFor, attentionForProject } from "@/lib/attention";
 import { rollupBackorders } from "@/lib/backorders";
@@ -31,6 +32,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   const currentUserId = (session?.user as { id?: string } | undefined)?.id ?? null;
   const user = session?.user as { name?: string; role?: string } | undefined;
   const isAdmin = user?.role === "admin";
+  // Estimates shows only to those with access (2026-12-17, item 18); the
+  // routes check it again themselves.
+  const estimatesAccess = useEstimatesAccess();
 
   const activeOrders = orders.filter(o => !o.archived);
 
@@ -308,6 +312,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               onToggle={() => setAltOpen(v => !v)}
             >
               <NavItem href="/custom" icon={<FileText className="w-3.5 h-3.5" />} label="Custom Jobs" count={customCount} lateCount={customLate} pathname={pathname} />
+              {/* ⚠ ESTIMATES (2026-12-17, item 18): after Custom Jobs, the work
+                  they price. No count: an estimate has no SLA here. */}
+              {estimatesAccess && (
+                <NavItem href="/estimates" icon={<Calculator className="w-3.5 h-3.5" />} label="Estimates" pathname={pathname} />
+              )}
               <NavItem href="/warranty" icon={<ShieldCheck className="w-3.5 h-3.5" />} label="Warranty Claims" count={warrantyCount} lateCount={warrantyLate} pathname={pathname} />
             </SidebarSection>
 

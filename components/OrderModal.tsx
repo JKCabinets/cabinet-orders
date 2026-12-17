@@ -39,6 +39,7 @@ import { useOrderEnrichmentState } from "@/lib/useOrderEnrichment";
 import { NextActionPanel } from "./NextActionPanel";
 import { CustomSpecsPanel } from "./CustomSpecsPanel";
 import { QuoteSubmissionPanel } from "./QuoteSubmissionPanel";
+import { JobEstimatesPanel } from "./JobEstimatesPanel";
 
 interface OrderModalProps {
   /**
@@ -1820,6 +1821,8 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                   <CustomSpecsPanel key={liveOrder.id} order={liveOrder} readOnly={readOnly || !canEdit} />
                 )}
                 {liveOrder.type === "custom" && <QuoteSubmissionPanel order={liveOrder} />}
+                {/* Estimates (2026-12-17, item 18): only with Estimates access -- the panel checks. */}
+                {liveOrder.type === "custom" && <JobEstimatesPanel key={liveOrder.id} order={liveOrder} />}
               </div>
             </div>
           ) : (

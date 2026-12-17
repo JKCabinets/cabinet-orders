@@ -1,0 +1,131 @@
+import { NextRequest, NextResponse } from "next/server";
+import { rateLimitOr429 } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import { requireEstimates } from "@/lib/estimateAccess";
+import { databaseRefusal, jobTrail, loadContext, loadEstimate, prepareDoc } from "@/lib/estimateServer";
+import { duplicateDoc, estimateRef, parseEstimateRef, shownStatus } from "@/lib/estimateDoc";
+import { arizonaToday } from "@/lib/estimateMath";
+
+/**
+ * /api/estimates (2026-12-17, item 18 part 1a; §6.24 points 2, 8 and 11).
+ *
+ * GET  the list -- each estimate's latest revision: number, customer, date,
+ *      valid until, total, prepared by, status (Expired read from the date,
+ *      never stored), last edited; archived ones flagged, deleted ones left out.
+ *      `?job=CUS-1001`: that job's estimates with EVERY revision.
+ * POST a new estimate -- { doc, job? } (the builder's first save: the number is
+ *      given now, never before), or { duplicate: "JK-EST-1042" } (a new number,
+ *      a draft, today's date, the measuring credit cleared).
+ *
+ * Estimates access (lib/estimateAccess), read from the database each request.
+ */
+
+const LIST_COLUMNS = "number, revision, status, total_cents, customer_name, customer_email, customer_phone, estimate_date, valid_until, prepared_by, saved_at, saved_by_name, lease_holder_name, lease_until";
+const PAGE = 1000;
+
+type ListRow = { number: number; revision: number; status: string; total_cents: number; customer_name: string; customer_email: string; customer_phone: string;
+  estimate_date: string | null; valid_until: string | null; prepared_by: string; saved_at: string; saved_by_name: string | null };
+
+/** Every row, a page at a time (the API answers at most 1,000 a request). */
+async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[] | { error: string }> {
+  const out: T[] = [];
+  for (let page = 0; page < 50; page++) {
+    const { data, error } = await query(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) return { error: error.message };
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < PAGE) return out;
+  }
+  return out;
+}
+
+export async function GET(req: NextRequest) {
+  const auth = await requireEstimates();
+  if (auth instanceof NextResponse) return auth;
+  const limited = await rateLimitOr429(req, 60, 60_000, "estimates:list");
+  if (limited) return limited;
+  const today = arizonaToday();
+  const job = req.nextUrl.searchParams.get("job");
+
+  if (job !== null) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(job)) return NextResponse.json({ error: "bad_job" }, { status: 422 });
+    const { data: es, error } = await supabase.from("estimates").select("number").eq("job_id", job).is("deleted_at", null).order("number", { ascending: false });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const numbers = (es ?? []).map((e) => Number(e.number));
+    if (numbers.length === 0) return NextResponse.json({ estimates: [] });
+    const { data: revs, error: rErr } = await supabase.from("estimate_revisions").select(LIST_COLUMNS).in("number", numbers)
+      .order("number", { ascending: false }).order("revision", { ascending: true });
+    if (rErr) return NextResponse.json({ error: rErr.message }, { status: 500 });
+    const by = new Map<number, ListRow[]>();
+    for (const r of (revs ?? []) as ListRow[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
+    return NextResponse.json({ estimates: numbers.map((n) => ({ number: n, ref: estimateRef(n),
+      revisions: (by.get(n) ?? []).map((r) => ({ revision: r.revision, ref: estimateRef(n, r.revision), status: shownStatus(r.status, r.valid_until, today),
+        total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at })) })) });
+  }
+
+  const revs = await all<ListRow>((a, b) => supabase.from("estimate_revisions").select(LIST_COLUMNS).order("number", { ascending: false }).order("revision", { ascending: false }).range(a, b));
+  if ("error" in revs) return NextResponse.json({ error: revs.error }, { status: 500 });
+  const ests = await all<{ number: number; job_id: string | null; archived_at: string | null; deleted_at: string | null }>(
+    (a, b) => supabase.from("estimates").select("number, job_id, archived_at, deleted_at").order("number", { ascending: false }).range(a, b));
+  if ("error" in ests) return NextResponse.json({ error: ests.error }, { status: 500 });
+  const meta = new Map(ests.map((e) => [Number(e.number), e]));
+  const seen = new Set<number>();
+  const rows = [];
+  for (const r of revs) {
+    if (seen.has(r.number)) continue;
+    seen.add(r.number);
+    const e = meta.get(r.number);
+    if (!e || e.deleted_at) continue;
+    rows.push({ number: r.number, ref: estimateRef(r.number, r.revision), revision: r.revision, status: shownStatus(r.status, r.valid_until, today),
+      customer_name: r.customer_name, customer_email: r.customer_email, customer_phone: r.customer_phone, estimate_date: r.estimate_date,
+      valid_until: r.valid_until, total_cents: Number(r.total_cents), prepared_by: r.prepared_by, saved_at: r.saved_at, saved_by_name: r.saved_by_name,
+      job_id: e.job_id, archived: !!e.archived_at });
+  }
+  return NextResponse.json({ estimates: rows, me: { access: auth.me.access } });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await requireEstimates();
+  if (auth instanceof NextResponse) return auth;
+  const limited = await rateLimitOr429(req, 30, 60_000, "estimates:create");
+  if (limited) return limited;
+  let body: { doc?: unknown; job?: unknown; duplicate?: unknown };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+  const me = auth.me;
+
+  let raw: unknown, prev = null, job: string | null = null, detail: Record<string, unknown> = {};
+  if (body.duplicate !== undefined) {
+    const ref = typeof body.duplicate === "string" ? parseEstimateRef(body.duplicate) : null;
+    if (!ref) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
+    const src = await loadEstimate(ref.number, ref.revision || null);
+    if (src && "error" in src) return NextResponse.json({ error: src.error }, { status: 500 });
+    if (!src || !src.rev || src.estimate.deleted_at) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
+    const ctx = await loadContext(null);
+    if ("error" in ctx) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
+    raw = duplicateDoc(src.rev.doc, ctx, arizonaToday(), { id: me.id, name: me.name });
+    prev = src.rev.doc;
+    job = src.estimate.job_id;
+    detail = { duplicated_from: estimateRef(ref.number, src.rev.revision) };
+  } else {
+    raw = body.doc;
+    if (body.job !== undefined && body.job !== null) {
+      if (typeof body.job !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(body.job)) return NextResponse.json({ error: "no_job", message: "That job is not there." }, { status: 422 });
+      const { data: o, error } = await supabase.from("orders").select("id, type").eq("id", body.job).maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!o || o.type !== "custom") return NextResponse.json({ error: "no_job", message: "Estimates link to a custom job; that one is not." }, { status: 422 });
+      job = body.job;
+      detail = { from: "job" };
+    }
+  }
+
+  const ready = await prepareDoc(raw, prev, me, null);
+  if (ready instanceof NextResponse) return ready;
+  const { data, error } = await supabase.rpc("estimate_create", {
+    p_doc: ready.doc, p_totals: ready.stored, p_by: me.id, p_by_name: me.name, p_job: job, p_detail: detail,
+  });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const r = data as { ok: boolean; number?: number; version?: number; reason?: string; problem?: string };
+  if (!r.ok) return databaseRefusal(r.reason ?? "refused", r as Record<string, unknown>);
+  const ref = estimateRef(r.number!);
+  await jobTrail(job, `Estimate ${ref} made by ${me.name}${detail.duplicated_from ? ` (a copy of ${detail.duplicated_from})` : ""}`);
+  return NextResponse.json({ number: r.number, ref, version: r.version, doc: ready.doc, totals: ready.totals }, { status: 201 });
+}
