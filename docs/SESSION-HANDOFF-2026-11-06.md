@@ -5,7 +5,7 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-12-17** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
+2026-12-18** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
@@ -14,15 +14,17 @@ catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
 bookings — designed (§6.25), built, deployed and LIVE (§6.26); item 20 found.
 On 2026-12-17: item 18's part 1a built, migrated, deployed and LIVE, and the
 Shopify app given `read_customers` (§6.27); item 18 revised to Garrett's notes
-and mockup, and decided (§6.28) — 1b next; item 21 found.
+and mockup, and decided (§6.28) — 1b next; item 21 found. On 2026-12-18:
+Next.js 16.4.0 → 16.5.3, for two critical advisories — item 20 in part
+(§6.29).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo35.tar.gz HEAD && cd ~ && sha256sum repo35.tar.gz > repo35_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo36.tar.gz HEAD && cd ~ && sha256sum repo36.tar.gz > repo36_tar_gz.sha256
    ```
-2. **Upload** `repo35.tar.gz`, `repo35_tar_gz.sha256`, this file, and the
+2. **Upload** `repo36.tar.gz`, `repo36_tar_gz.sha256`, this file, and the
    harness archive `harness-2026-12-17.tar.gz` (sha256 `0c8f7248…`, as
    handed over 2026-12-17) — it carries items 10, 12, item 6's three
    bundles', item 7a's, items 7b and 13's, item 19's and item 18 part 1a's
@@ -33,18 +35,19 @@ and mockup, and decided (§6.28) — 1b next; item 21 found.
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1a live, revised and decided (2026-12-17)"*, `HEAD~1` `b50a3c5`
-*"Item 18: estimates, part 1a (2026-12-17)"* (deployed), `HEAD~2` `bd52960`
-*"Docs: item 19 live (2026-12-16)"*, `HEAD~3` `d6de949` *"Item 19: measuring
-bookings, recognised (2026-12-16)"* (deployed), `HEAD~4` `ff749cb` *"Docs:
-items 18 and 19 decided (2026-12-16)"*, `HEAD~5` `6e77745` *"Docs: item 18,
-estimates, designed (2026-12-16)"*, `HEAD~6` `22d003b` *"Docs: items 7b and
-13 live (2026-12-01)"*, `HEAD~7` `0a2bb27` *"Item 13: a failed check, said
-(2026-11-30)"* (deployed), `HEAD~8` `1fdc88b` *"Item 7b: Shopify's fraud
-verdict holds a purchase (2026-11-30)"*, `HEAD~9` `9141b88` *"Docs: items 7b
-and 13 designed (2026-11-30)"*. **The next chain checks: `HEAD`'s subject is
-that one, tree clean.** ⚠ **The running image is `b50a3c5`, item 18 part 1a**
-(§6.27); against this docs `HEAD` the image check reads MISMATCH until the
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~1` *"Next.js 16.4.0 to 16.5.3: two
+critical advisories (2026-12-18)"* (deployed; its hash: `git log -2`),
+`HEAD~2` `244e8e5` *"Docs: item 18 part 1a live, revised and decided
+(2026-12-17)"*, `HEAD~3` `b50a3c5` *"Item 18: estimates, part 1a
+(2026-12-17)"* (deployed), `HEAD~4` `bd52960` *"Docs: item 19 live
+(2026-12-16)"*, `HEAD~5` `d6de949` *"Item 19: measuring bookings, recognised
+(2026-12-16)"* (deployed), `HEAD~6` `ff749cb` *"Docs: items 18 and 19 decided
+(2026-12-16)"*, `HEAD~7` `6e77745` *"Docs: item 18, estimates, designed
+(2026-12-16)"*, `HEAD~8` `22d003b` *"Docs: items 7b and 13 live
+(2026-12-01)"*, `HEAD~9` `0a2bb27` *"Item 13: a failed check, said
+(2026-11-30)"* (deployed). **The next chain checks: `HEAD`'s subject is that
+one, tree clean.** ⚠ **The running image is `HEAD~1`, Next.js 16.5.3**
+(§6.29); against this docs `HEAD` the image check reads MISMATCH until the
 next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
@@ -160,6 +163,10 @@ migration probed, transcribed and proven first.
   mounted and clicked in jsdom; `make_patch_script.py` builds the patch,
   pinned deletion included.
 
+**The 2026-12-18 lesson (Next.js 16.5.3, §6.29):** read `npm audit
+--omit=dev` before and after any change to the lockfile — two clean libraries
+being added is how 16.4.0's critical advisories were found.
+
 **The 2026-12-17 lessons (item 18, part 1a):**
 - **A migration runs minutes before its deploy, so it must serve the live
   code too:** a column the running code reads stays until a later deploy no
@@ -261,8 +268,8 @@ migration probed, transcribed and proven first.
      Next, as planned: item 7 — item 6's three bundles are done (§4 item 6,
      §6.17); 7a (quote requests) DONE — designed 2026-11-24 (§6.18), LIVE
      2026-11-30 (§6.19); 7b (holding risky orders) and 13 ✅ DONE — designed
-     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17, 20 and
-     21 open; 18 (estimates) designed 2026-12-16 (§6.23) and decided
+     2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17, 20 (in
+     part: Next.js done, §6.29) and 21 open; 18 (estimates) designed 2026-12-16 (§6.23) and decided
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
      Garrett's notes and mockup and decided (§6.28) — 1b next; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
@@ -330,6 +337,11 @@ migration probed, transcribed and proven first.
      Which packages, and whether any ships in the app, to look at. Its own
      item. ⚠ And building 1a in the sandbox (§6.27), the Next.js CLI's own
      notice of a security release for its version — to read with them.
+     ✅ **The Next.js part DONE 2026-12-18** — 16.4.0 → 16.5.3, built,
+     deployed and LIVE (§6.29): `npm audit --omit=dev` 2 → 1, the whole
+     audit 12 → 11. Still to look at: `semver` (moderate) through
+     `jsonwebtoken`, the one left in the running app, and ten build-time
+     tools (§6.29). Not yet chosen.
    - **21. The Measuring page's actions are not pills** (found building item
      18 part 1a, §6.27). Item 19's **Mark measured** and **Undo** are plain
      buttons; OMS-STATE §1: every action is a pill. A small change, if
@@ -3224,3 +3236,52 @@ columns left, unread. **1c's:** `estimate_sends` (§6.24 point 3).
 `app/api/sku-options`, `lib/skuOptions`, `lib/vendorFamily`, `lib/helpscout`,
 `lib/quoteHelpScout`, `components/Sidebar`, the measuring bookings migration;
 and for 1c, `lib/claimHelpScout`, `helpscout-sync`, `health-summary`.
+
+### 6.29 Next.js 16.4.0 → 16.5.3 — item 20, in part: AS BUILT, deployed, LIVE (2026-12-18)
+
+**Found building item 18 part 1b.** Adding the PDF libraries, `npm audit
+--omit=dev` was read before and after: the libraries added nothing, but
+`next@16.4.0` itself was listed under two critical advisories — remote code
+execution through the image optimizer when SVG files are used
+(GHSA-2464-fhr4-w9xw) and through `use cache` functions returning typed arrays
+(GHSA-673q-mjm6-r5xr) — one high (denial of service through Server Actions,
+GHSA-p3m5-59mp-jv5r) and seven moderate. The app uses none of `next/image`,
+`use cache`, Server Actions or Edge routes, but every Next server answers
+`/_next/image`. Recommended as its own small change ahead of 1b — `next` and
+`eslint-config-next` to 16.5.3, nothing else. Garrett: *"I agree with your
+recommendation"*. 16.4.6, the patch-only release, clears them too; 16.5.3 was
+the one recommended and agreed (as 16.4.0 was chosen over the patch-only
+16.3.8 in October), and its builds use less memory on the box.
+
+**What changed** (`patch_next_16.5.3_2026-12-18.py`): `package.json`'s two
+pins; the lockfile's 54 entries for Next's own packages and what they bring —
+its new safe image optimizer (`@next/safe-image-optimization`, used only with
+`experimental.imgOptSafeMode`, which is off), sharp 0.35.6, `@swc/helpers`
+0.5.24 — and nothing else; OMS-STATE §7 (with the whole image-build command
+from the working tree, which item 38 had only in part), the README, and
+`docs/dependency-advisories.md`.
+
+**Proved** (`hx/prove_next.sh`, `hx/proof_next.txt`; the control the box's
+tree at `244e8e5`): each lock installed by `npm ci`; the typecheck (`next
+typegen`, then `tsc`) the one known `xlsx` line in both; `next build` — the
+same 101-route table, line for line, and no warning (16.4.0's build warns of
+its own vulnerability); the two built servers run side by side — nine paths
+(sign-in, health, an API and a page signed out, the CSP report, the favicon,
+`/_next/image`, a missing page) answered with the same status, redirect and
+security headers; `proxy.ts`'s 64 MB, as item 38 proved it — a 15 MB body
+reached a route whole, a 70 MB one cut at 64 MiB with Next's one "exceeded"
+line, in both; the audit: production 1 (`semver`, moderate, from
+`jsonwebtoken`), all packages 11 — the control's 12 less `next`. **On the
+box**, the chain: its files pinned, the patch, `npm ci`, Next 16.5.3
+installed, the typecheck, the audit without `next`, the IMAGE built from the
+working tree with its secrets (OMS-STATE §7's command), the cron check,
+commit, push, `kamal deploy`, and the running container's Next read as 16.5.3.
+
+**Still open in item 20:** `semver` (moderate, ReDoS in range parsing) through
+`jsonwebtoken` 9.0.3, and ten build-time tools (ESLint's and the TypeScript
+linter's packages, `cross-spawn`, `minimatch`, `postcss-selector-parser`,
+`zod`) — none in the running app. Not yet chosen.
+
+**Lesson:** read `npm audit --omit=dev` before and after any change to the
+lockfile — that is how this was found, while adding two libraries that were
+themselves clean.
