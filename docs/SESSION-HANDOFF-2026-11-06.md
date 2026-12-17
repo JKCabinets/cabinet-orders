@@ -16,46 +16,50 @@ On 2026-12-17: item 18's part 1a built, migrated, deployed and LIVE, and the
 Shopify app given `read_customers` (§6.27); item 18 revised to Garrett's notes
 and mockup, and decided (§6.28) — 1b next; item 21 found. On 2026-12-18:
 Next.js 16.4.0 → 16.5.3, for two critical advisories — item 20 in part
-(§6.29).
+(§6.29); then item 18's part 1b built, migrated, deployed and LIVE, and the
+Shopify app given `read_markets` (§6.30) — 1c next.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo36.tar.gz HEAD && cd ~ && sha256sum repo36.tar.gz > repo36_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo37.tar.gz HEAD && cd ~ && sha256sum repo37.tar.gz > repo37_tar_gz.sha256
    ```
-2. **Upload** `repo36.tar.gz`, `repo36_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-17.tar.gz` (sha256 `0c8f7248…`, as
-   handed over 2026-12-17) — it carries items 10, 12, item 6's three
-   bundles', item 7a's, items 7b and 13's, item 19's and item 18 part 1a's
-   files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27). Check both hashes — by VALUE: an upload
+2. **Upload** `repo37.tar.gz`, `repo37_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-18.tar.gz` with its
+   `harness-2026-12-18_tar_gz.sha256` (handed over together, 2026-12-18) —
+   it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
+   13's, item 19's, item 18 part 1a's, the Next.js upgrade's and item 18
+   part 1b's files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27, §6.29,
+   §6.30). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~1` *"Next.js 16.4.0 to 16.5.3: two
-critical advisories (2026-12-18)"* (deployed; its hash: `git log -2`),
-`HEAD~2` `244e8e5` *"Docs: item 18 part 1a live, revised and decided
-(2026-12-17)"*, `HEAD~3` `b50a3c5` *"Item 18: estimates, part 1a
-(2026-12-17)"* (deployed), `HEAD~4` `bd52960` *"Docs: item 19 live
-(2026-12-16)"*, `HEAD~5` `d6de949` *"Item 19: measuring bookings, recognised
-(2026-12-16)"* (deployed), `HEAD~6` `ff749cb` *"Docs: items 18 and 19 decided
-(2026-12-16)"*, `HEAD~7` `6e77745` *"Docs: item 18, estimates, designed
-(2026-12-16)"*, `HEAD~8` `22d003b` *"Docs: items 7b and 13 live
-(2026-12-01)"*, `HEAD~9` `0a2bb27` *"Item 13: a failed check, said
-(2026-11-30)"* (deployed). **The next chain checks: `HEAD`'s subject is that
-one, tree clean.** ⚠ **The running image is `HEAD~1`, Next.js 16.5.3**
-(§6.29); against this docs `HEAD` the image check reads MISMATCH until the
-next deploy, by design. ⚠ **Production's
+item 18 part 1b live (2026-12-18)"*, `HEAD~1` *"Item 18: estimates, part 1b
+(2026-12-18)"* (deployed; its hash: `git log -2`), `HEAD~2` `a510558`
+*"Docs: Next.js 16.5.3 live (2026-12-18)"*, `HEAD~3` `c132d32` *"Next.js
+16.4.0 to 16.5.3: two critical advisories (2026-12-18)"* (deployed),
+`HEAD~4` `244e8e5` *"Docs: item 18 part 1a live, revised and decided
+(2026-12-17)"*, `HEAD~5` `b50a3c5` *"Item 18: estimates, part 1a
+(2026-12-17)"* (deployed), `HEAD~6` `bd52960` *"Docs: item 19 live
+(2026-12-16)"*, `HEAD~7` `d6de949` *"Item 19: measuring bookings, recognised
+(2026-12-16)"* (deployed), `HEAD~8` `ff749cb` *"Docs: items 18 and 19 decided
+(2026-12-16)"*, `HEAD~9` `6e77745` *"Docs: item 18, estimates, designed
+(2026-12-16)"*. **The next chain checks: `HEAD`'s subject is that one, tree
+clean.** ⚠ **The running image is `HEAD~1`, item 18 part 1b** (§6.30);
+against this docs `HEAD` the image check reads MISMATCH until the next
+deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
 as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
-2026-12-16 before the deploy, its check line as expected) **and item 18 part
+2026-12-16 before the deploy, its check line as expected), **item 18 part
 1a's** (`2026-12-17-estimates.sql`, run 2026-12-17 before the deploy, its check
-line as expected).
+line as expected) **and part 1b's** (`2026-12-18-estimates-1b.sql`, run
+2026-12-18 before the deploy; the chain's MIGRATION PRESENT read it, §6.30).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -69,9 +73,10 @@ included — every current row with its options recorded; no colour mapping
 discontinued (11-03 §6.3, "Part 2, LIVE").
 
 **Shopify:** ⚠ **the app's permissions** since 2026-12-17 — the Dev
-Dashboard's `cabinet-orders-sync-7`, accepted in the store — add
-**`read_customers`** to `read_inventory`, `read_products`, `write_orders` and
-`write_merchant_managed_fulfillment_orders` (§6.27). Every call the OMS makes is GraphQL **`2026-10`**, through
+Dashboard's `cabinet-orders-sync-8`, accepted in the store — add
+**`read_customers`** (version 7, §6.27) and **`read_markets`** (version 8,
+§6.30) to `read_inventory`, `read_products`, `write_orders` and
+`write_merchant_managed_fulfillment_orders`. Every call the OMS makes is GraphQL **`2026-10`**, through
 `lib/shopify`'s one strict call and one constant; **no REST is left**. The
 webhook subscriptions — **six** since 2026-12-01, `ORDERS_RISK_ASSESSMENT_CHANGED`
 added by item 7b (§6.21) — deliver in **`2026-10`** — the app's own setting in
@@ -162,6 +167,11 @@ migration probed, transcribed and proven first.
   stand-in now sends an array-typed RPC argument as an array; a page can be
   mounted and clicked in jsdom; `make_patch_script.py` builds the patch,
   pinned deletion included.
+
+**The 2026-12-18 lessons (item 18, part 1b):** at the end of §6.30 — a
+test server stopped by its PID or port (Next renames its process); a
+design's Shopify field probed before the build; a screen the content-security
+policy governs proven in a real browser.
 
 **The 2026-12-18 lesson (Next.js 16.5.3, §6.29):** read `npm audit
 --omit=dev` before and after any change to the lockfile — two clean libraries
@@ -271,7 +281,8 @@ being added is how 16.4.0's critical advisories were found.
      2026-11-30 (§6.20), LIVE 2026-12-01 (§6.21); 14, 15, 16, 17, 20 (in
      part: Next.js done, §6.29) and 21 open; 18 (estimates) designed 2026-12-16 (§6.23) and decided
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
-     Garrett's notes and mockup and decided (§6.28) — 1b next; 19 (measuring
+     Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
+     LIVE 2026-12-18 (§6.30) — 1c next; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -322,7 +333,8 @@ being added is how 16.4.0's critical advisories were found.
      ✅ **1a DONE — built, migrated, deployed and LIVE 2026-12-17 (§6.27).**
      Revised the same day to Garrett's notes and 12-page mockup, and decided
      (§6.28): **1b** — the editor as the mockup, the customer PDF and the
-     statuses; **1c** — sending.
+     statuses; **1c** — sending. ✅ **1b DONE — built, migrated, deployed
+     and LIVE 2026-12-18 (§6.30).** 1c next.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -488,8 +500,10 @@ bundle as built and live (§6.15), the third bundle's design (§6.16),
 that bundle as built and live (§6.17), item 7a's design (§6.18), item 7a as
 built and live (§6.19), items 7b and 13's design (§6.20), items 7b and 13 as
 built and live (§6.21), the catalogue sync's second red (§6.22), item 18's
-design, the estimates (§6.23), Garrett's decisions on it (§6.24), and item
-19's design, measuring bookings (§6.25).
+design, the estimates (§6.23), Garrett's decisions on it (§6.24), item 19's
+design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
+18 part 1a as built and live (§6.27), item 18 revised and decided (§6.28),
+Next.js 16.5.3 (§6.29), and item 18 part 1b as built and live (§6.30).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -3285,3 +3299,112 @@ linter's packages, `cross-spawn`, `minimatch`, `postcss-selector-parser`,
 **Lesson:** read `npm audit --omit=dev` before and after any change to the
 lockfile — that is how this was found, while adding two libraries that were
 themselves clean.
+
+### 6.30 Item 18, part 1b — AS BUILT, migrated, deployed, LIVE (2026-12-18)
+
+- **The base:** `a510558`, §6.29's docs. The control tree is the box's at that
+  commit: the 52 pins Garrett's check matched at `244e8e5` (PINS MATCH,
+  2026-12-17), then both of §6.29's patches, every file's result hash the
+  box's own APPLIED line. The chain pinned the 21 files 1b relies on and does
+  not change, and the patch the base of each of the 50 it does.
+- **Shopify's `read_markets`** (2026-12-17, before the build). The read-only
+  probe at `244e8e5` found the tier is not where §6.28 put it: a company
+  location's own catalogs are empty; the store assigns its "Trade 5%" and
+  "Trade 10%" catalogs through **B2B markets** of those names, each listing
+  its company locations — and a market needs `read_markets`. Garrett: *"Yes
+  you can set this up"*, and the trade discount *"Covers cabinets only for
+  now"*. Claude made `cabinet-orders-sync-8` in the Dev Dashboard — version
+  7 exactly, with `read_markets` added; Garrett verified with his passkey,
+  it was released (1:48 p.m. Arizona), and he accepted it in the store (the
+  consent appears only when the app is opened: Apps → Cabinet Orders Sync →
+  Update). The probe before he accepted: refused, as expected; after: *"B2B
+  market: Trade 10% (ACTIVE); catalogs: Trade 10%; company locations: 1"*
+  and the same for Trade 5% — one trade customer at each tier.
+- **Built as decided** (§6.28), 50 paths — 24 new, 25 changed, 1 deleted —
+  `patch_item18_estimates_1b_2026-12-18.py`, sha256 `bf31d438…`; the
+  migration also handed over on its own to paste, `4fc7906e…`:
+  1. `migrations/2026-12-18-estimates-1b.sql` (new): §6.28's "The migration
+     (1b)", idempotent and DROP-free, ending with its check.
+  2. `lib/estimateMakers` (new: the eight manufacturers; Waypoint printed
+     Select Cabinets), `lib/estimateMath` (each offer its percent of its own
+     qualifying Cabinets; the tier; retail or trade; combining; the credit
+     stacking; the tax rule in words), `lib/estimateDoc` (version 2; 1a's
+     documents upgraded on reading; a blank told; a job's import),
+     `lib/estimateShopify` (new: retail or trade and the tier, the server's
+     own question), `lib/estimateChecklist` (new: Before sending, ONE list
+     for the builder and the server), `lib/estimateServer` (every save's one
+     path; the job's import; the kind's change recorded; the kept PDF's
+     place and name), `lib/estimatePdf` (new: the one React PDF module) and
+     `lib/estimateLogo` (new), `lib/estimateAccess` (a comment).
+  3. The routes: `/api/estimates` (an estimate made at once — blank, from a
+     job, a duplicate), `[ref]` (the checklist, Check again, Link & import),
+     and new `[ref]/discard`, `[ref]/pdf`, `[ref]/status`, `search`,
+     `options`; `customer` and `settings` changed; `GET /api/estimates/new`
+     deleted.
+  4. The pages: the builder rebuilt to the mockup (`ui`, `CustomerCard`,
+     `RoomsEditor`, `NotesScope`, `SidePanels`, `PdfPreview`), `/estimates/
+     new` makes one and opens it, Estimate settings in three tabs, the list;
+     the sidebar's **Estimate settings**; `EstimateStatus` (archived),
+     `JobEstimatesPanel`.
+  5. `public/estimate-pdf/` (the brand's six TTFs and their OFL licences),
+     `next.config.mjs` (React PDF a server external), `package.json` and the
+     lock (`@react-pdf/renderer` 4.9.2 and `pdfjs-dist` 6.5.438, exact: 60
+     entries added, and eight existing ones no longer marked dev-only —
+     nothing else).
+  6. OMS-STATE ("Estimates — part 1b", §3; §7) and OPERATIONS (§8, §11),
+     amended in the same commit.
+- **Changed from the design, inside its intent** (told Garrett with the
+  patch): the tier read from the B2B **market** (above); the preview drawn
+  by pdf.js on a canvas, because the OMS forbids framing itself (§6.28 said
+  the PDF beside the editor; how was open); Print opens the PDF itself for
+  the browser's print; a customer with no email looked up by phone; a
+  customer's kind asked again after a day (no answer, after five minutes),
+  not only when the email or phone changes.
+- **The proof** (`proof_est1b.txt`, 184 checks, none failed; the control
+  the box's tree at `a510558`): the migration twice on a database holding
+  1a's and a 1a draft — the draft still valid; the PDF module alone — the
+  mockup's $16,605.60 and $16,224.28 pending, the three views agreeing, never
+  "Waypoint", Select Cabinets, only a draft saying Draft, never the preparer
+  or a trade account's company, every font the brand's and embedded; every
+  1a document shape upgraded whole and judged by the database; 79 route
+  checks on PostgreSQL (made at once and discarded, the job's import, the
+  mockup to the cent, the credit never twice — revisions, a duplicate,
+  another estimate, a Shopify order's MEASURE149 — retail and trade with
+  each offer, Shopify stood in four ways, the Manager's override, Mark as
+  sent with its PDF kept and served byte for byte, the freeze against a
+  direct write, the statuses, Revise, search, options, settings); 29
+  builder checks in jsdom on the real routes; the shared screens in both
+  trees; 11 page checks; the typecheck the control's; an error planted in
+  each of the 35 TypeScript files, each caught; `next build`, its server
+  rendering a PDF with the fonts, serving pdf.js's worker, and — in headless
+  Chrome, under the app's own content-security policy — the builder's
+  preview DRAWING the PDF. The patch: check, apply, again, a changed file, a
+  font not its own. The chain on a stand-in box (`proof_chain_est1b.txt`).
+- **The harness** (`harness-2026-12-18.tar.gz`, its sha256 in
+  `harness-2026-12-18_tar_gz.sha256`, handed over together): 1b's tests and
+  `prove_est1b.py`; §6.29's `prove_next.sh` and its chain proof; the build
+  marks the PDF libraries external; the Supabase stand-in keeps stored
+  bytes and can be told to fail; the patch engine carries a binary file.
+- **Migrated** (Garrett, 2026-12-18, before the deploy; **Run without
+  RLS**); the chain's MIGRATION PRESENT read the offers' new columns, the
+  Trade account discount, and the bucket `estimate-pdfs`, private.
+- **Deployed:** *"Item 18: estimates, part 1b (2026-12-18)"* — its hash:
+  `git log -2`. Before it, the image built from the working tree rendered a
+  PDF with the brand's font as the app runs (React PDF on Alpine); after it,
+  the running container did the same, and was the commit's.
+- **LIVE**, by the chain's checks. Garrett's own first look — a new
+  estimate, Split view, Mark as sent on a test — not yet recorded.
+- **Next: 1c**, Send estimate through Help Scout (§6.28 point 9, page 12) —
+  first a draft reply in Help Scout, to see what it keeps of the branded
+  email.
+
+**The 2026-12-18 lessons (item 18, part 1b):**
+- **Next's standalone server renames its process `next-server`**, so `pkill
+  -f 'node server.js'` misses it: a test server left running answered a
+  later run's checks. Stop one by its PID or its port, and check its log
+  says it started.
+- **A design's Shopify field is probed before the build**: the tier was the
+  market's, not the location's (`read_markets`).
+- **A screen the content-security policy governs is proven in a real
+  browser**: jsdom has no policy and no canvas; headless Chrome drew the
+  preview under the app's own headers.
