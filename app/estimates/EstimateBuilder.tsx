@@ -1,94 +1,112 @@
 "use client";
 
 /**
- * The estimate builder (2026-12-17, item 18 part 1a; §6.23 and §6.24).
+ * The estimate builder (2026-12-17, item 18; part 1a, reworked for part 1b --
+ * SESSION-HANDOFF-2026-11-06.md §6.28; the mockup's pages 1-9 and 12).
+ *
+ * ⚠ AN ESTIMATE HAS ITS NUMBER FROM THE START (§6.28 point 1): /estimates/new
+ * makes it at once and opens it here. Left untouched by its maker, it is
+ * discarded on leaving (its number skipped, on its trail).
  *
  * ⚠ SAVING IS AUTOMATIC: two seconds after the last change, and on leaving;
- * "Saved 3:12 PM" in the header. A new estimate has no number until its first
- * save ("Not saved yet"); a job's prefill is not saved until it is changed or
- * Save is pressed.
+ * "Saved ✓" in the header. ONE EDITOR AT A TIME: the edit lease, renewed every
+ * 30 s, judged by the database's clock; anyone else reads it, with Take over.
+ * A save names the version it started from: a newer save is a conflict -- load
+ * theirs, or save yours over theirs.
  *
- * ⚠ ONE EDITOR AT A TIME: opening a draft takes its edit lease, renewed every
- * 30 s while the page is open and lapsing two minutes after it closes -- judged
- * by the database's clock. Anyone else sees it read-only: "Jackie Martin is
- * editing this (since 3:12 PM)", with Take over, which asks first; the first
- * editor's next save or renewal tells them plainly. Every save still names the
- * version it started from: a newer save is a conflict with two choices -- load
- * theirs (yours dropped), or save yours over theirs.
+ * The layout: the header -- number, status, Saved; Editor | Split view |
+ * Preview; Print view; Send estimate (1c); More. The main column -- Customer &
+ * project, Rooms, Notes & scope; the right column, kept in view -- the summary,
+ * Discount / Delivery / Measuring / Est. tax, Before sending. Split view puts the
+ * customer's PDF beside the editor; Preview shows the three print views side by
+ * side. The PDF is the server's, from the saved estimate, refreshed after each
+ * autosave ("Updating…" meanwhile).
  *
  * The totals are lib/estimateMath's, live, and the server's on every save; the
- * terms the server owns (tax treatment, a promotion's terms, the credit, Valid
- * until's hold) are settled here the same way (lib/estimateDoc settle).
+ * terms the server owns are settled here the same way (lib/estimateDoc settle);
+ * retail or trade is the server's alone (it asks Shopify).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Copy, Save, Trash2 } from "lucide-react";
+import {
+  Archive, ArchiveRestore, Check, ChevronLeft, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
+  ThumbsDown, ThumbsUp, Trash2,
+} from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { EstimateStatus } from "@/components/EstimateStatus";
-import { PILL, PILL_MAIN, PILL_NEUTRAL, PILL_SMALL } from "@/components/pill";
-import { estimateRef, settle, type CabinetLine, type EstimateDoc } from "@/lib/estimateDoc";
-import { addDays, estimateTotals, longDate } from "@/lib/estimateMath";
-import { RoomsEditor } from "./RoomsEditor";
-import {
-  DeliveryTaxPanel, DiscountPanel, MeasuringPanel, NotesPanel, Panel, TotalsPanel,
-  type BuilderContext, type CustomerBooking, type Purchase,
-} from "./SidePanels";
-import { FIELD, LABEL } from "./inputs";
+import { PILL, PILL_MAIN, PILL_NEUTRAL, pillToggle } from "@/components/pill";
+import { estimateRef, settle, unknownKind, type EstimateContext, type EstimateDoc } from "@/lib/estimateDoc";
+import { estimateTotals, longDate } from "@/lib/estimateMath";
+import { beforeSending } from "@/lib/estimateChecklist";
+import { CustomerCard } from "./CustomerCard";
+import { NotesScope, type EstimateEvent } from "./NotesScope";
+import { PdfPages } from "./PdfPreview";
+import { RoomsEditor, type MakerOptions } from "./RoomsEditor";
+import { ChecklistCard, SummaryCard, TermsCard, type BuilderContext, type CustomerBooking, type Purchase } from "./SidePanels";
+import { MENU_ITEM, Menu, Modal } from "./ui";
 
 const PHOENIX = "America/Phoenix";
 const clock = (at: string | null | undefined) => (at ? new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PHOENIX }) : "");
-const when = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: PHOENIX });
 const RENEW_MS = 30_000;
 const AUTOSAVE_MS = 2_000;
 const KEEPALIVE_MAX = 60_000;
+const VIEWS = [["summary", "Category summary"], ["rooms", "Room totals"], ["itemized", "Itemized"]] as const;
 
 type Member = { id: string; name: string; active: boolean };
 type Me = { id: string; name: string; access: "estimates" | "manager" };
-type Event = { revision: number | null; event: string; by_name: string; at: string; detail: Record<string, unknown> };
+type Revision = { revision: number; status: string; total_cents: number; saved_at: string; ref: string };
 type Loaded = {
-  ctx: BuilderContext; team: Member[]; me: Me; today: string;
-  number: number | null; ref: string | null; revision: number; status: string; storedStatus: string;
-  job: { id: string; name: string } | null; events: Event[];
+  ctx: BuilderContext; booking: EstimateContext["booking"];
+  team: Member[]; me: Me; today: string; number: number; ref: string; revision: number; latest: number; status: string; storedStatus: string;
+  job: { id: string; name: string } | null; events: EstimateEvent[]; revisions: Revision[]; blank: boolean; archived: boolean;
+  sentAt: string | null; sentBy: string | null; decidedAt: string | null; decidedBy: string | null;
 };
 type Holder = { name: string; since: string | null; lost: boolean };
 type Conflict = { doc: EstimateDoc; version: number; saved_by_name: string | null; saved_at: string | null };
+type Mode = "editor" | "split" | "preview";
 
-const EVENT_WORDS: Record<string, string> = {
-  made: "Made", taken_over: "Taken over", linked: "Linked to a job", unlinked: "Unlinked from its job", draft_deleted: "A draft deleted", deleted: "Deleted",
-};
-
-export function EstimateBuilder({ refParam, job }: { refParam: string | null; job: string | null }) {
+export function EstimateBuilder({ refParam }: { refParam: string }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ text: string; discarded: boolean } | null>(null);
   const [doc, setDocState] = useState<EstimateDoc | null>(null);
   const [dirty, setDirtyState] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "error" | "info" } | null>(null);
   const [lease, setLease] = useState<"mine" | "none" | Holder>("none");
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [bookings, setBookings] = useState<CustomerBooking[] | null>(null);
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
+  const [options, setOptions] = useState<MakerOptions | null>(null);
+  const [mode, setMode] = useState<Mode>("editor");
+  const [fold, setFold] = useState<string | null>(null);
+  const [pdfVersion, setPdfVersion] = useState(1);
+  const [confirmSent, setConfirmSent] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const docRef = useRef<EstimateDoc | null>(null);
   const dirtyRef = useRef(false);
+  const editedRef = useRef(false);
   const versionRef = useRef<number | null>(null);
-  const refRef = useRef<string | null>(null);
   const savingRef = useRef(false);
   const leaseMineRef = useRef(false);
   const bookingsRef = useRef<CustomerBooking[] | null>(null);
   const loadedRef = useRef<Loaded | null>(null);
+  const leftRef = useRef(false);
   const setDoc = (d: EstimateDoc) => { docRef.current = d; setDocState(d); };
   const setDirty = (v: boolean) => { dirtyRef.current = v; setDirtyState(v); };
   useEffect(() => { loadedRef.current = loaded; }, [loaded]);
   useEffect(() => { leaseMineRef.current = lease === "mine"; }, [lease]);
 
+  /** The context a document is settled against: the settings, and the booking it names. */
   const ctxFor = useCallback((d: EstimateDoc) => {
     const l = loadedRef.current!;
-    const b = (bookingsRef.current ?? []).find((x) => x.id === d.measuring.booking_id);
-    return { ...l.ctx, booking: b ? { id: b.id, booked_at: b.booked_at } : null };
+    const b = (bookingsRef.current ?? []).find((x) => x.id === d.measuring.booking_id)?.snapshot
+      ?? (l.booking && l.booking.id === d.measuring.booking_id ? l.booking : null);
+    return { ...l.ctx, booking: b };
   }, []);
 
   // ── Loading ──────────────────────────────────────────────────────────────
@@ -103,45 +121,57 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
     } catch { return false; }
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (target: string = refParam) => {
     try {
-      // ⚠ THE NUMBER IT HOLDS NOW, not the one it was opened with: a new
-      // estimate's first save gives it one, and every reload after (Take over,
-      // Load theirs, a link) is of THAT estimate -- never a fresh blank one.
-      const target = refRef.current ?? refParam;
-      const url = target ? `/api/estimates/${encodeURIComponent(target)}` : `/api/estimates/new${job ? `?job=${encodeURIComponent(job)}` : ""}`;
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(`/api/estimates/${encodeURIComponent(target)}`, { cache: "no-store" });
       const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.context) { setLoadError(body?.message ?? `The estimate could not be read (${res.status}).`); return null; }
-      const l: Loaded = target ? {
-        ctx: body.context, team: body.team, me: body.me, today: body.today, number: body.number, ref: body.ref, revision: body.revision,
-        status: body.rev.status, storedStatus: body.rev.stored_status, job: body.estimate.job, events: body.events,
-      } : { ctx: body.context, team: body.team, me: body.me, today: body.today, number: null, ref: null, revision: 0, status: "draft",
-        storedStatus: "draft", job: body.job, events: [] };
+      if (!res.ok || !body?.context) {
+        setLoadError({ text: body?.message ?? `The estimate could not be read (${res.status}).`, discarded: body?.error === "discarded" });
+        return null;
+      }
+      const l: Loaded = {
+        ctx: { settings: body.context.settings, rates: body.context.rates, promotions: body.context.promotions }, booking: body.context.booking ?? null,
+        team: body.team, me: body.me, today: body.today, number: body.number, ref: body.ref, revision: body.revision, latest: body.latest_revision,
+        status: body.rev.status, storedStatus: body.rev.stored_status, job: body.estimate.job, events: body.events, revisions: body.revisions,
+        blank: !!body.rev.blank, archived: !!body.estimate.archived_at, sentAt: body.rev.sent_at, sentBy: body.rev.sent_by_name,
+        decidedAt: body.rev.decided_at, decidedBy: body.rev.decided_by_name,
+      };
       loadedRef.current = l;
       setLoaded(l);
       setLoadError(null);
-      refRef.current = l.ref;
-      versionRef.current = target ? body.rev.version : null;
-      setSavedAt(target ? body.rev.saved_at : null);
-      setDoc(target ? body.rev.doc : body.doc);
+      versionRef.current = body.rev.version;
+      setSavedAt(body.rev.saved_at);
+      setDoc(body.rev.doc);
       setDirty(false);
       setConflict(null);
+      setPdfVersion((v) => v + 1);
       return l;
     } catch {
-      setLoadError("The estimate could not be read. Check your connection and reload.");
+      setLoadError({ text: "The estimate could not be read. Check your connection and reload.", discarded: false });
       return null;
     }
-  }, [refParam, job]);
+  }, [refParam]);
 
   useEffect(() => {
     let live = true;
     (async () => {
       const l = await load();
-      if (live && l?.ref && l.storedStatus === "draft") await takeLease(l.ref);
+      if (live && l && l.storedStatus === "draft" && l.revision === l.latest) await takeLease(l.ref);
     })();
     return () => { live = false; };
   }, [load, takeLease]);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/estimates/options");
+        const body = await res.json().catch(() => null);
+        if (live && res.ok && body?.byMaker) setOptions(body.byMaker as MakerOptions);
+      } catch { /* suggestions only */ }
+    })();
+    return () => { live = false; };
+  }, []);
 
   // ── The customer's bookings and earlier purchases ────────────────────────
   const email = doc?.customer.email ?? "", phone = doc?.customer.phone ?? "";
@@ -149,78 +179,70 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
     if (!loaded) return;
     const t = setTimeout(async () => {
       try {
-        const q = new URLSearchParams({ email, phone, ...(refRef.current ? { estimate: refRef.current } : {}) });
+        const q = new URLSearchParams({ email, phone, estimate: estimateRef(loaded.number) });
         const res = await fetch(`/api/estimates/customer?${q}`, { cache: "no-store" });
         const body = await res.json().catch(() => null);
         if (!res.ok) return;
         bookingsRef.current = body.bookings ?? [];
         setBookings(body.bookings ?? []);
         setPurchases(body.purchases ?? []);
-      } catch { /* shown as "Looking…" until the next change */ }
+      } catch { /* "Looking…" until the next change */ }
     }, 600);
     return () => clearTimeout(t);
   }, [loaded, email, phone]);
 
   // ── Editing ──────────────────────────────────────────────────────────────
-  const readOnly = !loaded || !doc || loaded.storedStatus !== "draft" || (loaded.number !== null && lease !== "mine") || conflict !== null;
+  const issued = !!loaded && loaded.storedStatus !== "draft";
+  const readOnly = !loaded || !doc || issued || loaded.revision !== loaded.latest || lease !== "mine" || conflict !== null;
   const edit = useCallback((fn: (d: EstimateDoc) => void) => {
     const cur = docRef.current;
     if (!cur || !loadedRef.current) return;
     const next = structuredClone(cur);
     fn(next);
+    // New contact details: retail or trade is the server's to ask Shopify, at this save -- not the old answer's.
+    if (next.customer.kind.source !== "manager" && (next.customer.email.trim() !== cur.customer.email.trim() || next.customer.phone.trim() !== cur.customer.phone.trim())) {
+      next.customer.kind = unknownKind("asked of Shopify when this is saved");
+    }
     setDoc(settle(next, ctxFor(next)));
     setDirty(true);
-    setSaveError(null);
+    editedRef.current = true;
+    setNotice(null);
   }, [ctxFor]);
 
   // ── Saving ───────────────────────────────────────────────────────────────
   const adoptServer = (sent: EstimateDoc, server: EstimateDoc) => {
-    // The server's settled terms win when nothing changed here meanwhile;
-    // otherwise the next save carries the newer edits and is settled again.
-    if (docRef.current === sent) { setDoc(server); setDirty(false); }
+    const cur = docRef.current;
+    if (cur === sent) { setDoc(server); setDirty(false); return; }
+    // Edited meanwhile: keep the edits; take the server's answer on retail or trade if asked for the same details.
+    if (cur && cur.customer.email === sent.customer.email && cur.customer.phone === sent.customer.phone && cur.customer.kind.source !== "manager") {
+      setDoc({ ...cur, customer: { ...cur.customer, kind: server.customer.kind } });
+    }
   };
   const refusal = (body: { error?: string; message?: string } | null, status: number) => {
     const text = body?.message ?? body?.error ?? `Not saved (${status}).`;
     if (body?.error && body.error.startsWith("credit_")) {
-      // The credit was refused: it comes off here, and the rest saves.
       const cur = docRef.current;
       if (cur?.measuring.apply_credit) edit((d) => { d.measuring.apply_credit = false; });
     }
-    setSaveError(text);
+    setNotice({ text, tone: "error" });
   };
 
-  const save = useCallback(async (over?: number): Promise<boolean> => {
+  const save = useCallback(async (opts: { over?: number; recheck?: boolean } = {}): Promise<boolean> => {
     const l = loadedRef.current;
     const sent = docRef.current;
     if (!l || !sent || savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
     try {
-      if (refRef.current === null) {
-        const res = await fetch("/api/estimates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doc: sent, job: l.job?.id ?? null }) });
-        const body = await res.json().catch(() => null);
-        if (res.status !== 201) { refusal(body, res.status); return false; }
-        refRef.current = body.ref;
-        versionRef.current = body.version;
-        const nl = { ...l, number: body.number, ref: body.ref };
-        loadedRef.current = nl;
-        setLoaded(nl);
-        setLease("mine");
-        setSavedAt(new Date().toISOString());
-        window.history.replaceState(null, "", `/estimates/${body.ref}`);
-        adoptServer(sent, body.doc);
-        setSaveError(null);
-        return true;
-      }
       for (let attempt = 0; attempt < 2; attempt++) {
-        const res = await fetch(`/api/estimates/${refRef.current}`, { method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ base_version: over ?? versionRef.current, doc: sent }) });
+        const res = await fetch(`/api/estimates/${l.ref}`, { method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_version: opts.over ?? versionRef.current, doc: sent, ...(opts.recheck ? { recheck_kind: true } : {}) }) });
         const body = await res.json().catch(() => null);
         if (res.ok) {
           versionRef.current = body.version;
           setSavedAt(body.saved_at);
           adoptServer(sent, body.doc);
-          setSaveError(null);
+          setPdfVersion((v) => v + 1);
           return true;
         }
         if (res.status === 409 && body?.error === "conflict") {
@@ -228,7 +250,7 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
           return false;
         }
         if (res.status === 409 && body?.error === "lease") {
-          if (!body.live && attempt === 0 && await takeLease(refRef.current!)) continue;   // our own lapsed: take it again, once
+          if (!body.live && attempt === 0 && await takeLease(l.ref)) continue;   // our own lapsed: take it again, once
           setLease({ name: body.holder_name ?? "Someone else", since: body.since ?? null, lost: true });
           return false;
         }
@@ -237,7 +259,7 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
       }
       return false;
     } catch {
-      setSaveError("Not saved: the connection failed. It will try again at your next change, or press Save.");
+      setNotice({ text: "Not saved: the connection failed. It will try again at your next change.", tone: "error" });
       return false;
     } finally {
       savingRef.current = false;
@@ -245,12 +267,14 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
     }
   }, [takeLease]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Two seconds after the last change.
   useEffect(() => {
     if (!dirty || readOnly || saving) return;
     const t = setTimeout(() => { void save(); }, AUTOSAVE_MS);
     return () => clearTimeout(t);
   }, [doc, dirty, readOnly, saving, save]);
+
+  /** Everything typed saved first (an action works on the saved estimate). */
+  const flush = async (): Promise<boolean> => (dirtyRef.current ? save() : true);
 
   // The lease, renewed while the page is open; lost, said plainly.
   useEffect(() => {
@@ -261,30 +285,32 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
         const res = await fetch(`/api/estimates/${ref}/lease`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         const body = await res.json().catch(() => null);
         if (res.status === 409 && body?.reason === "held") setLease({ name: body.holder_name ?? "Someone else", since: body.since ?? null, lost: true });
-      } catch { /* the next renewal tries again; a lapsed lease is retaken at the next save */ }
+      } catch { /* the next renewal tries again */ }
     }, RENEW_MS);
     return () => clearInterval(t);
   }, [lease, loaded?.ref]);
 
-  // Leaving: save what is unsaved, let the lease go.
+  // Leaving: an untouched blank discarded; else what is unsaved saved and the lease let go -- ONE request.
   useEffect(() => {
     const leave = (keepalive: boolean) => {
-      const ref = refRef.current;
-      if (!ref) return;
+      const l = loadedRef.current;
+      if (!l || leftRef.current) return;
       if (!leaseMineRef.current) return;
-      // ⚠ ONE REQUEST when something is unsaved: the save, then the lease let go,
-      // in that order, by the server. Two requests race -- a release landing first
-      // refuses the save for want of a lease.
+      leftRef.current = true;
+      if (l.blank && !editedRef.current) {
+        void fetch(`/api/estimates/${l.ref}/discard`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", keepalive }).catch(() => {});
+        return;
+      }
       if (dirtyRef.current && docRef.current && versionRef.current !== null) {
         const body = JSON.stringify({ base_version: versionRef.current, doc: docRef.current, release: true });
         if (!keepalive || body.length < KEEPALIVE_MAX) {
-          void fetch(`/api/estimates/${ref}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive }).catch(() => {});
+          void fetch(`/api/estimates/${l.ref}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive }).catch(() => {});
           return;
         }
       }
-      void fetch(`/api/estimates/${ref}/lease`, { method: "DELETE", keepalive }).catch(() => {});
+      void fetch(`/api/estimates/${l.ref}/lease`, { method: "DELETE", keepalive }).catch(() => {});
     };
-    const beforeUnload = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); } };
+    const beforeUnload = (e: BeforeUnloadEvent) => { if (dirtyRef.current) e.preventDefault(); };
     const pageHide = () => leave(true);
     window.addEventListener("beforeunload", beforeUnload);
     window.addEventListener("pagehide", pageHide);
@@ -296,192 +322,250 @@ export function EstimateBuilder({ refParam, job }: { refParam: string | null; jo
   }, []);
 
   // ── Actions ──────────────────────────────────────────────────────────────
+  const post = async (path: string, body: unknown, method = "POST") => {
+    const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { res, body: await res.json().catch(() => null) };
+  };
   const takeOver = async (h: Holder) => {
-    if (!loaded?.ref) return;
+    if (!loaded) return;
     if (!window.confirm(`${h.name} is editing this${h.since ? ` (since ${clock(h.since)})` : ""}. Take over? Anything they have not saved yet is lost, and they are told.`)) return;
-    if (await takeLease(loaded.ref, true)) { await load(); setLease("mine"); }
+    if (await takeLease(loaded.ref, true)) { await load(loaded.ref); setLease("mine"); }
   };
-  const loadTheirs = async () => { const l = await load(); if (l?.ref) await takeLease(l.ref); };
-  const saveOverTheirs = async () => { const c = conflict; if (!c) return; setConflict(null); await save(c.version); };
-  const duplicate = async () => {
-    if (!loaded?.ref) return;
-    if (dirtyRef.current && !(await save())) return;
-    const res = await fetch("/api/estimates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ duplicate: loaded.ref }) });
-    const body = await res.json().catch(() => null);
-    if (res.status !== 201) { setSaveError(body?.message ?? `Not duplicated (${res.status}).`); return; }
+  const loadTheirs = async () => { const l = await load(loaded?.ref); if (l) await takeLease(l.ref); };
+  const saveOverTheirs = async () => { const c = conflict; if (!c) return; setConflict(null); await save({ over: c.version }); };
+  const act = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  const duplicate = () => act(async () => {
+    if (!loaded || !(await flush())) return;
+    const { res, body } = await post("/api/estimates", { duplicate: loaded.ref });
+    if (res.status !== 201) { setNotice({ text: body?.message ?? `Not duplicated (${res.status}).`, tone: "error" }); return; }
     router.push(`/estimates/${body.ref}`);
-  };
-  const remove = async () => {
-    if (!loaded?.ref || !window.confirm(`Delete ${loaded.ref}, a draft? Its number is not used again.`)) return;
+  });
+  const remove = () => act(async () => {
+    if (!loaded || !window.confirm(`Delete ${loaded.ref}, a draft? Its number is not used again.`)) return;
     const res = await fetch(`/api/estimates/${loaded.ref}`, { method: "DELETE" });
     const body = await res.json().catch(() => null);
-    if (!res.ok) { setSaveError(body?.message ?? `Not deleted (${res.status}).`); return; }
+    if (!res.ok) { setNotice({ text: body?.message ?? `Not deleted (${res.status}).`, tone: "error" }); return; }
     dirtyRef.current = false; leaseMineRef.current = false;
-    router.push("/estimates");
+    router.push(body?.estimate_deleted ? "/estimates" : `/estimates/${estimateRef(loaded.number)}`);
+  });
+  const status = (action: string, after?: (b: Record<string, unknown>) => void) => act(async () => {
+    if (!loaded) return;
+    const { res, body } = await post(`/api/estimates/${estimateRef(loaded.number)}/status`, { action, ...(action === "mark_sent" ? { base_version: versionRef.current } : {}) });
+    if (!res.ok) { setNotice({ text: body?.message ?? body?.error ?? `Not done (${res.status}).`, tone: "error" }); return; }
+    if (after) after(body); else await load(loaded.ref);
+  });
+  const markSent = async () => {
+    setConfirmSent(false);
+    if (!(await flush())) return;
+    await status("mark_sent", async () => { leaseMineRef.current = false; setLease("none"); await load(loadedRef.current!.ref); setNotice({ text: "Marked sent. Its PDF is kept as it is now.", tone: "info" }); });
   };
-  const [linkJob, setLinkJob] = useState("");
-  const link = async (to: string | null) => {
-    if (!loaded?.ref) return;
-    const res = await fetch(`/api/estimates/${loaded.ref}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: to }) });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) { setSaveError(body?.message ?? body?.error ?? `Not linked (${res.status}).`); return; }
-    setLinkJob("");
-    await load();
+  const revise = () => status("revise", (b) => router.push(`/estimates/${String(b.ref)}`));
+  const link = async (jobId: string, importIt: boolean, replaceCustomer: boolean): Promise<boolean> => {
+    if (!loaded || !(await flush())) return false;
+    const { res, body } = await post(`/api/estimates/${loaded.ref}`, { job: jobId, ...(importIt ? { import: true, base_version: versionRef.current, replace_customer: replaceCustomer } : {}) }, "PATCH");
+    if (!res.ok) { setNotice({ text: body?.message ?? body?.error ?? `Not linked (${res.status}).`, tone: "error" }); return false; }
+    await load(loaded.ref);
+    return true;
   };
-  const useJobCustomer = async () => {
-    if (!loaded?.job) return;
-    const res = await fetch(`/api/estimates/new?job=${encodeURIComponent(loaded.job.id)}`, { cache: "no-store" });
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body?.doc) { setSaveError(body?.message ?? "The job's details could not be read."); return; }
-    edit((d) => { d.customer = { ...body.doc.customer }; });
+  const unlink = async () => {
+    if (!loaded || !window.confirm(`Unlink ${loaded.ref} from ${loaded.job?.id}? Nothing on the estimate changes.`)) return;
+    const { res, body } = await post(`/api/estimates/${loaded.ref}`, { job: null }, "PATCH");
+    if (!res.ok) { setNotice({ text: body?.message ?? `Not unlinked (${res.status}).`, tone: "error" }); return; }
+    await load(loaded.ref);
+  };
+  const recheck = async () => {
+    setRechecking(true);
+    try { await save({ recheck: true }); } finally { setRechecking(false); }
+  };
+  const pdfUrl = (view?: string) => (loaded ? `/api/estimates/${loaded.ref}/pdf${view ? `?view=${view}` : ""}` : "");
+  const jump = (target: string) => {
+    const fold0 = target.split(".")[0];
+    if (["discount", "delivery", "measuring", "tax"].includes(fold0)) { setFold(fold0); document.querySelector(`[data-panel="terms"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    const sel = target.startsWith("room.") || target.startsWith("finish.") || target.startsWith("line.") || target.startsWith("category.")
+      ? `[data-field^="${target.split(".").slice(0, 2).join(".")}"]` : `[data-field="${target}"], [data-panel="${fold0 === "customer" ? "customer" : fold0}"]`;
+    const el = document.querySelector(sel) ?? document.querySelector(`[data-panel="${fold0}"]`) ?? document.querySelector("[data-rooms]");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el instanceof HTMLElement && el.dataset.folded !== undefined) el.click();
+    const input = el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el : el?.querySelector("input, select, textarea");
+    if (input instanceof HTMLElement) setTimeout(() => input.focus(), 350);
   };
 
   // ── Rendering ────────────────────────────────────────────────────────────
   const totals = useMemo(() => (doc ? estimateTotals(doc) : null), [doc]);
+  const checklist = useMemo(() => (doc && totals ? beforeSending(doc, totals, false) : []), [doc, totals]);
   if (loadError) {
     return (
       <>
-        <PageHeader eyebrow="Estimates" title={refParam ?? "New estimate"} />
-        <div className="px-6 lg:px-8"><div className="glass rounded-brand p-4 text-[12px]" style={{ color: "#e89090" }}>{loadError}</div>
-          <Link href="/estimates" className={`${PILL_NEUTRAL} mt-3`}><ChevronLeft className="w-3.5 h-3.5" />All estimates</Link></div>
+        <PageHeader eyebrow="Estimates" title={refParam} />
+        <div className="px-6 lg:px-8 flex flex-col gap-3 items-start">
+          <div className="glass rounded-brand p-4 text-[13px]" style={{ color: loadError.discarded ? "rgba(240,236,228,0.85)" : "#e89090" }} data-load-error>{loadError.text}</div>
+          <div className="flex gap-2">
+            {loadError.discarded && <Link href="/estimates/new" className={PILL_MAIN}>New estimate</Link>}
+            <Link href="/estimates" className={PILL_NEUTRAL}><ChevronLeft className="w-3.5 h-3.5" />All estimates</Link>
+          </div>
+        </div>
       </>
     );
   }
-  if (!loaded || !doc || !totals) return <div className="px-6 lg:px-8 pt-8 text-[12px] text-cream/55">Loading the estimate…</div>;
+  if (!loaded || !doc || !totals) return <div className="px-6 lg:px-8 pt-8 text-[13px] text-cream/60">Loading the estimate…</div>;
 
   const manager = loaded.me.access === "manager";
-  const team = [...loaded.team.filter((t) => t.id === loaded.me.id), ...loaded.team.filter((t) => t.active && t.id !== loaded.me.id)];
-  const eligibleLines: CabinetLine[] = doc.discount.kind === "promotion" ? doc.discount.eligible_lines : ["select", "jk", "hci"];
   const holder = typeof lease === "object" ? lease : null;
-  const stateText = saving ? "Saving…" : loaded.number === null ? (dirty ? "Not saved yet — saving soon" : "Not saved yet")
-    : dirty ? "Unsaved changes" : savedAt ? `Saved ${clock(savedAt)}` : "";
-  const validChoice = doc.valid_days === 30 ? "30" : doc.valid_days === 60 ? "60" : "date";
+  const latest = loaded.revision === loaded.latest;
+  const held = checklist.find((i) => i.level === "required");
+  const stateText = saving ? "Saving…" : dirty ? "Unsaved" : savedAt ? "Saved" : "";
+  const pdfBusy = dirty || saving;
+  const sent = loaded.storedStatus;
+
+  const editorMain = (
+    <div className="flex flex-col gap-3 min-w-0">
+      <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
+        onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} />
+      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options}
+        onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
+      <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} />
+    </div>
+  );
+  const sideColumn = (
+    <div className="flex flex-col gap-3 xl:sticky xl:top-4 xl:self-start">
+      <SummaryCard doc={doc} totals={totals} />
+      <TermsCard doc={doc} edit={edit} readOnly={readOnly} manager={manager} ctx={loaded.ctx} totals={totals} bookings={bookings} purchases={purchases}
+        ownRef={estimateRef(loaded.number)} job={loaded.job} open={fold} setOpen={setFold} />
+      <ChecklistCard items={checklist} onJump={jump} />
+    </div>
+  );
 
   return (
     <>
-      <PageHeader eyebrow="Estimates" title={loaded.ref ?? "New estimate"} accent={doc.customer.name || undefined} right={
-        <>
-          <EstimateStatus status={loaded.status} />
-          <span className="text-[11px] text-cream/55 min-w-[96px] text-right" data-save-state>{stateText}</span>
-          {!readOnly && (dirty || loaded.number === null) && (
-            <button onClick={() => void save()} disabled={saving} className={PILL_MAIN}>
-              <Save className="w-3.5 h-3.5" />Save
-            </button>
-          )}
-          {loaded.ref && (
-            <button onClick={() => void duplicate()} className={PILL}>
-              <Copy className="w-3.5 h-3.5" />Duplicate
-            </button>
-          )}
-          {loaded.ref && manager && loaded.storedStatus === "draft" && (
-            <button onClick={() => void remove()} aria-label="Delete draft" title="Delete this draft" className={PILL_NEUTRAL}>
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
+      <PageHeader eyebrow="Estimates" title={loaded.ref} right={
+        <div className="flex flex-wrap items-center gap-2">
+          <EstimateStatus status={loaded.archived ? "archived" : loaded.status} />
+          <span className="text-[12px] text-cream/65 min-w-[64px] inline-flex items-center gap-1" data-save-state title={savedAt ? `Saved ${clock(savedAt)}` : undefined}>
+            {stateText}{stateText === "Saved" && <Check className="w-3.5 h-3.5" />}
+          </span>
+          <div className="flex gap-1 rounded-full border border-white/12 p-0.5" role="group" aria-label="Editor, split view or preview">
+            <button type="button" aria-pressed={mode === "editor"} onClick={() => setMode("editor")} className={pillToggle(mode === "editor")}><PencilLine className="w-3.5 h-3.5 mr-1" />Editor</button>
+            <button type="button" aria-pressed={mode === "split"} onClick={() => setMode("split")} className={pillToggle(mode === "split")}><SplitSquareHorizontal className="w-3.5 h-3.5 mr-1" />Split view</button>
+            <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")} className={pillToggle(mode === "preview")}><Eye className="w-3.5 h-3.5 mr-1" />Preview</button>
+          </div>
+          <label className="flex items-center gap-1.5 text-[11px] text-cream/60">Print view
+            <select className="bg-white/5 border border-white/14 rounded-full px-2.5 py-1 text-[12px] text-cream" value={doc.view} disabled={readOnly} aria-label="Print view"
+              onChange={(e) => { const v = e.target.value as EstimateDoc["view"]; edit((d) => { d.view = v; }); }}>
+              {VIEWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select></label>
+          <button type="button" className={PILL_MAIN} disabled title="Sending from the OMS (a Help Scout reply with the PDF) comes in the next update. Until then: Download PDF, send it, then Mark as sent.">
+            <Send className="w-3.5 h-3.5" />Send estimate
+          </button>
+          <Menu label="More" button={<button type="button" className={PILL} aria-label="More"><MoreHorizontal className="w-3.5 h-3.5" /></button>}>
+            {(close) => (
+              <>
+                <a className={MENU_ITEM} href={`${pdfUrl()}${pdfUrl().includes("?") ? "&" : "?"}download=1`} onClick={async (e) => { if (dirtyRef.current) { e.preventDefault(); if (await flush()) window.location.href = `${pdfUrl()}?download=1`; } close(); }}>
+                  <Download className="w-4 h-4" />Download PDF</a>
+                <button type="button" className={MENU_ITEM} onClick={async () => { close(); if (await flush()) window.open(pdfUrl(), "_blank", "noopener"); }}><Printer className="w-4 h-4" />Print</button>
+                <button type="button" className={MENU_ITEM} onClick={() => { close(); void duplicate(); }}><Copy className="w-4 h-4" />Duplicate estimate</button>
+                <button type="button" className={MENU_ITEM} onClick={() => { close(); document.getElementById("estimate-history")?.scrollIntoView({ behavior: "smooth" }); setMode("editor"); }}><History className="w-4 h-4" />Activity history</button>
+                {sent === "draft" && latest && (
+                  <button type="button" className={MENU_ITEM} disabled={readOnly || !!held} title={held ? `Before sending: ${held.text}` : undefined} onClick={() => { close(); setConfirmSent(true); }}>
+                    <Check className="w-4 h-4" />Mark as sent</button>
+                )}
+                {issued && latest && (
+                  <>
+                    {sent !== "approved" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("approve"); }}><ThumbsUp className="w-4 h-4" />Mark approved</button>}
+                    {sent !== "declined" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("decline"); }}><ThumbsDown className="w-4 h-4" />Mark declined</button>}
+                    {sent !== "sent" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("undecide"); }}><RotateCcw className="w-4 h-4" />Back to sent</button>}
+                    <button type="button" className={MENU_ITEM} onClick={() => { close(); void revise(); }}><FileText className="w-4 h-4" />Revise (R{loaded.latest + 1})</button>
+                    {loaded.archived
+                      ? <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("restore"); }}><ArchiveRestore className="w-4 h-4" />Restore</button>
+                      : <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("archive"); }}><Archive className="w-4 h-4" />Archive</button>}
+                  </>
+                )}
+                {manager && sent === "draft" && latest && (
+                  <button type="button" className={`${MENU_ITEM} border-t border-white/10 mt-1`} style={{ color: "#e89090" }} onClick={() => { close(); void remove(); }}><Trash2 className="w-4 h-4" />Delete draft</button>
+                )}
+              </>
+            )}
+          </Menu>
           <Link href="/estimates" className={PILL_NEUTRAL}><ChevronLeft className="w-3.5 h-3.5" />All</Link>
-        </>
+        </div>
       } />
       <div className="px-6 lg:px-8 pb-12 flex flex-col gap-3">
-        {!loaded.ctx.settings.accountant_confirmed && (
-          <div className="glass rounded-brand px-4 py-2.5 text-[12px]" style={{ color: "#e8b56a" }} data-banner="accountant">
-            The tax treatment is not yet confirmed by the accountant. Estimates are built and saved as usual; sending one waits until a Manager confirms it in Settings.
+        {loaded.revisions.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-cream/65" data-revisions>
+            <span>Revisions:</span>
+            {loaded.revisions.map((r) => (
+              <Link key={r.ref} href={`/estimates/${r.ref}`} className={pillToggle(r.revision === loaded.revision)}>{r.revision === 0 ? "Original" : `R${r.revision}`} · {r.status}</Link>
+            ))}
           </div>
         )}
         {holder && (
-          <div className="glass rounded-brand px-4 py-2.5 text-[12px] flex items-center gap-3" style={{ color: "#e8b56a" }} data-banner="lease">
+          <div className="glass rounded-brand px-4 py-2.5 text-[13px] flex items-center gap-3" style={{ color: "#e8b56a" }} data-banner="lease">
             <span className="flex-1">{holder.lost
               ? `${holder.name} took this over${holder.since ? ` at ${clock(holder.since)}` : ""}. Your changes since your last save were not saved; it is read-only here now.`
               : `${holder.name} is editing this${holder.since ? ` (since ${clock(holder.since)})` : ""}. It is read-only here.`}</span>
-            {loaded.storedStatus === "draft" && <button onClick={() => void takeOver(holder)} className={PILL_MAIN}>Take over</button>}
+            {sent === "draft" && <button type="button" onClick={() => void takeOver(holder)} className={PILL_MAIN}>Take over</button>}
           </div>
         )}
         {conflict && (
-          <div className="glass rounded-brand px-4 py-2.5 text-[12px] flex flex-wrap items-center gap-3" style={{ color: "#e8b56a" }} data-banner="conflict">
+          <div className="glass rounded-brand px-4 py-2.5 text-[13px] flex flex-wrap items-center gap-3" style={{ color: "#e8b56a" }} data-banner="conflict">
             <span className="flex-1">{conflict.saved_by_name ?? "Someone"} saved this{conflict.saved_at ? ` at ${clock(conflict.saved_at)}` : ""}, after you opened it. Your changes are not saved.</span>
-            <button onClick={() => void loadTheirs()} className={PILL}>Load theirs (yours dropped)</button>
-            <button onClick={() => void saveOverTheirs()} className={PILL}>Save yours over theirs</button>
+            <button type="button" onClick={() => void loadTheirs()} className={PILL}>Load theirs (yours dropped)</button>
+            <button type="button" onClick={() => void saveOverTheirs()} className={PILL}>Save yours over theirs</button>
           </div>
         )}
-        {loaded.storedStatus !== "draft" && (
-          <div className="glass rounded-brand px-4 py-2.5 text-[12px] text-cream/70">This revision is {loaded.status}; it cannot change.</div>
+        {issued && (
+          <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/80 flex flex-wrap items-center gap-3" data-banner="issued">
+            <span className="flex-1">
+              {loaded.status === "expired" ? "Expired: " : ""}{`Sent${loaded.sentAt ? ` ${longDate(loaded.sentAt.slice(0, 10))}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
+              {loaded.decidedAt ? ` · ${sent} ${longDate(loaded.decidedAt.slice(0, 10))}${loaded.decidedBy ? ` (${loaded.decidedBy})` : ""}` : ""}. This revision is kept as it was sent and cannot change.
+            </span>
+            {latest && <button type="button" className={PILL_MAIN} onClick={() => void revise()} disabled={busy}><FileText className="w-3.5 h-3.5" />Revise</button>}
+          </div>
         )}
-        {saveError && <div className="glass rounded-brand px-4 py-2.5 text-[12px]" style={{ color: "#e89090" }} data-banner="error">{saveError}</div>}
+        {!latest && <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/75">An earlier revision. <Link className="underline" href={`/estimates/${estimateRef(loaded.number, loaded.latest)}`}>Open the latest</Link>.</div>}
+        {notice && <div className="glass rounded-brand px-4 py-2.5 text-[13px]" style={{ color: notice.tone === "error" ? "#e89090" : "rgba(240,236,228,0.85)" }} data-banner="notice">{notice.text}</div>}
 
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-3 items-start">
-          <div className="flex flex-col gap-3 min-w-0">
-            <Panel title="Estimate" testid="details">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2.5">
-                <label><span className={LABEL}>Date</span>
-                  <input type="date" className={`${FIELD} w-full`} value={doc.date} disabled={readOnly} aria-label="Date"
-                    onChange={(e) => { const v = e.target.value; if (v) edit((d) => { d.date = v; if (d.valid_days === null && d.valid_until < v) d.valid_until = v; }); }} /></label>
-                <label><span className={LABEL}>Valid until</span>
-                  <select className={`${FIELD} w-full`} value={validChoice} disabled={readOnly} aria-label="Valid for"
-                    onChange={(e) => edit((d) => { if (e.target.value === "date") { d.valid_days = null; } else { d.valid_days = Number(e.target.value); d.valid_until = addDays(d.date, d.valid_days); } })}>
-                    <option value="30">30 days</option><option value="60">60 days</option><option value="date">A date</option>
-                  </select></label>
-                <label><span className={LABEL}>&nbsp;</span>
-                  <input type="date" className={`${FIELD} w-full`} value={doc.valid_until} min={doc.date} disabled={readOnly || validChoice !== "date"} aria-label="Valid until"
-                    onChange={(e) => { const v = e.target.value; if (v && v >= doc.date) edit((d) => { d.valid_days = null; d.valid_until = v; }); }} /></label>
-                <label><span className={LABEL}>Prepared by</span>
-                  <select className={`${FIELD} w-full`} value={doc.prepared_by.id ?? ""} disabled={readOnly} aria-label="Prepared by"
-                    onChange={(e) => { const m = loaded.team.find((t) => t.id === e.target.value); if (m) edit((d) => { d.prepared_by = { id: m.id, name: m.name }; }); }}>
-                    {!team.some((t) => t.id === doc.prepared_by.id) && <option value={doc.prepared_by.id ?? ""}>{doc.prepared_by.name}</option>}
-                    {team.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </select></label>
-              </div>
-              <p className="text-[11px] text-cream/55 mb-2.5" data-valid>
-                {doc.valid_note || `Valid until ${longDate(doc.valid_until)}${doc.valid_days ? ` (${doc.valid_days} days)` : ""}.`}
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {([["name", "Customer"], ["phone", "Phone"], ["email", "Email"], ["address", "Project address"]] as const).map(([k, label]) => (
-                  <label key={k}><span className={LABEL}>{label}</span>
-                    <input className={`${FIELD} w-full`} value={doc.customer[k]} maxLength={500} disabled={readOnly} aria-label={label}
-                      onChange={(e) => { const v = e.target.value; edit((d) => { d.customer[k] = v; }); }} /></label>
-                ))}
-              </div>
-              <div className="mt-2.5 text-[11px] text-cream/65 flex flex-wrap items-center gap-2" data-job>
-                {loaded.job ? (
-                  <>
-                    <span>Custom job <span className="font-mono text-cream/85">{loaded.job.id}</span> — {loaded.job.name}</span>
-                    {!readOnly && <button onClick={() => void useJobCustomer()} className={PILL_SMALL}>Use the job's customer details</button>}
-                    {loaded.ref && !readOnly && <button onClick={() => void link(null)} className={PILL_SMALL}>Unlink</button>}
-                  </>
-                ) : loaded.ref ? (
-                  <>
-                    <span>No custom job.</span>
-                    {!readOnly && (
-                      <>
-                        <input className={`${FIELD} w-[130px]`} value={linkJob} placeholder="CUS-1001" aria-label="Job to link" onChange={(e) => setLinkJob(e.target.value.trim())} />
-                        <button disabled={!linkJob} onClick={() => void link(linkJob)} className={PILL_SMALL}>Link</button>
-                      </>
-                    )}
-                  </>
-                ) : <span>Not linked to a custom job (it can be, once saved).</span>}
-              </div>
-            </Panel>
-            <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} eligibleLines={eligibleLines} />
+        {mode === "editor" && (
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-3 items-start">{editorMain}{sideColumn}</div>
+        )}
+        {mode === "split" && (
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 items-start">
+            <div className="flex flex-col gap-3 min-w-0">{editorMain}<SummaryCard doc={doc} totals={totals} /></div>
+            <div className="xl:sticky xl:top-4 xl:self-start" data-split-preview>
+              <PdfPages url={`${pdfUrl(doc.view)}&v=${pdfVersion}`} busy={pdfBusy} label={`${loaded.ref}, ${VIEWS.find(([v]) => v === doc.view)?.[1]}`} />
+            </div>
           </div>
-
-          <div className="flex flex-col gap-3">
-            <TotalsPanel doc={doc} totals={totals} />
-            <DiscountPanel doc={doc} edit={edit} readOnly={readOnly} manager={manager} ctx={loaded.ctx} bookings={bookings} purchases={purchases} />
-            <MeasuringPanel doc={doc} edit={edit} readOnly={readOnly} bookings={bookings} ownRef={loaded.number ? estimateRef(loaded.number) : null} />
-            <DeliveryTaxPanel doc={doc} edit={edit} readOnly={readOnly} ctx={loaded.ctx} />
-            <NotesPanel doc={doc} edit={edit} readOnly={readOnly} />
-            {loaded.events.length > 0 && (
-              <Panel title="Trail" testid="trail">
-                <ul className="flex flex-col gap-1 text-[11px] text-cream/65">
-                  {loaded.events.map((e, i) => (
-                    <li key={i}>{when(e.at)} — {EVENT_WORDS[e.event] ?? e.event}{e.by_name ? ` by ${e.by_name}` : ""}
-                      {e.event === "taken_over" && e.detail?.from ? ` from ${String(e.detail.from)}` : ""}
-                      {e.event === "linked" && e.detail?.job ? ` (${String(e.detail.job)})` : ""}</li>
-                  ))}
-                </ul>
-              </Panel>
-            )}
+        )}
+        {mode === "preview" && (
+          <div data-preview>
+            <div className="flex items-baseline justify-between mb-2">
+              <h2 className="font-display text-[24px] text-cream">Customer print views</h2>
+              <span className="text-[13px] text-cream/65">{loaded.ref}  ·  {doc.customer.name}</span>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {VIEWS.map(([v, l]) => (
+                <section key={v} className="glass-sage rounded-panel px-4 py-3.5" data-print-view={v}>
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="font-display text-[19px] text-cream">{l}</h3>
+                    {doc.view === v ? <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 text-cream/85">Default</span>
+                      : !readOnly && <button type="button" className="text-[11px] text-cream/60 hover:text-cream" onClick={() => edit((d) => { d.view = v; })}>Make default</button>}
+                  </div>
+                  <PdfPages url={`${pdfUrl(v)}&v=${pdfVersion}`} busy={pdfBusy} label={`${loaded.ref}, ${l}`} />
+                </section>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
+      {confirmSent && (
+        <Modal title="Mark as sent" kicker={loaded.ref} onClose={() => setConfirmSent(false)} footer={
+          <>
+            <button type="button" className={PILL} onClick={() => setConfirmSent(false)}>Cancel</button>
+            <button type="button" className={PILL_MAIN} disabled={busy} onClick={() => void markSent()}><Check className="w-3.5 h-3.5" />Mark as sent</button>
+          </>
+        }>
+          <p className="text-[13.5px] text-cream/85">Mark {loaded.ref} as sent to {doc.customer.name || "the customer"}? Its PDF ({VIEWS.find(([v]) => v === doc.view)?.[1]}) is made and kept as it is now, and this revision can no longer change — Revise makes the next one.</p>
+        </Modal>
+      )}
     </>
   );
 }

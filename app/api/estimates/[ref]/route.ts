@@ -2,22 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
-import { databaseRefusal, jobTrail, loadContext, loadEstimate, prepareDoc } from "@/lib/estimateServer";
-import { estimateRef, parseEstimateRef, shownStatus } from "@/lib/estimateDoc";
+import {
+  JOB_ID_RE, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
+} from "@/lib/estimateServer";
+import { estimateRef, isBlankDoc, parseEstimateRef, shownStatus } from "@/lib/estimateDoc";
 import { arizonaToday, estimateTotals } from "@/lib/estimateMath";
+import { beforeSending } from "@/lib/estimateChecklist";
 
 /**
- * /api/estimates/JK-EST-1042[-R1] (2026-12-17, item 18 part 1a; §6.24 points 3-8).
+ * /api/estimates/JK-EST-1042[-R1] (2026-12-17, item 18; part 1a, revised for
+ * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28).
  *
- * GET    the estimate: its revision (the latest unless named), its totals by
- *        lib/estimateMath, every revision, its trail, the settings it is built
- *        against, the team (Prepared by) and the caller's access.
+ * GET    the estimate: its revision (the latest unless named) in the document's
+ *        version 2 (a 1a draft upgraded, nothing lost), its totals and its
+ *        Before-sending checklist by the shared libraries, every revision, its
+ *        trail, the settings and the booking it is built against, the team
+ *        (Prepared by), the caller's access, and -- once sent -- its kept PDF.
  * PUT    a save -- { base_version, doc }: the version it started from and the
  *        caller's lease, both held by the database (estimate_save); refused, it
  *        says why, and a conflict returns the newer document ("load theirs").
- *        { release: true }: then the lease let go -- the builder's leaving, in
- *        ONE request, so the release can never land before the save.
- * PATCH  link to a custom job, or unlink -- { job: "CUS-1001" | null }.
+ *        { recheck_kind: true }: Shopify asked again whether the customer is a
+ *        trade account (Check again). { release: true }: then the lease let go
+ *        -- the builder's leaving, in ONE request, so the release can never land
+ *        before the save.
+ * PATCH  link to a custom job, or unlink -- { job: "CUS-1001" | null }; with
+ *        { import: true, base_version, replace_customer? } the job's customer,
+ *        rooms, finishes, booking and SKU lines are imported into the draft
+ *        too (Link & import: §6.28 point 1), saved as one change.
  * DELETE a draft (a Manager's): its measuring credit let go; the number never
  *        comes back.
  *
@@ -46,28 +57,42 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const got = await loadEstimate(ref.number, ref.revision > 0 ? ref.revision : null);
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got) return notFound();
-  if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
+  if (got.estimate.deleted_at) {
+    // A blank New estimate its maker left untouched: said as such (§6.28 point 1).
+    const d = await supabase.from("estimate_events").select("by_name").eq("number", ref.number).eq("event", "discarded").limit(1);
+    if (!d.error && d.data && d.data.length) {
+      return NextResponse.json({ error: "discarded", message: `${estimateRef(ref.number)} was a blank new estimate, discarded when ${d.data[0].by_name || "its maker"} left it untouched. Its number is not used again.` }, { status: 410 });
+    }
+    return gone(got.estimate, ref.number);
+  }
   if (!got.rev) return notFound();
   const rev = got.rev;
-  const context = await loadContext(rev.doc.measuring.apply_credit ? rev.doc.measuring.booking_id : null);
+  const context = await loadContext(rev.doc.measuring.booking_id);
   if ("error" in context) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
   const [events, team, job] = await Promise.all([
-    supabase.from("estimate_events").select("revision, event, by_name, at, detail").eq("number", ref.number).order("id", { ascending: false }).limit(50),
+    supabase.from("estimate_events").select("revision, event, by_name, at, detail").eq("number", ref.number).order("id", { ascending: false }).limit(100),
     supabase.from("team_members").select("id, name, active").order("name"),
     got.estimate.job_id ? supabase.from("orders").select("id, name, type").eq("id", got.estimate.job_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (events.error || team.error || job.error) return NextResponse.json({ error: (events.error ?? team.error ?? job.error)!.message }, { status: 500 });
   const today = arizonaToday();
+  const totals = estimateTotals(rev.doc);
+  const latest = got.revisions.length ? got.revisions[got.revisions.length - 1].revision : rev.revision;
   return NextResponse.json({
-    number: ref.number, ref: estimateRef(ref.number, rev.revision), revision: rev.revision,
+    number: ref.number, ref: estimateRef(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
     estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name } : null, booking_id: got.estimate.booking_id,
-      archived_at: got.estimate.archived_at, created_by_name: got.estimate.created_by_name, created_at: got.estimate.created_at },
+      archived_at: got.estimate.archived_at, created_by: got.estimate.created_by, created_by_name: got.estimate.created_by_name, created_at: got.estimate.created_at },
     revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision) })),
     rev: { status: shownStatus(rev.status, rev.doc.valid_until, today), stored_status: rev.status, version: rev.version, doc: rev.doc,
-      totals: estimateTotals(rev.doc), saved_at: rev.saved_at, saved_by_name: rev.saved_by_name,
+      totals, checklist: beforeSending(rev.doc, totals, false),
+      saved_at: rev.saved_at, saved_by_name: rev.saved_by_name, sent_at: rev.sent_at, sent_by_name: rev.sent_by_name,
+      decided_at: rev.decided_at, decided_by_name: rev.decided_by_name,
+      pdf: rev.pdf_path ? { file: pdfFileName(ref.number, rev.revision), sha256: rev.pdf_sha256 } : null,
+      blank: rev.status === "draft" && rev.revision === 0 && rev.version === 1 && got.revisions.length === 1 && !got.estimate.job_id
+        && got.estimate.created_by === auth.me.id && isBlankDoc(rev.doc),
       lease: rev.lease_holder ? { holder: rev.lease_holder, holder_name: rev.lease_holder_name, since: rev.lease_since, until: rev.lease_until } : null },
     events: events.data ?? [],
-    context: { settings: context.settings, rates: context.rates, promotions: context.promotions },
+    context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking },
     team: (team.data ?? []).map((t) => ({ id: t.id, name: t.name, active: t.active })),
     me: { id: auth.me.id, name: auth.me.name, access: auth.me.access },
     today,
@@ -81,7 +106,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (limited) return limited;
   const ref = await resolve(ctx);
   if (!ref) return notFound();
-  let body: { base_version?: unknown; doc?: unknown; release?: unknown };
+  let body: { base_version?: unknown; doc?: unknown; release?: unknown; recheck_kind?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
     return NextResponse.json({ error: "base_version required" }, { status: 422 });
@@ -98,7 +123,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (rev.version !== body.base_version) {
     return databaseRefusal("conflict", { version: rev.version, saved_by_name: rev.saved_by_name, saved_at: rev.saved_at, doc: rev.doc });
   }
-  const ready = await prepareDoc(body.doc, rev.doc, auth.me, ref.number);
+  const ready = await prepareDoc(body.doc, rev.doc, auth.me, ref.number, body.recheck_kind === true);
   if (ready instanceof NextResponse) return ready;
   const { data, error } = await supabase.rpc("estimate_save", {
     p_number: ref.number, p_revision: rev.revision, p_base_version: body.base_version, p_doc: ready.doc, p_totals: ready.stored,
@@ -107,8 +132,9 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const r = data as { ok: boolean; reason?: string; version?: number; saved_at?: string } & Record<string, unknown>;
   if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
+  await recordKindChange(ref.number, rev.revision, rev.doc, ready.doc, auth.me);
   if (body.release === true) await supabase.rpc("estimate_release", { p_number: ref.number, p_revision: rev.revision, p_by: auth.me.id });
-  return NextResponse.json({ version: r.version, saved_at: r.saved_at, doc: ready.doc, totals: ready.totals });
+  return NextResponse.json({ version: r.version, saved_at: r.saved_at, doc: ready.doc, totals: ready.totals, checklist: beforeSending(ready.doc, ready.totals, false) });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
@@ -118,21 +144,52 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (limited) return limited;
   const ref = await resolve(ctx);
   if (!ref) return notFound();
-  let body: { job?: unknown };
+  let body: { job?: unknown; import?: unknown; base_version?: unknown; replace_customer?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const job = body.job;
-  if (job !== null && (typeof job !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(job))) return NextResponse.json({ error: "job (an id, or null) required" }, { status: 422 });
+  if (job !== null && (typeof job !== "string" || !JOB_ID_RE.test(job))) return NextResponse.json({ error: "job (an id, or null) required" }, { status: 422 });
   if (job !== null) {
     const { data: o, error } = await supabase.from("orders").select("id, type").eq("id", job).maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!o || o.type !== "custom") return NextResponse.json({ error: "no_job", message: "Estimates link to a custom job; that one is not." }, { status: 422 });
   }
+
+  // Link & import: the job's details into the draft first, as one save.
+  let saved: { version?: number; saved_at?: string; doc?: unknown; totals?: unknown } = {};
+  if (body.import === true) {
+    if (job === null) return NextResponse.json({ error: "import needs a job" }, { status: 422 });
+    if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
+      return NextResponse.json({ error: "base_version required" }, { status: 422 });
+    }
+    const got = await loadEstimate(ref.number, null);
+    if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
+    if (!got || !got.rev) return notFound();
+    if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
+    const rev = got.rev;
+    if (rev.status !== "draft") return databaseRefusal("not_draft", { status: rev.status });
+    if (rev.version !== body.base_version) {
+      return databaseRefusal("conflict", { version: rev.version, saved_by_name: rev.saved_by_name, saved_at: rev.saved_at, doc: rev.doc });
+    }
+    const imp = await jobImport(job, arizonaToday());
+    if (imp instanceof NextResponse) return imp;
+    const ready = await prepareDoc(withImport(rev.doc, imp, body.replace_customer === true), rev.doc, auth.me, ref.number);
+    if (ready instanceof NextResponse) return ready;
+    const { data, error } = await supabase.rpc("estimate_save", {
+      p_number: ref.number, p_revision: rev.revision, p_base_version: body.base_version, p_doc: ready.doc, p_totals: ready.stored,
+      p_by: auth.me.id, p_by_name: auth.me.name,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const r = data as { ok: boolean; reason?: string; version?: number; saved_at?: string } & Record<string, unknown>;
+    if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
+    saved = { version: r.version, saved_at: r.saved_at, doc: ready.doc, totals: ready.totals };
+  }
+
   const { data, error } = await supabase.rpc("estimate_link", { p_number: ref.number, p_job: job, p_by: auth.me.id, p_by_name: auth.me.name });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const r = data as { ok: boolean; changed?: boolean; reason?: string };
   if (!r.ok) return databaseRefusal(r.reason ?? "refused");
   if (r.changed && job) await jobTrail(job, `Estimate ${estimateRef(ref.number)} linked by ${auth.me.name}`);
-  return NextResponse.json({ ok: true, changed: !!r.changed, job_id: job });
+  return NextResponse.json({ ok: true, changed: !!r.changed, job_id: job, ...saved });
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {

@@ -7,7 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, LineChart, ShieldCheck, Archive, Settings, LogOut,
   Calendar, ChevronDown, Menu, X, PackageX, FileText, Package,
-  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler, Calculator,
+  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler, Calculator, SlidersHorizontal,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
@@ -313,9 +313,14 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             >
               <NavItem href="/custom" icon={<FileText className="w-3.5 h-3.5" />} label="Custom Jobs" count={customCount} lateCount={customLate} pathname={pathname} />
               {/* ⚠ ESTIMATES (2026-12-17, item 18): after Custom Jobs, the work
-                  they price. No count: an estimate has no SLA here. */}
+                  they price. No count: an estimate has no SLA here. Estimate
+                  settings beneath it (1b, §6.28 point 6): everyone with access
+                  reads them; a Manager changes them. */}
               {estimatesAccess && (
-                <NavItem href="/estimates" icon={<Calculator className="w-3.5 h-3.5" />} label="Estimates" pathname={pathname} />
+                <>
+                  <NavItem href="/estimates" icon={<Calculator className="w-3.5 h-3.5" />} label="Estimates" pathname={pathname} />
+                  <NavItem href="/estimates/settings" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} label="Estimate settings" pathname={pathname} />
+                </>
               )}
               <NavItem href="/warranty" icon={<ShieldCheck className="w-3.5 h-3.5" />} label="Warranty Claims" count={warrantyCount} lateCount={warrantyLate} pathname={pathname} />
             </SidebarSection>

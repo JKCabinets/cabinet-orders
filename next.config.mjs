@@ -71,6 +71,12 @@ const nextConfig = {
   // into a minimal node:alpine final stage.
   output: "standalone",
 
+  // ⚠ THE ESTIMATE PDF'S RENDERER RUNS AS ITSELF (2026-12-17, item 18 part 1b):
+  // React PDF (lib/estimatePdf) is loaded from node_modules at run time, not
+  // bundled -- its layout engine and font code read their own files, and the
+  // standalone output carries it whole. Its fonts are public/estimate-pdf/.
+  serverExternalPackages: ["@react-pdf/renderer"],
+
   experimental: {
     // ⚠ THE LARGEST REQUEST THE APP CAN RECEIVE (2026-10-07). proxy.ts runs on
     // every route, and Next buffers each request body for it -- by default up

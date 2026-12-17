@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * A custom job's Estimates (2026-12-17, item 18 part 1a; §6.24 point 8): on the
+ * A custom job's Estimates (2026-12-17, item 18; part 1a, and 1b; §6.24 point 8): on the
  * job's Overview, for those with Estimates access only.
  *   - the customer's measuring booking (item 19), matched by the job's email or
  *     phone: when, measured or not, the fee and whether paid, where its credit
  *     went;
  *   - the job's estimates with EVERY revision: number, status, total, date --
  *     each opening the estimate;
- *   - New estimate, filled from the job (the builder; nothing is saved until
- *     its first save, which gives the number).
+ *   - New estimate: made at once, linked to the job, its customer, rooms,
+ *     finishes, booking and SKU lines imported (1b, §6.28 point 1).
  * A standalone estimate is linked to a job from the estimate itself.
  */
 import { useCallback, useEffect, useState } from "react";

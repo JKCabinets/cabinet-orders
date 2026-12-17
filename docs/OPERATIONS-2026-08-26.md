@@ -1,6 +1,11 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-17 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-18 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-18 (item 18, estimates part 1b).** §8: the app holds
+`read_markets` too since 2026-12-17 (the Dev Dashboard's version 8): an
+estimate tells a trade account and its tier from Shopify. §11: the kept
+estimate PDFs (bucket `estimate-pdfs`) are in no backup, like every stored file.
 
 ⚠ **AMENDED 2026-12-17, later (item 18).** §8: the app holds `read_customers`
 since 2026-12-17 (the Dev Dashboard's version 7). §10: estimates revised to
@@ -1052,10 +1057,18 @@ handler is read against that version's payloads first.
   Dev Dashboard (version 6's settings, `read_customers` added), released and
   accepted in the store by Garrett (Settings → Apps → Cabinet Orders Sync:
   Customers granted). From part 1b it also tells a trade account — a
-  Company's contact in Shopify — and its tier, the catalog on the company's
-  location ("Trade 5%", "Trade 10%"). A permission is added this way: a new
-  version in the Dev Dashboard, then accepted in the store, then the scopes
-  check on the box.
+  Company's contact in Shopify — and its tier. ⚠ **The tier is the B2B
+  MARKET's, not the location's:** the store assigns its "Trade 5%" and "Trade
+  10%" catalogs through markets of those names (found 2026-12-17: a company
+  location's own catalogs are empty), so reading it needs **`read_markets`** —
+  granted the same day: version `cabinet-orders-sync-8` (version 7 and
+  `read_markets`), released and accepted in the store (its consent appears only
+  when the app is opened: Apps → Cabinet Orders Sync → Update). The probe then
+  read both markets, one company location each. Scopes now: `read_customers`,
+  `read_inventory`, `read_markets`, `read_merchant_managed_fulfillment_orders`,
+  `write_merchant_managed_fulfillment_orders`, `read_orders`, `write_orders`,
+  `read_products`. A permission is added this way: a new version in the Dev
+  Dashboard, then accepted in the store, then the scopes check on the box.
 - Shopify still sends the **order confirmation** — tied to checkout, keep it.
 - Point the store's customer-facing email at Help Scout so replies land there
   — ✓ DONE per the website team (2026-10-29): the sender is `info@`, Help
@@ -1606,7 +1619,9 @@ mode this system actually has — and **the restore has never been tested**.
 - **Supabase:** seven days of daily physical backups at about 06:36 UTC;
   **point-in-time recovery is OFF** (inferred: the daily backups run, and they
   stop when it is on). Recorded only (Garrett). The Storage files are in
-  neither backup — item 14. (This said "Supabase PITR status and retention
+  neither backup — item 14. ⚠ Since 2026-12-18 that includes the PDF of every
+  estimate marked sent (bucket `estimate-pdfs`): the record of what a customer
+  was given. (This said "Supabase PITR status and retention
   are still unknown".)
 - **The secrets off the box:** the laptop's only `.env.kamal` copy was from
   2026-05-20, 12 of its 24 keys missing or different — refreshed 2026-11-23,

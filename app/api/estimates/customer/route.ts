@@ -2,22 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
-import { bookingsFor, creditWhere, emailKey, ilikeExact, loadContext, phoneKey } from "@/lib/estimateServer";
+import { bookingSnapshot, bookingsFor, creditWhere, emailKey, ilikeExact, loadContext, phoneKey } from "@/lib/estimateServer";
 import { estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
 import { addDays, arizonaDateOf } from "@/lib/estimateMath";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 
 /**
  * GET /api/estimates/customer?email=&phone=[&estimate=JK-EST-1042] or ?job=CUS-1001
- * (2026-12-17, item 18 part 1a; §6.24 point 6).
+ * (2026-12-17, item 18; part 1a, and 1b -- SESSION-HANDOFF-2026-11-06.md §6.28
+ * point 7).
  *
  * What the builder shows beside the measuring credit and the first-time
  * question, for the customer's email or phone:
- *   - bookings: their measuring bookings (item 19) -- when, measured, the fee,
- *     and where the credit went ("used on Shopify order SHO-1101", "applied on
- *     estimate JK-EST-1003"), its last day;
+ *   - bookings: their measuring bookings (item 19) -- when, measured, the fee
+ *     Shopify received and whether it is PAID, and where the credit went ("used
+ *     on Shopify order SHO-1101", "applied on estimate JK-EST-1003"), its last
+ *     day; with each, the snapshot the builder settles a document against
+ *     (lib/estimateDoc BookingSnapshot), as the server does;
  *   - purchases: earlier Shopify purchases found -- the first-time answer is
  *     the employee's (manual, Garrett 2026-12-16), this only informs it.
+ * Read-only. Whether the customer is a trade account is asked of Shopify by
+ * the save (lib/estimateServer prepareDoc), never here.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireEstimates();
@@ -64,7 +69,9 @@ export async function GET(req: NextRequest) {
       id: Number(b.id), order_ref: b.order_ref, customer_name: b.customer_name, customer_email: b.customer_email, customer_phone: b.customer_phone,
       booked_at: b.booked_at, booked_on: arizonaDateOf(b.booked_at), appointment_label: b.appointment_label, appointment_at: b.appointment_at,
       measured: !!b.measured_at, cancelled: !!b.cancelled_at, fee_cents: Number(b.fee_cents), paid: b.payment_status === "paid",
+      payment_status: b.payment_status, service_address: b.service_address,
       credit_where: creditWhere(b, ownRef), credit_until: addDays(arizonaDateOf(b.booked_at), ctx.settings.measuring_credit_days),
+      snapshot: bookingSnapshot(b),
     })),
     purchases: [...purchases.values()],
   });

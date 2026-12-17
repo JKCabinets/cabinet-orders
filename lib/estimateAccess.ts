@@ -4,8 +4,9 @@
  *   NULL        none -- every member until an admin sets it;
  *   estimates   open, make, edit, preview, print, mark, revise, archive, link;
  *   manager     also delete a draft, a discount of its own, a changed
- *               catalogue price, the promotion and tax settings, the
- *               accountant's switch (and cost and margin when they come).
+ *               catalogue price, retail or trade set by hand on a customer
+ *               (1b), the promotion and tax settings (and cost and margin when
+ *               they come).
  * Never from the session: a change on the Team page counts at the next request,
  * with no sign-out. A member made inactive has none.
  */

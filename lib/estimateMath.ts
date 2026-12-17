@@ -1,29 +1,32 @@
 /**
- * ⚠ AN ESTIMATE'S MONEY, IN ONE PLACE (2026-12-17, item 18 part 1a; the design:
- * SESSION-HANDOFF-2026-11-06.md §6.23 point 5 and §6.24 point 6).
+ * ⚠ AN ESTIMATE'S MONEY, IN ONE PLACE (2026-12-17, item 18; part 1a, revised for
+ * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.24 point 6 and §6.28 points 4, 5, 7).
  *
  * Whole cents, integers only, rounded half up exactly once where a rate meets an
  * amount. ONE function, `estimateTotals`, used by the builder (live, as you
  * type), the server (which stores the totals and never takes the browser's) and
- * the page -- so the three can never disagree. Floating point gets the mockup's
- * figures right only by luck: 5% of $1,281.10 is $64.055, which
- * `Math.round(x * 100) / 100` makes $64.05; here it is $64.06.
+ * the PDF -- so they can never disagree.
  *
  *   rooms subtotal
- *   − the discount     a promotion: its percent of the QUALIFYING amount (the
- *                      eligible lines and the eligible parts of one-amount
- *                      categories); one of its own: its percent of the subtotal
+ *   − the offers       each promotion chosen: its percent of ITS qualifying
+ *                      amount -- the categories it counts (the Cabinets, unless
+ *                      set to every category) of the brands it counts; a trade
+ *                      promotion's percent is the customer's tier; or a
+ *                      Manager's own discount: its percent of the subtotal
  *   + delivery         when priced
  *   + tax              the rate × the taxable amount, by the tax treatment kept
- *                      in the document (the mockup's rule: every category, less
- *                      the discount; delivery and the credit not)
- *   − measuring credit when applied and the subtotal reaches its minimum
+ *                      in the document
+ *   − measuring credit when applied and its conditions hold -- WITH any offer
+ *                      (Garrett, 2026-12-17: "the credit always stacks")
  *   = the total        below $0.00 is a problem the save refuses
  *
  * Pure: no clock, no database. Every rule that needs a date reads the
  * document's own date (the estimate's date, Arizona's).
  */
-import type { CabinetLine, CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom } from "@/lib/estimateDoc";
+import type {
+  CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom, AppliedPromotion,
+} from "@/lib/estimateDoc";
+import { brandOfMaker, type BrandGroup } from "@/lib/estimateMakers";
 
 /** a × b / d, rounded half up -- exact (BigInt), for a, b ≥ 0 and d > 0. */
 export function mulDivHalfUp(a: number, b: number, d: number): number {
@@ -54,37 +57,59 @@ export function categoryCentsBy(c: EstimateCategory, method: EstimateCategory["m
 
 export const roomCents = (r: EstimateRoom): number => r.categories.reduce((s, c) => s + categoryCents(c), 0);
 
-function finishLine(r: EstimateRoom, finishId: string | null): CabinetLine | null {
-  if (!finishId) return null;
-  return r.finishes.find((f) => f.id === finishId)?.line ?? null;
+/**
+ * The finish a line or a one-amount category is under: the one it names, or --
+ * a room with ONE finish -- that one (§6.28 point 3: the Finish column shows only
+ * with two or more).
+ */
+export function finishFor(r: EstimateRoom, finishId: string | null) {
+  if (finishId) { const f = r.finishes.find((x) => x.id === finishId); if (f) return f; }
+  return r.finishes.length === 1 ? r.finishes[0] : null;
+}
+function brandFor(r: EstimateRoom, finishId: string | null): BrandGroup | null {
+  const f = finishFor(r, finishId);
+  return f && f.maker ? brandOfMaker(f.maker) : null;
 }
 
-/** Does this line count toward a promotion with these eligible cabinet lines? Its own yes/no, else its finish's line. */
-export function lineEligible(l: EstimateLine, r: EstimateRoom, eligible: readonly CabinetLine[]): boolean {
+/** Does this line count toward an offer of these brands? Its own yes/no, else its finish's brand. */
+export function lineEligible(l: EstimateLine, r: EstimateRoom, brands: readonly BrandGroup[]): boolean {
   if (l.eligible !== null) return l.eligible;
-  const line = finishLine(r, l.finish_id);
-  return line !== null && eligible.includes(line);
+  const b = brandFor(r, l.finish_id);
+  return b !== null && brands.includes(b);
 }
 
-/** A one-amount category's eligible part: as set, else the whole when its finish's line is eligible, else nothing. */
-export function amountEligibleCents(c: EstimateCategory, r: EstimateRoom, eligible: readonly CabinetLine[]): number {
+/** A one-amount category's eligible part: as set, else the whole when its finish's brand counts, else nothing. */
+export function amountEligibleCents(c: EstimateCategory, r: EstimateRoom, brands: readonly BrandGroup[]): number {
   if (c.eligible_cents !== null) return Math.min(c.eligible_cents, c.amount_cents);
-  const line = finishLine(r, c.finish_id);
-  return line !== null && eligible.includes(line) ? c.amount_cents : 0;
+  const b = brandFor(r, c.finish_id);
+  return b !== null && brands.includes(b) ? c.amount_cents : 0;
 }
 
-export function categoryEligibleCents(c: EstimateCategory, r: EstimateRoom, eligible: readonly CabinetLine[]): number {
-  if (c.method === "amount") return amountEligibleCents(c, r, eligible);
-  return counted(c).filter((l) => lineEligible(l, r, eligible)).reduce((s, l) => s + lineCents(l), 0);
+export function categoryEligibleCents(c: EstimateCategory, r: EstimateRoom, brands: readonly BrandGroup[]): number {
+  if (c.method === "amount") return amountEligibleCents(c, r, brands);
+  return counted(c).filter((l) => lineEligible(l, r, brands)).reduce((s, l) => s + lineCents(l), 0);
 }
 
-export type PromotionStatus = { applies: boolean; reason: string; qualifying: number };
+/** Does a promotion that counts `counts` count this category? */
+export const countsCategory = (counts: "cabinets" | "all", kind: CategoryKind): boolean => counts === "all" || kind === "cabinets";
+
+/** The qualifying amount of one promotion: its categories, its brands. */
+export function qualifyingFor(doc: EstimateDoc, p: Pick<AppliedPromotion, "counts" | "eligible_lines">, onlyKinds?: Set<CategoryKind>): number {
+  return doc.rooms.reduce((s, r) => s + r.categories
+    .filter((c) => countsCategory(p.counts, c.kind) && (!onlyKinds || onlyKinds.has(c.kind)))
+    .reduce((t, c) => t + categoryEligibleCents(c, r, p.eligible_lines), 0), 0);
+}
+
+export type OfferStatus = {
+  promotion_id: number; label: string; percent_bp: number; qualifying: number; cents: number; applies: boolean; reason: string;
+};
 export type CreditStatus = { applies: boolean; reason: string };
 
 export type EstimateTotals = {
   subtotal: number;
-  /** The amount the promotion's percent is taken of (0 without a promotion). */
-  qualifying: number;
+  /** Each promotion chosen, applying or not (and why). */
+  offers: OfferStatus[];
+  /** The offers' and a Manager's own discount, together. */
   discount: number;
   delivery: number;
   /** The amount taxed (before the rate). */
@@ -94,7 +119,6 @@ export type EstimateTotals = {
   credit: number;
   total: number;
   rooms: { id: string; cents: number }[];
-  promotion: PromotionStatus | null;
   creditStatus: CreditStatus | null;
   /** Each thing a save refuses, in words ("The total is below $0.00."). Empty when none. */
   problems: string[];
@@ -105,42 +129,62 @@ export type StoredTotals = { subtotal: number; discount: number; delivery: numbe
 export const storedTotals = (t: EstimateTotals): StoredTotals =>
   ({ subtotal: t.subtotal, discount: t.discount, delivery: t.delivery, tax: t.tax, credit: t.credit, total: t.total });
 
-const LINE_NAMES: Record<CabinetLine, string> = { select: "Select", jk: "J&K", hci: "HCI", other: "other" };
-export function eligibleLinesText(lines: readonly CabinetLine[]): string {
-  const names = lines.map((l) => LINE_NAMES[l]);
+const BRAND_NAMES: Record<BrandGroup, string> = { select: "Select / Waypoint", jk: "J&K", hci: "HCI", other: "other" };
+export function eligibleLinesText(lines: readonly BrandGroup[]): string {
+  const names = lines.map((l) => BRAND_NAMES[l]);
   return names.length <= 1 ? (names[0] ?? "no") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
+const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_lines">) =>
+  `${eligibleLinesText(p.eligible_lines)} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
 
-/** Is the promotion in the document on? (Chosen by the employee; this says whether it applies, and if not, why.) */
-export function promotionStatus(doc: EstimateDoc): PromotionStatus | null {
-  const d = doc.discount;
-  if (d.kind !== "promotion") return null;
-  const qualifying = doc.rooms.reduce((s, r) => s + r.categories.reduce((t, c) => t + categoryEligibleCents(c, r, d.eligible_lines), 0), 0);
-  const no = (reason: string): PromotionStatus => ({ applies: false, reason, qualifying });
-  if (!d.active) return no(`The ${d.name.toLowerCase()} is switched off in Settings.`);
-  if (d.starts_on && doc.date < d.starts_on) return no(`The ${d.name.toLowerCase()} starts ${longDate(d.starts_on)}.`);
-  if (d.ends_on && doc.date > d.ends_on) return no(`The ${d.name.toLowerCase()} ended ${longDate(d.ends_on)}.`);
-  if (d.first_time_only && !d.first_time_confirmed) return no("Answer the first-time customer question to apply the offer.");
-  if (qualifying < d.minimum_cents) {
-    return no(`The offer needs ${money(d.minimum_cents)} of ${eligibleLinesText(d.eligible_lines)} cabinetry; this estimate has ${money(qualifying)}.`);
+/** The percent a promotion takes: its own, or -- a trade promotion -- the customer's tier. */
+export function percentOf(doc: EstimateDoc, p: AppliedPromotion): number | null {
+  if (!p.tier) return p.percent_bp;
+  const k = doc.customer.kind;
+  return k.trade === true && k.tier_bp !== null ? k.tier_bp : null;
+}
+
+/** One promotion: does it apply, and if not, why (chosen by the employee; this says whether it holds). */
+export function offerStatus(doc: EstimateDoc, p: AppliedPromotion): OfferStatus {
+  const qualifying = qualifyingFor(doc, p);
+  const pct = percentOf(doc, p);
+  const base = { promotion_id: p.promotion_id, label: p.label || p.name, percent_bp: pct ?? 0, qualifying, cents: 0 };
+  const no = (reason: string): OfferStatus => ({ ...base, applies: false, reason });
+  const name = p.name.toLowerCase();
+  const k = doc.customer.kind;
+  if (!p.active) return no(`The ${name} is switched off in Settings.`);
+  if (p.starts_on && doc.date < p.starts_on) return no(`The ${name} starts ${longDate(p.starts_on)}.`);
+  if (p.ends_on && doc.date > p.ends_on) return no(`The ${name} ended ${longDate(p.ends_on)}.`);
+  if (p.customers !== "all" && k.trade === null) {
+    return no(`Whether this customer is a trade account is not known yet${k.reason ? ` (${k.reason})` : ""}, so the ${name} waits.`);
   }
-  return { applies: true, reason: "", qualifying };
+  if (p.customers === "retail" && k.trade === true) return no(`The ${name} is for retail customers; this is a trade account.`);
+  if (p.customers === "trade" && k.trade !== true) return no(`The ${name} is for trade accounts only.`);
+  if (pct === null) return no("This trade account's tier is not known: a Manager sets it on the customer.");
+  if (p.first_time_only && !p.first_time_confirmed) return no("Answer the first-time customer question to apply the offer.");
+  if (qualifying < p.minimum_cents) {
+    return no(`The ${name} needs ${money(p.minimum_cents)} of ${whatCounts(p)}; this estimate has ${money(qualifying)}.`);
+  }
+  if (qualifying === 0) return no(`There is no ${whatCounts(p)} on this estimate.`);
+  return { ...base, cents: mulDivHalfUp(qualifying, pct, 10000), applies: true, reason: "" };
 }
 
 /** Is the measuring credit in the document on? */
 export function creditStatus(doc: EstimateDoc, subtotal: number): CreditStatus | null {
   const m = doc.measuring;
   if (!m.apply_credit) return null;
+  // ⚠ THE VERIFIED PAYMENT (§6.28 point 7): the booking's fee as Shopify received it, set by the server.
+  if (m.fee_paid_cents === null) return { applies: false, reason: "The measuring booking's payment is not verified as paid in Shopify." };
   if (m.credit_until && doc.date > m.credit_until) {
-    return { applies: false, reason: `The measuring credit ended ${longDate(m.credit_until)}, 60 days after the visit was booked.` };
+    return { applies: false, reason: `The measuring credit ended ${longDate(m.credit_until)}.` };
   }
   if (subtotal < m.credit_min_cents) {
-    return { applies: false, reason: `The measuring credit needs a rooms subtotal of ${money(m.credit_min_cents)} or more.` };
+    return { applies: false, reason: `The measuring credit needs a rooms subtotal of ${money(m.credit_min_cents)} or more; this estimate has ${money(subtotal)}.` };
   }
   return { applies: true, reason: "" };
 }
 
-/** The totals. Pure; the same answer in the builder, on the server and on the page. */
+/** The totals. Pure; the same answer in the builder, on the server and on the PDF. */
 export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const rooms = doc.rooms.map((r) => ({ id: r.id, cents: roomCents(r) }));
   const subtotal = rooms.reduce((s, r) => s + r.cents, 0);
@@ -148,19 +192,21 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const taxed = new Set<CategoryKind>(tax.taxable_categories);
   const taxableGoods = doc.rooms.reduce((s, r) => s + r.categories.filter((c) => taxed.has(c.kind)).reduce((t, c) => t + categoryCents(c), 0), 0);
 
-  // The discount, and the part of it that falls on taxed goods (in proportion
-  // to its base: all of it while every category is taxed, as the mockup).
-  const promotion = promotionStatus(doc);
+  // Each offer, and the part of it that falls on taxed goods (in proportion to
+  // its own qualifying amount: all of it while every category is taxed).
+  const offers = doc.discounts.promotions.map((p) => offerStatus(doc, p));
   let discount = 0, discountOnTaxed = 0;
-  if (doc.discount.kind === "promotion" && promotion?.applies) {
-    const d = doc.discount;
-    discount = mulDivHalfUp(promotion.qualifying, d.percent_bp, 10000);
-    const taxedQualifying = doc.rooms.reduce((s, r) => s + r.categories.filter((c) => taxed.has(c.kind))
-      .reduce((t, c) => t + categoryEligibleCents(c, r, d.eligible_lines), 0), 0);
-    discountOnTaxed = taxedQualifying === promotion.qualifying ? discount : mulDivHalfUp(discount, taxedQualifying, promotion.qualifying);
-  } else if (doc.discount.kind === "manual") {
-    discount = mulDivHalfUp(subtotal, doc.discount.percent_bp, 10000);
-    discountOnTaxed = taxableGoods === subtotal || subtotal === 0 ? discount : mulDivHalfUp(discount, taxableGoods, subtotal);
+  for (const [i, o] of offers.entries()) {
+    if (!o.applies) continue;
+    discount += o.cents;
+    const taxedQ = qualifyingFor(doc, doc.discounts.promotions[i], taxed);
+    discountOnTaxed += taxedQ === o.qualifying ? o.cents : mulDivHalfUp(o.cents, taxedQ, o.qualifying);
+  }
+  const manual = doc.discounts.manual;
+  if (manual) {
+    const m = mulDivHalfUp(subtotal, manual.percent_bp, 10000);
+    discount += m;
+    discountOnTaxed += taxableGoods === subtotal || subtotal === 0 ? m : mulDivHalfUp(m, taxableGoods, subtotal);
   }
 
   const delivery = doc.delivery.mode === "priced" ? doc.delivery.cents : 0;
@@ -175,9 +221,25 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const beforeCredit = subtotal - discount + delivery + taxCents;
   const total = beforeCredit - credit;
   const problems: string[] = [];
+  if (discount > subtotal) problems.push("The discounts are more than the rooms subtotal.");
   if (total < 0) problems.push("The total is below $0.00.");
-  return { subtotal, qualifying: promotion?.qualifying ?? 0, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total,
-    rooms, promotion, creditStatus: cs, problems };
+  return { subtotal, offers, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total, rooms, creditStatus: cs, problems };
+}
+
+/**
+ * The tax treatment in words, from its switches -- Settings and the builder say
+ * the rule as it IS (§6.28 point 5; 1a's fixed sentence contradicted a ticked box).
+ */
+export function taxTreatmentWords(t: { taxable_categories: CategoryKind[]; delivery_taxed: boolean; discount_before_tax: boolean; credit_before_tax: boolean }, labels: Record<CategoryKind, string>, all: readonly CategoryKind[]): string {
+  const taxed = all.filter((k) => t.taxable_categories.includes(k));
+  const what = taxed.length === all.length ? "Every category is taxed."
+    : taxed.length === 0 ? "No category is taxed."
+    : `Taxed: ${taxed.map((k) => labels[k]).join(", ")}; not ${all.filter((k) => !taxed.includes(k)).map((k) => labels[k]).join(", ")}.`;
+  return [what,
+    t.discount_before_tax ? "Discounts reduce the taxable amount." : "Discounts do not reduce the taxable amount.",
+    t.delivery_taxed ? "Delivery is taxable." : "Delivery is not taxed.",
+    t.credit_before_tax ? "The measuring credit applies before tax." : "The measuring credit applies after tax.",
+  ].join(" ");
 }
 
 // ── Words and figures ──────────────────────────────────────────────────────
@@ -188,7 +250,7 @@ export const money = (c: number): string => `${c < 0 ? "−" : ""}$${fmt.format(
 export const minus = (c: number): string => `−$${fmt.format(Math.abs(c) / 100)}`;
 /** Quantity from hundredths: 200 -> "2", 150 -> "1.5", 125 -> "1.25". */
 export const qtyText = (h: number): string => (h % 100 === 0 ? String(h / 100) : (h / 100).toFixed(2).replace(/0$/, ""));
-/** A percent from basis points: 500 -> "5%", 1250 -> "12.5%". */
+/** A percent from basis points: 500 -> "5%", 750 -> "7.5%", 1250 -> "12.5%". */
 export const percentText = (bp: number): string => `${Number((bp / 100).toFixed(2))}%`;
 /** A tax rate from thousandths of a percent: 8950 -> "8.95%". */
 export const rateText = (milli: number): string => `${Number((milli / 1000).toFixed(3))}%`;
@@ -207,7 +269,7 @@ export function parseQty(s: string): number | null {
   const [w, f = ""] = t.split(".");
   return Number(w) * 100 + Number((f + "00").slice(0, 2));
 }
-/** A percent typed -> basis points ("5" -> 500, "12.5" -> 1250). */
+/** A percent typed, its sign or not -> basis points ("5" or "5%" -> 500, "7.5 %" -> 750). */
 export function parsePercent(s: string): number | null {
   const t = s.trim().replace(/%$/, "").trim();
   if (!/^\d{1,3}(\.\d{0,2})?$/.test(t)) return null;
@@ -223,6 +285,12 @@ export function longDate(ymd: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
   if (!m) return ymd;
   return `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`;
+}
+/** "2027-01-15" -> "Jan 15, 2027". */
+export function shortDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  return `${MONTHS[Number(m[2]) - 1].slice(0, 3)} ${Number(m[3])}, ${m[1]}`;
 }
 /** Arizona's calendar date now (UTC-7 all year: no daylight saving). */
 export function arizonaToday(now: Date = new Date()): string {

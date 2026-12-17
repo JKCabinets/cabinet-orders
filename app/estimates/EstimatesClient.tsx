@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * The Estimates list (2026-12-17, item 18 part 1a; §6.24 point 11): number,
- * customer, date, valid until, total, prepared by, status, last edited; searched
- * by customer, number, email or phone; filtered by status; archived ones hidden
- * unless asked for. Each row opens its estimate. New estimate, and (Managers)
- * Settings, in the header.
+ * The Estimates list (2026-12-17, item 18; part 1a, and 1b): number, customer,
+ * date, Valid through, total, prepared by, status, last edited; searched by
+ * customer, number, email or phone; filtered by status; archived ones hidden
+ * unless asked for. Each row opens its estimate. New estimate (made at once)
+ * and Estimate settings in the header.
  */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -65,9 +65,9 @@ export function EstimatesClient() {
     <>
       <PageHeader eyebrow="Offline / service" title="Estimates" accent="for customers" right={
         <>
-          {access === "manager" && (
+          {access && (
             <Link href="/estimates/settings" className={PILL}>
-              <Settings className="w-3.5 h-3.5" />Settings
+              <Settings className="w-3.5 h-3.5" />Estimate settings
             </Link>
           )}
           <Link href="/estimates/new" className={PILL_MAIN}>
@@ -112,7 +112,7 @@ export function EstimatesClient() {
             <table className="w-full text-[12px]" data-list="estimates">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-cream/45 border-b border-white/10">
-                  {["Number", "Customer", "Date", "Valid until", "Total", "Prepared by", "Status", "Last edited"].map((h) => (
+                  {["Number", "Customer", "Date", "Valid through", "Total", "Prepared by", "Status", "Last edited"].map((h) => (
                     <th key={h} className={`px-4 py-2.5 font-normal ${h === "Total" ? "text-right" : ""}`}>{h}</th>
                   ))}
                 </tr>

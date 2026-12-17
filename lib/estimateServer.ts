@@ -1,29 +1,35 @@
 /**
- * ⚠ AN ESTIMATE'S SAVE, ON THE SERVER, IN ONE PLACE (2026-12-17, item 18 part
- * 1a). The routes that create, save and duplicate an estimate all go through
+ * ⚠ AN ESTIMATE'S SAVE, ON THE SERVER, IN ONE PLACE (2026-12-17, item 18; part
+ * 1a, revised for part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28). The routes
+ * that create, save, duplicate and revise an estimate all go through
  * prepareDoc, so the rules hold the same way everywhere:
- *   1. the document read strictly (lib/estimateDoc readDoc) -- refused with words;
- *   2. the server's terms set from the settings and the booking (settle);
- *   3. a Manager-only change refused for anyone else (managerChanges);
- *   4. a catalogue line new to the document priced as the catalogue is TODAY;
- *   5. the measuring credit, when this save newly applies it: the customer's own
- *      booking, not cancelled, its credit free, within its 60 days, and the
- *      customer not tagged no-measure-credit in Shopify -- asked now, and no
- *      answer is no credit;
- *   6. the totals by lib/estimateMath -- the browser's never taken; a total
+ *   1. the document read strictly (lib/estimateDoc readDoc; 1a's shape upgraded);
+ *   2. retail or trade: a Manager's setting kept (a Manager's change only), else
+ *      Shopify's answer for the email or phone -- asked again when they change,
+ *      after a day, or when the builder asks (lib/estimateShopify);
+ *   3. the server's terms set from the settings and the booking (settle);
+ *   4. a Manager-only change refused for anyone else (managerChanges);
+ *   5. a catalogue line new to the document priced as the catalogue is TODAY;
+ *   6. the measuring credit, when this save newly applies it: JK measured, the
+ *      customer's own booking, paid in Shopify, not cancelled, its credit free,
+ *      within its days, and the customer not tagged no-measure-credit;
+ *   7. the totals by lib/estimateMath -- the browser's never taken; a total
  *      below $0.00 refused.
- * Then the database's own function writes it (estimate_create / estimate_save),
- * holding the version, the lease and the credit's one use.
+ * Then the database's own function writes it, holding the version, the lease
+ * and the credit's one use.
  */
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { shopifyGraphql } from "@/lib/shopify";
-import { activityDate } from "@/lib/data";
+import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
+import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
-  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, estimateRef,
-  type CabinetLine, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateSettings, type Promotion, type TaxRate,
+  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, estimateRef, storedDoc, importFromJob,
+  type BookingSnapshot, type BrandGroup, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
+  type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
 import { addDays, arizonaDateOf, arizonaToday, estimateTotals, longDate, storedTotals, type EstimateTotals, type StoredTotals } from "@/lib/estimateMath";
+import { kindIsCurrent, lookUpCustomerKind } from "@/lib/estimateShopify";
 import type { EstimatesMe } from "@/lib/estimateAccess";
 
 export const NO_MEASURE_CREDIT_TAG = "no-measure-credit";
@@ -32,55 +38,65 @@ const fail = (status: number, error: string, message: string, extra: Record<stri
   NextResponse.json({ error, message, ...extra }, { status });
 
 // ── The settings ───────────────────────────────────────────────────────────
-export const SETTINGS_COLUMNS = "taxable_categories, delivery_taxed, discount_before_tax, credit_before_tax, default_tax_rate_id, accountant_confirmed, confirmed_by, confirmed_at, next_step_default, valid_days_default, measuring_credit_cents, measuring_credit_min_cents, measuring_credit_days";
+// ⚠ The accountant's columns are no longer read (1b): Garrett removed the switch.
+export const SETTINGS_COLUMNS = "taxable_categories, delivery_taxed, discount_before_tax, credit_before_tax, default_tax_rate_id, next_step_default, valid_days_default, measuring_credit_cents, measuring_credit_min_cents, measuring_credit_days";
+export const PROMOTION_COLUMNS = "id, name, label, percent_bp, tier, minimum_cents, eligible_lines, counts, customers, first_time_only, combinable, starts_on, ends_at, active";
 
-/** The settings, the rates and the promotions -- and the booking a document names, for its credit's end. */
+export function readPromotion(x: Record<string, unknown>): Promotion {
+  return { id: Number(x.id), name: String(x.name), label: String(x.label ?? ""), percent_bp: Number(x.percent_bp), tier: !!x.tier,
+    minimum_cents: Number(x.minimum_cents), eligible_lines: (x.eligible_lines as BrandGroup[]) ?? [],
+    counts: x.counts === "all" ? "all" : "cabinets", customers: x.customers === "retail" ? "retail" : x.customers === "trade" ? "trade" : "all",
+    first_time_only: !!x.first_time_only, combinable: !!x.combinable,
+    starts_on: (x.starts_on as string | null) ?? null, ends_at: (x.ends_at as string | null) ?? null, active: !!x.active };
+}
+
+/** The settings, the rates and the promotions -- and the booking a document names. */
 export async function loadContext(bookingId: number | null): Promise<EstimateContext | { error: string }> {
   const [s, r, p] = await Promise.all([
     supabase.from("estimate_settings").select(SETTINGS_COLUMNS).eq("id", 1).maybeSingle(),
     supabase.from("estimate_tax_rates").select("id, name, rate_milli, active").order("id"),
-    supabase.from("estimate_promotions").select("id, name, percent_bp, minimum_cents, eligible_lines, first_time_only, starts_on, ends_at, active").order("id"),
+    supabase.from("estimate_promotions").select(PROMOTION_COLUMNS).order("id"),
   ]);
   if (s.error || r.error || p.error) return { error: (s.error ?? r.error ?? p.error)!.message };
   if (!s.data) return { error: "estimate_settings has no row" };
-  let booking: EstimateContext["booking"] = null;
+  let booking: BookingSnapshot | null = null;
   if (bookingId !== null) {
-    const b = await supabase.from("measuring_bookings").select("id, booked_at").eq("id", bookingId).maybeSingle();
+    const b = await supabase.from("measuring_bookings").select(BOOKING_FOR_ESTIMATE).eq("id", bookingId).maybeSingle();
     if (b.error) return { error: b.error.message };
-    booking = b.data ? { id: Number(b.data.id), booked_at: String(b.data.booked_at) } : null;
+    booking = b.data ? bookingSnapshot(b.data as BookingRow) : null;
   }
   const sd = s.data as Record<string, unknown>;
   const settings: EstimateSettings = {
     taxable_categories: (sd.taxable_categories as CategoryKind[]) ?? [], delivery_taxed: !!sd.delivery_taxed,
     discount_before_tax: !!sd.discount_before_tax, credit_before_tax: !!sd.credit_before_tax,
     default_tax_rate_id: sd.default_tax_rate_id === null ? null : Number(sd.default_tax_rate_id),
-    accountant_confirmed: !!sd.accountant_confirmed, confirmed_by: (sd.confirmed_by as string | null) ?? null, confirmed_at: (sd.confirmed_at as string | null) ?? null,
     next_step_default: String(sd.next_step_default ?? ""), valid_days_default: Number(sd.valid_days_default),
     measuring_credit_cents: Number(sd.measuring_credit_cents), measuring_credit_min_cents: Number(sd.measuring_credit_min_cents),
     measuring_credit_days: Number(sd.measuring_credit_days),
   };
   const rates: TaxRate[] = (r.data ?? []).map((x) => ({ id: Number(x.id), name: String(x.name), rate_milli: Number(x.rate_milli), active: !!x.active }));
-  const promotions: Promotion[] = (p.data ?? []).map((x) => ({ id: Number(x.id), name: String(x.name), percent_bp: Number(x.percent_bp),
-    minimum_cents: Number(x.minimum_cents), eligible_lines: (x.eligible_lines as CabinetLine[]) ?? [], first_time_only: !!x.first_time_only,
-    starts_on: (x.starts_on as string | null) ?? null, ends_at: (x.ends_at as string | null) ?? null, active: !!x.active }));
+  const promotions: Promotion[] = (p.data ?? []).map((x) => readPromotion(x as Record<string, unknown>));
   return { settings, rates, promotions, booking };
 }
 
 // ── A revision ─────────────────────────────────────────────────────────────
-export const REVISION_COLUMNS = "number, revision, status, doc, subtotal_cents, discount_cents, delivery_cents, tax_cents, credit_cents, total_cents, version, lease_holder, lease_holder_name, lease_since, lease_until, saved_by, saved_by_name, saved_at, sent_at, sent_by_name, decided_at, decided_by_name, created_at";
+export const REVISION_COLUMNS = "number, revision, status, doc, subtotal_cents, discount_cents, delivery_cents, tax_cents, credit_cents, total_cents, version, lease_holder, lease_holder_name, lease_since, lease_until, saved_by, saved_by_name, saved_at, sent_at, sent_by_name, decided_at, decided_by_name, pdf_path, pdf_sha256, created_at";
 export type RevisionRow = {
   number: number; revision: number; status: "draft" | "sent" | "approved" | "declined"; doc: EstimateDoc;
   subtotal_cents: number; discount_cents: number; delivery_cents: number; tax_cents: number; credit_cents: number; total_cents: number;
   version: number; lease_holder: string | null; lease_holder_name: string | null; lease_since: string | null; lease_until: string | null;
   saved_by: string | null; saved_by_name: string | null; saved_at: string; sent_at: string | null; sent_by_name: string | null;
-  decided_at: string | null; decided_by_name: string | null; created_at: string;
+  decided_at: string | null; decided_by_name: string | null; pdf_path: string | null; pdf_sha256: string | null; created_at: string;
 };
 export type EstimateRow = {
   number: number; job_id: string | null; booking_id: number | null; archived_at: string | null; order_id: string | null;
   created_by: string; created_by_name: string; created_at: string; deleted_at: string | null; deleted_by_name: string | null;
 };
 
-/** The estimate and its revision (`revision` null: the latest). */
+/**
+ * The estimate and its revision (`revision` null: the latest). ⚠ A 1a document
+ * comes back in the new shape (storedDoc): every reader works with version 2.
+ */
 export async function loadEstimate(number: number, revision: number | null):
     Promise<{ estimate: EstimateRow; rev: RevisionRow | null; revisions: { revision: number; status: string; total_cents: number; saved_at: string }[] } | null | { error: string }> {
   const e = await supabase.from("estimates").select("number, job_id, booking_id, archived_at, order_id, created_by, created_by_name, created_at, deleted_at, deleted_by_name")
@@ -95,7 +111,7 @@ export async function loadEstimate(number: number, revision: number | null):
   if (want !== null) {
     const r = await supabase.from("estimate_revisions").select(REVISION_COLUMNS).eq("number", number).eq("revision", want).maybeSingle();
     if (r.error) return { error: r.error.message };
-    rev = (r.data as RevisionRow | null) ?? null;
+    rev = r.data ? { ...(r.data as RevisionRow), doc: storedDoc((r.data as { doc: unknown }).doc) } : null;
   }
   return { estimate: e.data as EstimateRow, rev, revisions };
 }
@@ -104,9 +120,15 @@ export async function loadEstimate(number: number, revision: number | null):
 export type BookingRow = {
   id: number; order_ref: string; customer_name: string; customer_email: string; customer_phone: string; shopify_customer_id: string | null;
   fee_cents: number; payment_status: string | null; booked_at: string; appointment_at: string | null; appointment_label: string;
-  measured_at: string | null; cancelled_at: string | null; credit_order_ref: string | null; credit_estimate_number: string | null;
+  service_address: string; measured_at: string | null; cancelled_at: string | null; credit_order_ref: string | null; credit_estimate_number: string | null;
+  project_id: string | null;
 };
-export const BOOKING_FOR_ESTIMATE = "id, order_ref, customer_name, customer_email, customer_phone, shopify_customer_id, fee_cents, payment_status, booked_at, appointment_at, appointment_label, measured_at, cancelled_at, credit_order_ref, credit_estimate_number";
+export const BOOKING_FOR_ESTIMATE = "id, order_ref, customer_name, customer_email, customer_phone, shopify_customer_id, fee_cents, payment_status, booked_at, appointment_at, appointment_label, service_address, measured_at, cancelled_at, credit_order_ref, credit_estimate_number, project_id";
+
+export const bookingSnapshot = (b: BookingRow): BookingSnapshot => ({
+  id: Number(b.id), booked_at: String(b.booked_at), fee_cents: Number(b.fee_cents), payment_status: b.payment_status ?? null,
+  appointment_at: b.appointment_at ?? null, measured_at: b.measured_at ?? null, cancelled_at: b.cancelled_at ?? null,
+});
 
 /** The last ten digits of a phone, or "" when fewer than seven. */
 export const phoneKey = (s: string | null | undefined): string => {
@@ -163,16 +185,17 @@ export async function noMeasureCreditTag(b: Pick<BookingRow, "shopify_customer_i
     }
     const email = emailKey(b.customer_email);
     if (!email) return { tagged: false };
-    const d = await shopifyGraphql<{ customers: { nodes?: { email?: unknown; tags?: unknown }[] } | null }>(
-      "query EstimateCreditTagByEmail($q: String!) { customers(first: 10, query: $q) { nodes { email tags } } }", { q: `email:"${email.replace(/"/g, "")}"` }, 8000);
-    return { tagged: (d.customers?.nodes ?? []).some((n) => emailKey(String(n.email ?? "")) === email && hasTag(n.tags)) };
+    const d = await shopifyGraphql<{ customerByIdentifier: { tags?: unknown } | null }>(
+      "query EstimateCreditTagByEmail($id: CustomerIdentifierInput!) { customerByIdentifier(identifier: $id) { tags } }", { id: { emailAddress: email } }, 8000);
+    return { tagged: !!d.customerByIdentifier && hasTag(d.customerByIdentifier.tags) };
   } catch (e) {
     return { unknown: e instanceof Error ? e.message : String(e) };
   }
 }
 
 /** The credit's checks when a save newly applies it. Null when it may; else the refusal. */
-async function creditRefusal(doc: EstimateDoc, number: number | null): Promise<NextResponse | null> {
+async function creditRefusal(doc: EstimateDoc, number: number | null, ctx: EstimateContext): Promise<NextResponse | null> {
+  if (doc.measuring.measured_by !== "jk") return fail(422, "credit_not_jk", "The measuring credit is for a visit by JK Cabinets 2 You.");
   const id = doc.measuring.booking_id;
   if (id === null) return fail(422, "credit_no_booking", "The measuring credit needs the customer's booking.");
   const { data, error } = await supabase.from("measuring_bookings").select(BOOKING_FOR_ESTIMATE).eq("id", id).maybeSingle();
@@ -181,13 +204,12 @@ async function creditRefusal(doc: EstimateDoc, number: number | null): Promise<N
   if (!b) return fail(422, "credit_no_booking", "That measuring booking is not in the OMS.");
   const where = creditWhere(b, number === null ? null : estimateRef(number));
   if (where) return fail(422, "credit_taken", `The measuring credit of booking ${b.order_ref} is not available: ${where}.`);
+  if (b.payment_status !== "paid") return fail(422, "credit_unpaid", `Booking ${b.order_ref}'s payment is not verified as paid in Shopify (${b.payment_status ?? "no payment recorded"}), so its credit is not applied.`);
   const sameEmail = !!emailKey(doc.customer.email) && emailKey(doc.customer.email) === emailKey(b.customer_email);
   const samePhone = !!phoneKey(doc.customer.phone) && phoneKey(doc.customer.phone) === phoneKey(b.customer_phone);
   if (!sameEmail && !samePhone) {
     return fail(422, "credit_other_customer", `Booking ${b.order_ref} is ${b.customer_name || "another customer"}'s (${b.customer_email || b.customer_phone || "no email"}); the credit is the customer's own. Match the customer's email or phone first.`);
   }
-  const ctx = await loadContext(null);
-  if ("error" in ctx) return fail(500, "settings_unavailable", "Could not read the estimate settings, so nothing was saved. Try again.");
   const until = addDays(arizonaDateOf(b.booked_at), ctx.settings.measuring_credit_days);
   if (doc.date > until) return fail(422, "credit_expired", `The measuring credit of booking ${b.order_ref} ended ${longDate(until)}, ${ctx.settings.measuring_credit_days} days after it was booked.`);
   const tag = await noMeasureCreditTag(b);
@@ -212,27 +234,48 @@ async function catalogueRefusal(sources: ReturnType<typeof newCatalogueSources>,
   return null;
 }
 
+/** Shopify, asked for retail or trade -- a test stands it in. */
+type KindLookup = typeof lookUpCustomerKind;
+let kindLookup: KindLookup = lookUpCustomerKind;
+export function _setKindLookup(f: KindLookup | null): void { kindLookup = f ?? lookUpCustomerKind; }
+
 /**
  * The document a browser sent, made ready to store -- or the response refusing
  * it. `prev` is what the change is measured against: the saved document, the
- * one duplicated, or null for a new estimate.
+ * one duplicated or revised, or null for a new estimate. `recheck`: ask Shopify
+ * again whether the customer is a trade account (the builder's Check again).
  */
-export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: EstimatesMe, number: number | null):
+export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: EstimatesMe, number: number | null, recheck = false):
     Promise<{ doc: EstimateDoc; totals: EstimateTotals; stored: StoredTotals } | NextResponse> {
   const read = readDoc(raw);
   if ("problem" in read) return fail(422, "bad_doc", read.problem);
-  const ctx = await loadContext(read.doc.measuring.apply_credit ? read.doc.measuring.booking_id : null);
+  const got = read.doc;
+  const ctx = await loadContext(got.measuring.measured_by === "jk" ? got.measuring.booking_id : null);
   if ("error" in ctx) return fail(500, "settings_unavailable", "Could not read the estimate settings, so nothing was saved. Try again.");
-  if (read.doc.discount.kind === "promotion") {
-    const pid = read.doc.discount.promotion_id;
-    const p = ctx.promotions.find((x) => x.id === pid);
-    const had = prev?.discount.kind === "promotion" && prev.discount.promotion_id === pid;
+  for (const a of got.discounts.promotions) {
+    const p = ctx.promotions.find((x) => x.id === a.promotion_id);
+    const had = prev?.discounts.promotions.some((x) => x.promotion_id === a.promotion_id);
     if (!had && (!p || !p.active)) return fail(422, "promotion_unavailable", "That promotion is not available. Choose another, or none.");
   }
-  if (read.doc.tax.rate_id !== null && !ctx.rates.some((r) => r.id === read.doc.tax.rate_id && (r.active || prev?.tax.rate_id === r.id))) {
+  if (got.tax.rate_id !== null && !ctx.rates.some((r) => r.id === got.tax.rate_id && (r.active || prev?.tax.rate_id === r.id))) {
     return fail(422, "rate_unavailable", "That tax rate is not available. Choose another.");
   }
-  const doc = settle(read.doc, ctx);
+
+  // Retail or trade -- the server's, never the browser's.
+  let kind = got.customer.kind;
+  if (kind.source === "manager") {
+    if (!(prev?.customer.kind.source === "manager" && prev.customer.kind.trade === kind.trade && prev.customer.kind.tier_bp === kind.tier_bp
+        && prev.customer.kind.reason === kind.reason)) {
+      if (!kind.reason.trim()) return fail(422, "kind_reason", "Say why the customer's trade account is set by hand.");
+      if (kind.trade === null) return fail(422, "kind_reason", "Set the customer as retail or trade.");
+      kind = { ...kind, by: me.name, checked_at: new Date().toISOString(), company: "", looked_up: "" };
+    } else kind = prev.customer.kind;
+  } else {
+    const pk = prev?.customer.kind;
+    kind = !recheck && pk && pk.source !== "manager" && kindIsCurrent(pk, got.customer.email, got.customer.phone)
+      ? pk : await kindLookup(got.customer.email, got.customer.phone);
+  }
+  const doc = settle({ ...got, customer: { ...got.customer, kind } }, ctx);
   if (me.access !== "manager") {
     const m = managerChanges(prev, doc);
     if (m.length) return fail(403, "manager_only", `Only an Estimates Manager can make ${m[0]}.`, { changes: m });
@@ -241,7 +284,7 @@ export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: Est
   const cat = await catalogueRefusal(newCatalogueSources(prev, doc), today);
   if (cat) return cat;
   if (newlyAppliesCredit(prev, doc)) {
-    const c = await creditRefusal(doc, number);
+    const c = await creditRefusal(doc, number, ctx);
     if (c) return c;
   }
   const totals = estimateTotals(doc);
@@ -260,6 +303,14 @@ export function databaseRefusal(reason: string, extra: Record<string, unknown> =
     case "not_draft": return fail(409, "not_draft", "This revision is no longer a draft, so it cannot change.", extra);
     case "not_found": return fail(404, "not_found", "That estimate is not there.");
     case "no_job": return fail(422, "no_job", "That job is not there.");
+    case "not_latest": return fail(409, "not_latest", "A later revision of this estimate exists; decide on that one.");
+    case "not_issued": return fail(409, "not_issued", "This revision has not been sent yet.");
+    case "draft": return fail(409, "draft", "A draft is deleted, not archived.");
+    case "draft_exists": return fail(409, "draft_exists", `Revision ${String(extra.revision ?? "")} is already a draft: open that one.`, extra);
+    case "too_many": return fail(409, "too_many", "An estimate has at most 99 revisions.");
+    case "not_blank": return fail(409, "not_blank", "This estimate is not an untouched blank, so it is kept.");
+    case "bad_pdf": return fail(500, "bad_pdf", "The PDF could not be kept, so nothing changed. Try again.");
+    case "credit_on_issued": return fail(422, "credit_taken", "The sent revision applies another booking's measuring credit; this revision can only apply that one.");
     case "credit_used_on_order": return fail(422, "credit_taken", "That booking's measuring credit was used on a Shopify order.");
     case "credit_on_estimate": return fail(422, "credit_taken", "That booking's measuring credit is on another estimate.");
     case "credit_booking_cancelled": return fail(422, "credit_taken", "That measuring booking was cancelled, so its credit is not available.");
@@ -269,6 +320,79 @@ export function databaseRefusal(reason: string, extra: Record<string, unknown> =
     default: return fail(500, "refused", `The database refused the change (${reason}).`);
   }
 }
+
+// ── A custom job, imported (§6.28 point 1: Link & import; a job's New estimate) ──
+export const JOB_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+/**
+ * What a custom job brings to an estimate: its customer, its rooms with their
+ * finishes, its own SKU lines priced from the catalogue as it is TODAY, and the
+ * customer's measuring booking (measured by JK Cabinets 2 You; the credit is
+ * the employee's to apply). Refused, the response to return.
+ */
+export async function jobImport(jobId: string, today: string):
+    Promise<{ job: { id: string; name: string }; customer: ReturnType<typeof importFromJob>["customer"]; rooms: EstimateRoom[];
+      booking: BookingRow | null } | NextResponse> {
+  if (!JOB_ID_RE.test(jobId)) return fail(422, "no_job", "That job is not there.");
+  const { data: o, error } = await supabase.from("orders")
+    .select("id, name, type, customer_phone, customer_email, ship_to, custom_specs, quote_submission, sku_items").eq("id", jobId).maybeSingle();
+  if (error) return fail(500, "job_unavailable", "Could not read the job. Try again.");
+  if (!o || o.type !== "custom") return fail(422, "no_job", "Estimates link to a custom job; that one is not.");
+  const items: SkuItem[] = Array.isArray(o.sku_items) ? (o.sku_items as SkuItem[]).filter((i) => i && typeof i === "object") : [];
+  const skus = Array.from(new Set(items.map((i) => String(i.sku ?? "").trim()).filter(Boolean))).slice(0, 500);
+  const variants = Array.from(new Set(items.map((i) => String(i.variant_id ?? "")).filter((v) => /^\d+$/.test(v)))).slice(0, 500);
+  const rows: { id: string; sku: string; price: unknown; removed_at: string | null }[] = [];
+  for (const [col, vals] of [["sku", skus], ["id", variants]] as const) {
+    if (vals.length === 0) continue;
+    const r = await supabase.from("shopify_products").select("id, sku, price, removed_at").in(col, vals);
+    if (r.error) return fail(500, "catalogue_unavailable", "Could not read the catalogue. Try again.");
+    for (const x of r.data ?? []) if (!rows.some((y) => y.id === x.id)) rows.push(x as (typeof rows)[number]);
+  }
+  const quote = readQuoteSubmission(o.quote_submission);
+  const imported = importFromJob({ id: String(o.id), name: String(o.name ?? ""), customer_phone: String(o.customer_phone ?? ""),
+    customer_email: String(o.customer_email ?? ""), ship_to: String(o.ship_to ?? ""), specs: readCustomSpecs(o.custom_specs), quote, sku_items: items },
+    items.map((i) => priceFromCatalogue(i, rows)), today);
+  const list = await bookingsFor(imported.customer.email, imported.customer.phone);
+  if ("error" in list) return fail(500, "bookings_unavailable", "Could not read the measuring bookings. Try again.");
+  const b = preferredBooking(list);
+  return { job: { id: String(o.id), name: String(o.name ?? "") }, customer: imported.customer, rooms: imported.rooms,
+    booking: b && !b.cancelled_at ? b : null };
+}
+
+/** An import laid into a document: the customer's fields filled where blank (or all, `replace`), the rooms added, the booking. */
+export function withImport(doc: EstimateDoc, imp: { customer: { name: string; phone: string; email: string; address: string }; rooms: EstimateRoom[]; booking: BookingRow | null },
+    replaceCustomer: boolean): EstimateDoc {
+  const c = doc.customer;
+  const customer = replaceCustomer
+    ? { ...c, ...imp.customer }
+    : { ...c, name: c.name || imp.customer.name, phone: c.phone || imp.customer.phone, email: c.email || imp.customer.email, address: c.address || imp.customer.address };
+  const measuring = imp.booking && doc.measuring.measured_by !== "customer" && doc.measuring.booking_id === null
+    ? { ...doc.measuring, measured_by: "jk" as const, booking_id: Number(imp.booking.id) } : doc.measuring;
+  return { ...doc, customer, rooms: [...doc.rooms, ...imp.rooms].slice(0, 30), measuring };
+}
+
+/**
+ * A Manager's setting of retail or trade, on the estimate's trail (§6.28 point
+ * 4: "a Manager's override, with its reason, on the trail"). After the save
+ * that made it; the trail is a record, never the change, so it cannot fail it.
+ */
+export async function recordKindChange(number: number, revision: number, prev: EstimateDoc | null, next: EstimateDoc, me: { id: string; name: string }): Promise<void> {
+  const pk = prev?.customer.kind, nk = next.customer.kind;
+  const was = pk?.source === "manager", now = nk.source === "manager";
+  const same = was && now && pk!.trade === nk.trade && pk!.tier_bp === nk.tier_bp && pk!.reason === nk.reason;
+  if ((!was && !now) || same) return;
+  const detail = now ? { trade: nk.trade, tier_bp: nk.tier_bp, tier_name: nk.tier_name, reason: nk.reason } : { was_trade: pk!.trade, was_reason: pk!.reason };
+  try {
+    await supabase.from("estimate_events").insert({ number, revision, event: now ? "kind_set" : "kind_cleared", by_id: me.id, by_name: me.name, detail });
+  } catch { /* the trail is a record, not the change */ }
+}
+
+// ── The kept PDFs (bucket estimate-pdfs; private) ─────────────────────────────
+export const PDF_BUCKET = "estimate-pdfs";
+/** The file a customer receives: "JK-EST-1042.pdf", "JK-EST-1042-R1.pdf". */
+export const pdfFileName = (number: number, revision: number): string => `${estimateRef(number, revision)}.pdf`;
+/** Where a sent revision's PDF is kept: by number, the revision and its hash (a retried send never collides). */
+export const pdfPath = (number: number, revision: number, sha256: string): string => `${number}/${estimateRef(number, revision)}-${sha256.slice(0, 16)}.pdf`;
 
 /** A line on the job's trail (made, sent, approved, declined). Never fails the request. */
 export async function jobTrail(jobId: string | null, text: string): Promise<void> {

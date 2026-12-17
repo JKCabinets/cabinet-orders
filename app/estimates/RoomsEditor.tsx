@@ -1,137 +1,244 @@
 "use client";
 
 /**
- * The builder's rooms (2026-12-17, item 18 part 1a; §6.23 point 4, §6.24 point 4).
- * Each room: its name, moved up and down, deleted (asked first when it holds
- * amounts); its FINISHES -- style groups with a name, cabinet line, manufacturer
- * (Waypoint may be written), door style and finish; its categories -- one amount
- * or SKU lines, the method switch showing both totals and asking. A line sits
- * under one of its room's finishes and counts toward an offer by its finish's
- * cabinet line, unless set by hand. A one-amount category carries the part that
- * counts (blank: the whole when its finish's line counts).
+ * Rooms, finishes and categories (2026-12-17, item 18; part 1a, reworked for
+ * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28 points 2 and 3; the mockup's
+ * pages 3-6).
+ *
+ *   - Add room: an EMPTY room -- its name blank, no finishes, no categories --
+ *     open. Rooms and categories fold, each showing its total folded ("8 lines ·
+ *     $12,485.00"). Only the room being edited need be open.
+ *   - A finish is four dropdowns -- Applies to, Manufacturer, Door style, Finish
+ *     -- each taking a typed value as "Other" in the same field; added through
+ *     "Add a finish", edited in the room's row. Door styles and finishes are
+ *     suggested by manufacturer (/api/estimates/options). Waypoint is chosen and
+ *     shown here as Waypoint; the customer reads Select Cabinets.
+ *   - Add category: Cabinets, Hardware, Molding & trim, Panels & fillers,
+ *     Accessories, Other (named in place). One amount or Lines, both kept. With
+ *     two or more finishes in a room, the lines show a Finish column.
+ *   - What counts toward an offer (a one-amount category's part, a line's own
+ *     setting) is folded under More options.
  *
  * ⚠ A CATALOGUE LINE'S PRICE is the catalogue's, kept with its day; only a
  * Manager changes it (the server refuses anyone else).
  */
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Home, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
-  CABINET_LINES, CATEGORY_KINDS, CATEGORY_LABELS, categoryName, newCategory, newFinish, newLine, newRoom,
-  type CabinetLine, type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateLine, type EstimateRoom,
+  CATEGORY_KINDS, CATEGORY_LABELS, categoryName, newCategory, newFinish, newLine, newRoom,
+  type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
-import { categoryCents, categoryCentsBy, lineCents, lineEligible, longDate, money, roomCents } from "@/lib/estimateMath";
-import { FIELD, LABEL, MoneyInput, QtyInput } from "./inputs";
-import { PILL, PILL_ICON, PILL_SMALL, pillToggle } from "@/components/pill";
+import { APPLIES_TO, MAKERS, MAKER_LABEL, type Maker } from "@/lib/estimateMakers";
+import { categoryCents, categoryCentsBy, lineCents, longDate, money, roomCents } from "@/lib/estimateMath";
+import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
+import { MoneyInput, QtyInput } from "./inputs";
+import { Card, Combo, FIELD, KICKER, LABEL, Modal } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
-const ICON_BTN = PILL_ICON;
+export type MakerOptions = Record<Maker, { door_styles: string[]; finishes: string[]; from: string }>;
 
-export function RoomsEditor({ doc, edit, readOnly, manager, eligibleLines }: {
-  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean;
-  /** The chosen promotion's cabinet lines, or the default three (Select, J&K, HCI) to show what would count. */
-  eligibleLines: CabinetLine[];
+const MAKER_CHOICES = MAKERS.filter((m) => m.key !== "other").map((m) => m.label);
+const makerText = (f: Pick<EstimateFinish, "maker" | "maker_other">) => (f.maker === "other" ? f.maker_other : f.maker ? MAKER_LABEL[f.maker] : "");
+const fromMakerText = (t: string): { maker: Maker | ""; maker_other: string } => {
+  const m = MAKERS.find((x) => x.key !== "other" && x.label === t);
+  return m ? { maker: m.key, maker_other: "" } : t ? { maker: "other", maker_other: t.slice(0, 120) } : { maker: "other", maker_other: "" };
+};
+const finishLabel = (f: EstimateFinish, i: number) => f.applies_to.trim() || makerText(f) || `Finish ${i + 1}`;
+
+export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes }: {
+  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void;
 }) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set(doc.rooms.length === 1 ? [doc.rooms[0].id] : []));
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const addRoom = () => {
+    const r = newRoom("");
+    edit((d) => { d.rooms.push(r); });
+    setOpen(new Set([r.id]));
+  };
+  if (doc.rooms.length === 0) {
+    return (
+      <Card title="Rooms" right={<span className="text-[12.5px] text-cream/60">0 rooms</span>} testid="rooms">
+        <div className="flex flex-col items-center py-6 gap-3" data-rooms-empty>
+          <svg width="96" height="64" viewBox="0 0 96 64" fill="none" stroke="rgba(240,236,228,0.75)" strokeWidth="1.5" aria-hidden="true">
+            <rect x="6" y="4" width="22" height="20" rx="2" /><rect x="68" y="4" width="22" height="20" rx="2" /><path d="M48 8v14M41 15h14" stroke="#b8826a" strokeWidth="2" />
+            <path d="M2 34h92" /><rect x="6" y="36" width="84" height="24" rx="1" /><path d="M34 36v24M62 36v24M20 46h6M46 46h6M74 46h6" />
+          </svg>
+          <p className="text-[13.5px] text-cream/75">Add the first room to start pricing.</p>
+          {!readOnly && <button type="button" className={PILL_MAIN} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+        </div>
+      </Card>
+    );
+  }
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-rooms>
       {doc.rooms.map((room, ri) => (
-        <RoomCard key={room.id} room={room} index={ri} count={doc.rooms.length} edit={edit} readOnly={readOnly} manager={manager} eligibleLines={eligibleLines} />
+        <RoomCard key={room.id} room={room} index={ri} open={open.has(room.id)} onToggle={() => toggle(room.id)} edit={edit} readOnly={readOnly} manager={manager} options={options} />
       ))}
-      {!readOnly && doc.rooms.length < 30 && (
-        <button onClick={() => edit((d) => { d.rooms.push(newRoom(`Room ${d.rooms.length + 1}`)); })}
-          className={`${PILL} self-start`}>
-          <Plus className="w-3.5 h-3.5" />Add room
-        </button>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!readOnly && doc.rooms.length < 30 && <button type="button" className={PILL} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+        <span className="flex-1" />
+        <button type="button" className={PILL} onClick={onNotes}>Notes, scope & history</button>
+      </div>
     </div>
   );
 }
 
-function RoomCard({ room, index, count, edit, readOnly, manager, eligibleLines }: {
-  room: EstimateRoom; index: number; count: number; edit: Edit; readOnly: boolean; manager: boolean; eligibleLines: CabinetLine[];
+function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, options }: {
+  room: EstimateRoom; index: number; open: boolean; onToggle: () => void; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null;
 }) {
-  const R = (fn: (r: EstimateRoom, d: EstimateDoc) => void) => edit((d) => { const r = d.rooms.find((x) => x.id === room.id); if (r) fn(r, d); });
+  const R = (fn: (r: EstimateRoom) => void) => edit((d) => { const r = d.rooms.find((x) => x.id === room.id); if (r) fn(r); });
   const cents = roomCents(room);
+  const [openCats, setOpenCats] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState<"finish" | "category" | null>(null);
+  const [naming, setNaming] = useState(false);
+  const toggleCat = (id: string) => setOpenCats((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const remove = () => {
-    if (cents > 0 && !window.confirm(`${room.name || "This room"} holds ${money(cents)}. Delete it?`)) return;
+    if (cents !== 0 && !window.confirm(`${room.name || `Room ${index + 1}`} holds ${money(cents)}. Delete it?`)) return;
     edit((d) => { d.rooms = d.rooms.filter((x) => x.id !== room.id); });
   };
-  const move = (by: number) => edit((d) => {
-    const i = d.rooms.findIndex((x) => x.id === room.id), j = i + by;
-    if (i < 0 || j < 0 || j >= d.rooms.length) return;
-    [d.rooms[i], d.rooms[j]] = [d.rooms[j], d.rooms[i]];
-  });
-  const present = new Set(room.categories.map((c) => c.kind));
+  const addCategory = (kind: CategoryKind, label = "") => {
+    const c = newCategory(kind, label);
+    R((r) => { r.categories.push(c); });
+    setOpenCats(new Set([c.id]));
+    setAdding(null);
+    setNaming(false);
+  };
+
+  if (!open) {
+    return (
+      <section className="glass-sage rounded-panel px-5 py-3.5 flex items-center gap-3 cursor-pointer" onClick={onToggle} role="button" aria-expanded={false}
+        data-room={room.name || `Room ${index + 1}`} data-folded>
+        <Home className="w-4 h-4 text-cream/65" />
+        <span className={`text-[15px] font-medium flex-1 truncate ${room.name ? "text-cream" : "text-cream/50"}`}>{room.name || `Room ${index + 1} (unnamed)`}</span>
+        <span className="text-[13px] tabular-nums text-cream/75">{money(cents)}</span>
+        <ChevronDown className="w-4 h-4 text-cream/55" />
+      </section>
+    );
+  }
+  const two = room.finishes.length >= 2;
   return (
-    <div className="glass-sage rounded-panel px-4 py-3.5" data-room={room.name}>
-      <div className="flex items-center gap-2 mb-3">
-        <input value={room.name} disabled={readOnly} aria-label="Room name" maxLength={120}
-          onChange={(e) => R((r) => { r.name = e.target.value; })}
-          className="font-display text-[19px] text-cream bg-transparent border-b border-transparent focus:border-white/25 outline-none flex-1 min-w-0" />
-        <span className="text-[13px] tabular-nums text-cream/85" data-room-total>{money(cents)}</span>
-        {!readOnly && (
-          <>
-            <button className={ICON_BTN} aria-label="Move room up" disabled={index === 0} onClick={() => move(-1)}><ArrowUp className="w-3.5 h-3.5" /></button>
-            <button className={ICON_BTN} aria-label="Move room down" disabled={index === count - 1} onClick={() => move(1)}><ArrowDown className="w-3.5 h-3.5" /></button>
-            <button className={ICON_BTN} aria-label="Delete room" onClick={remove}><Trash2 className="w-3.5 h-3.5" /></button>
-          </>
-        )}
+    <section className="glass-sage rounded-panel px-5 py-4" data-room={room.name || `Room ${index + 1}`} data-panel={`room.${room.id}`}>
+      <div className="flex items-center gap-2.5 mb-3">
+        <input value={room.name} disabled={readOnly} aria-label="Room name" maxLength={120} placeholder="Enter room name" data-field={`room.${room.id}`}
+          onChange={(e) => { const v = e.target.value; R((r) => { r.name = v; }); }}
+          className="font-display text-[24px] text-cream bg-transparent border-b border-transparent focus:border-white/25 outline-none flex-1 min-w-0 placeholder:text-cream/35" />
+        <span className="text-[16px] font-medium tabular-nums text-cream" data-room-total>{money(cents)}</span>
+        {!readOnly && <button type="button" className={PILL_ICON} aria-label="Delete room" onClick={remove}><Trash2 className="w-3.5 h-3.5" /></button>}
+        <button type="button" className={PILL_ICON} aria-label="Fold the room" onClick={onToggle}><ChevronDown className="w-3.5 h-3.5 rotate-180" /></button>
       </div>
 
-      {/* Finishes */}
-      <p className={LABEL}>Finishes</p>
-      <div className="flex flex-col gap-1.5 mb-3">
-        {room.finishes.map((f) => {
-          const F = (fn: (x: typeof f) => void) => R((r) => { const x = r.finishes.find((y) => y.id === f.id); if (x) fn(x); });
-          const used = room.categories.some((c) => c.finish_id === f.id || c.lines.some((l) => l.finish_id === f.id));
-          return (
-            <div key={f.id} className="grid grid-cols-[1fr_120px_1fr_1fr_1fr_auto] gap-1.5 items-center" data-finish={f.name}>
-              <input className={FIELD} value={f.name} disabled={readOnly} placeholder="Perimeter" aria-label="Finish name" maxLength={120} onChange={(e) => F((x) => { x.name = e.target.value; })} />
-              <select className={FIELD} value={f.line} disabled={readOnly} aria-label="Cabinet line" onChange={(e) => F((x) => { x.line = e.target.value as CabinetLine; })}>
-                {CABINET_LINES.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
-              </select>
-              <input className={FIELD} value={f.manufacturer} disabled={readOnly} placeholder="Manufacturer" aria-label="Manufacturer" maxLength={120} onChange={(e) => F((x) => { x.manufacturer = e.target.value; })} />
-              <input className={FIELD} value={f.door_style} disabled={readOnly} placeholder="Door style" aria-label="Door style" maxLength={120} onChange={(e) => F((x) => { x.door_style = e.target.value; })} />
-              <input className={FIELD} value={f.finish} disabled={readOnly} placeholder="Finish" aria-label="Finish" maxLength={120} onChange={(e) => F((x) => { x.finish = e.target.value; })} />
-              {!readOnly ? (
-                <button className={ICON_BTN} aria-label="Remove finish" onClick={() => {
-                  if (used && !window.confirm(`Lines are under ${f.name || "this finish"}. Remove it? They will be under no finish (and count toward no offer by it).`)) return;
-                  R((r) => {
-                    r.finishes = r.finishes.filter((x) => x.id !== f.id);
-                    for (const c of r.categories) { if (c.finish_id === f.id) c.finish_id = null; for (const l of c.lines) if (l.finish_id === f.id) l.finish_id = null; }
-                  });
-                }}><X className="w-3.5 h-3.5" /></button>
-              ) : <span />}
-            </div>
-          );
-        })}
-        {!readOnly && room.finishes.length < 20 && (
-          <button onClick={() => R((r) => { r.finishes.push(newFinish(r.finishes.length === 0 ? "Cabinets" : "")); })}
-            className={`${PILL_SMALL} self-start`}><Plus className="w-3 h-3" />Add finish</button>
-        )}
-      </div>
-
-      {/* Categories */}
-      <div className="flex flex-col gap-2.5">
-        {room.categories.map((c) => (
-          <CategoryBlock key={c.id} room={room} cat={c} R={R} readOnly={readOnly} manager={manager} eligibleLines={eligibleLines} />
-        ))}
-      </div>
-      {!readOnly && room.categories.length < 12 && (
-        <select className={`${FIELD} mt-2.5 text-[11px]`} value="" aria-label="Add a category"
-          onChange={(e) => { const k = e.target.value as CategoryKind; if (k) R((r) => { r.categories.push(newCategory(k, r.finishes[0]?.id ?? null)); }); }}>
-          <option value="">Add a category…</option>
-          {CATEGORY_KINDS.filter((k) => k === "other" || !present.has(k)).map((k) => <option key={k} value={k}>{CATEGORY_LABELS[k]}</option>)}
-        </select>
+      {/* Finishes: four dropdowns each, edited in the row. */}
+      {room.finishes.length > 0 && (
+        <div className="flex flex-col gap-2 mb-2">
+          <div className="grid grid-cols-[1fr_1.2fr_1fr_1fr_24px] gap-2">
+            {["Applies to", "Manufacturer", "Door style", "Finish"].map((h) => <span key={h} className={KICKER}>{h}</span>)}<span />
+          </div>
+          {room.finishes.map((f) => <FinishRow key={f.id} room={room} f={f} R={R} readOnly={readOnly} options={options} />)}
+        </div>
       )}
+      {!readOnly && room.finishes.length < 20 && (
+        <button type="button" className={`${PILL_SMALL} mb-3`} onClick={() => setAdding("finish")}><Plus className="w-3 h-3" />{room.finishes.length ? "Add finish" : "Add a finish"}</button>
+      )}
+
+      <div className="border-t border-white/10 pt-3 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-[19px] text-cream">Categories</span>
+          <span className="text-[12px] text-cream/55">{room.categories.length} categor{room.categories.length === 1 ? "y" : "ies"}</span>
+        </div>
+        {room.categories.map((c) => (
+          <CategoryBlock key={c.id} room={room} cat={c} R={R} open={openCats.has(c.id)} onToggle={() => toggleCat(c.id)} readOnly={readOnly} manager={manager} two={two} />
+        ))}
+        {!readOnly && room.categories.length < 12 && (
+          <div className="relative">
+            <button type="button" className={PILL} aria-expanded={adding === "category"} onClick={() => setAdding(adding === "category" ? null : "category")}>
+              <Plus className="w-3.5 h-3.5" />Add category<ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {adding === "category" && (
+              <div className="absolute z-30 mt-1 w-[230px] rounded-xl border border-white/14 bg-[#22302c] shadow-2xl py-1" role="menu">
+                {CATEGORY_KINDS.filter((k) => k !== "other").map((k) => (
+                  <button key={k} type="button" role="menuitem" onClick={() => addCategory(k)} className="w-full text-left px-3 py-1.5 text-[13px] text-cream/85 hover:bg-white/8">{CATEGORY_LABELS[k]}</button>
+                ))}
+                {!naming ? (
+                  <button type="button" role="menuitem" onClick={() => setNaming(true)} className="w-full flex items-center justify-between text-left px-3 py-1.5 text-[13px] text-cream/85 hover:bg-white/8 border-t border-white/10 mt-1">
+                    Other <Pencil className="w-3.5 h-3.5 text-cream/55" />
+                  </button>
+                ) : (
+                  <form className="px-2 py-1.5 border-t border-white/10 mt-1 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("name"); addCategory("other", String(v ?? "").trim().slice(0, 120)); }}>
+                    <input name="name" autoFocus className={`${FIELD} flex-1 min-w-0`} placeholder="Name it" maxLength={120} aria-label="Other category name" />
+                    <button type="submit" className={PILL_SMALL}>Add</button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {adding === "finish" && <FinishModal room={room} index={index} options={options} onClose={() => setAdding(null)}
+        onAdd={(f) => { R((r) => { r.finishes.push(f); }); setAdding(null); }} />}
+    </section>
+  );
+}
+
+function FinishFields({ f, set, options, disabled }: { f: EstimateFinish; set: (p: Partial<EstimateFinish>) => void; options: MakerOptions | null; disabled: boolean }) {
+  const o = f.maker && options ? options[f.maker] : null;
+  return {
+    applies: <Combo label="Applies to" value={f.applies_to} choices={APPLIES_TO} disabled={disabled} placeholder="Applies to" onChange={(v) => set({ applies_to: v.slice(0, 120) })} />,
+    maker: <Combo label="Manufacturer" value={makerText(f)} choices={MAKER_CHOICES} disabled={disabled} placeholder="Choose manufacturer" onChange={(v) => set(fromMakerText(v))} />,
+    door: <Combo label="Door style" value={f.door_style} choices={o?.door_styles ?? []} disabled={disabled} placeholder="Choose door style" onChange={(v) => set({ door_style: v.slice(0, 120) })} />,
+    finish: <Combo label="Finish" value={f.finish} choices={o?.finishes ?? []} disabled={disabled} placeholder="Choose finish" onChange={(v) => set({ finish: v.slice(0, 120) })} />,
+  };
+}
+
+function FinishRow({ room, f, R, readOnly, options }: { room: EstimateRoom; f: EstimateFinish; R: (fn: (r: EstimateRoom) => void) => void; readOnly: boolean; options: MakerOptions | null }) {
+  const set = (p: Partial<EstimateFinish>) => R((r) => { const x = r.finishes.find((y) => y.id === f.id); if (x) Object.assign(x, p); });
+  const used = room.categories.some((c) => c.finish_id === f.id || c.lines.some((l) => l.finish_id === f.id));
+  const parts = FinishFields({ f, set, options, disabled: readOnly });
+  return (
+    <div className="grid grid-cols-[1fr_1.2fr_1fr_1fr_24px] gap-2 items-center" data-finish={f.applies_to || f.id} data-field={`finish.${f.id}`}>
+      {parts.applies}{parts.maker}{parts.door}{parts.finish}
+      {!readOnly ? (
+        <button type="button" className={PILL_ICON} aria-label="Remove finish" onClick={() => {
+          if (used && !window.confirm(`Lines are under ${f.applies_to || "this finish"}. Remove it? They will be under no finish.`)) return;
+          R((r) => {
+            r.finishes = r.finishes.filter((x) => x.id !== f.id);
+            for (const c of r.categories) { if (c.finish_id === f.id) c.finish_id = null; for (const l of c.lines) if (l.finish_id === f.id) l.finish_id = null; }
+          });
+        }}><X className="w-3.5 h-3.5" /></button>
+      ) : <span />}
     </div>
   );
 }
 
-function CategoryBlock({ room, cat, R, readOnly, manager, eligibleLines }: {
-  room: EstimateRoom; cat: EstimateCategory; R: (fn: (r: EstimateRoom, d: EstimateDoc) => void) => void;
-  readOnly: boolean; manager: boolean; eligibleLines: CabinetLine[];
+function FinishModal({ room, index, options, onClose, onAdd }: { room: EstimateRoom; index: number; options: MakerOptions | null; onClose: () => void; onAdd: (f: EstimateFinish) => void }) {
+  const [f, setF] = useState<EstimateFinish>(() => newFinish(room.finishes.length === 0 ? "Main cabinets" : ""));
+  const parts = FinishFields({ f, set: (p) => setF((x) => ({ ...x, ...p })), options, disabled: false });
+  const ready = !!(f.applies_to.trim() && f.maker && (f.maker !== "other" || f.maker_other.trim()));
+  return (
+    <Modal title="Add a finish" kicker={`${room.name || `Room ${index + 1}`}  /  Cabinets`} onClose={onClose} footer={
+      <>
+        <button type="button" className={PILL} onClick={onClose}>Cancel</button>
+        <button type="button" className={PILL_MAIN} disabled={!ready} onClick={() => onAdd(f)}>Add finish</button>
+      </>
+    }>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <label><span className={LABEL}>Applies to</span>{parts.applies}</label>
+        <label><span className={LABEL}>Door style</span>{parts.door}</label>
+        <label><span className={LABEL}>Manufacturer</span>{parts.maker}</label>
+        <label><span className={LABEL}>Finish</span>{parts.finish}</label>
+      </div>
+      {f.maker && options?.[f.maker]?.from === "estimates" && <p className="text-[11.5px] text-cream/50 mt-2">Door styles and finishes suggested from earlier estimates for this manufacturer.</p>}
+    </Modal>
+  );
+}
+
+function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }: {
+  room: EstimateRoom; cat: EstimateCategory; R: (fn: (r: EstimateRoom) => void) => void; open: boolean; onToggle: () => void;
+  readOnly: boolean; manager: boolean; two: boolean;
 }) {
   const C = (fn: (c: EstimateCategory) => void) => R((r) => { const c = r.categories.find((x) => x.id === cat.id); if (c) fn(c); });
   const L = (id: string, fn: (l: EstimateLine) => void) => C((c) => { const l = c.lines.find((x) => x.id === id); if (l) fn(l); });
+  const [more, setMore] = useState(false);
+  const total = categoryCents(cat);
   const switchTo = (method: EstimateCategory["method"]) => {
     if (method === cat.method) return;
     const lines = categoryCentsBy(cat, "lines"), amount = categoryCentsBy(cat, "amount");
@@ -139,95 +246,122 @@ function CategoryBlock({ room, cat, R, readOnly, manager, eligibleLines }: {
         && !window.confirm(`The lines come to ${money(lines)}; the one amount is ${money(amount)}. Count the ${method === "lines" ? "lines" : "one amount"}? Both are kept.`)) return;
     C((c) => { c.method = method; });
   };
-  const finishOpts = room.finishes.map((f) => <option key={f.id} value={f.id}>{f.name || "(unnamed)"}</option>);
-  const lineOf = (id: string | null) => room.finishes.find((f) => f.id === id)?.line ?? null;
+  const summary = cat.method === "lines" ? `${cat.lines.length} line${cat.lines.length === 1 ? "" : "s"}  ·  ${money(total)}` : money(total);
+  if (!open) {
+    return (
+      <button type="button" onClick={onToggle} aria-expanded={false} className="flex items-center gap-2 py-2 px-1 text-left border-b border-white/8" data-category={categoryName(cat)}>
+        <span className="text-[14px] font-medium text-cream flex-1">{categoryName(cat)}</span>
+        <span className="text-[12.5px] tabular-nums text-cream/65">{summary}</span>
+        <ChevronDown className="w-4 h-4 text-cream/55" />
+      </button>
+    );
+  }
+  const finishOpts = room.finishes.map((f, i) => <option key={f.id} value={f.id}>{finishLabel(f, i)}</option>);
+  const cols = two ? "grid-cols-[110px_90px_1fr_56px_96px_90px_24px]" : "grid-cols-[96px_1fr_60px_100px_92px_24px]";
   return (
-    <div className="rounded-lg border border-white/8 bg-black/10 px-3 py-2.5" data-category={categoryName(cat)}>
-      <div className="flex items-center gap-2 mb-2">
+    <div className="rounded-xl border border-white/12 bg-black/10 px-3.5 py-3" data-category={categoryName(cat)} data-open>
+      <div className="flex items-center gap-2 mb-2.5">
         {cat.kind === "other" ? (
-          <input className={`${FIELD} w-[180px]`} value={cat.label} disabled={readOnly} placeholder="Other (name it)" aria-label="Category name" maxLength={120}
-            onChange={(e) => C((c) => { c.label = e.target.value; })} />
-        ) : <span className="text-[13px] text-cream">{CATEGORY_LABELS[cat.kind]}</span>}
-        <div className="flex gap-1 ml-1" role="group" aria-label="Method">
+          <input className={`${FIELD} w-[190px]`} value={cat.label} disabled={readOnly} placeholder="Other (name it)" aria-label="Category name" maxLength={120}
+            onChange={(e) => { const v = e.target.value; C((c) => { c.label = v; }); }} />
+        ) : <span className="text-[14.5px] font-medium text-cream">{CATEGORY_LABELS[cat.kind]}</span>}
+        <div className="flex gap-1 ml-1 rounded-full border border-white/12 p-0.5" role="group" aria-label="One amount or lines">
           {(["amount", "lines"] as const).map((m) => (
-            <button key={m} disabled={readOnly} onClick={() => switchTo(m)} aria-pressed={cat.method === m}
-              className={pillToggle(cat.method === m)}>
+            <button key={m} type="button" disabled={readOnly} onClick={() => switchTo(m)} aria-pressed={cat.method === m} className={pillToggle(cat.method === m)}>
               {m === "amount" ? "One amount" : "Lines"}
             </button>
           ))}
         </div>
         <span className="flex-1" />
-        <span className="text-[12px] tabular-nums text-cream/85">{money(categoryCents(cat))}</span>
+        <span className="text-[14.5px] font-medium tabular-nums text-cream">{money(total)}</span>
         {!readOnly && (
-          <button className={ICON_BTN} aria-label="Remove category" onClick={() => {
+          <button type="button" className={PILL_ICON} aria-label="Remove category" onClick={() => {
             const both = categoryCentsBy(cat, "lines") + categoryCentsBy(cat, "amount");
-            if (both > 0 && !window.confirm(`Remove ${categoryName(cat)} (${money(categoryCents(cat))})?`)) return;
+            if (both > 0 && !window.confirm(`Remove ${categoryName(cat)} (${money(total)})?`)) return;
             R((r) => { r.categories = r.categories.filter((x) => x.id !== cat.id); });
           }}><Trash2 className="w-3.5 h-3.5" /></button>
         )}
+        <button type="button" className={PILL_ICON} aria-label="Fold the category" onClick={onToggle}><ChevronDown className="w-3.5 h-3.5 rotate-180" /></button>
       </div>
 
       {cat.method === "amount" ? (
-        <div className="grid grid-cols-[140px_1fr_170px] gap-2 items-end">
+        <div className="flex flex-wrap items-end gap-3">
           <label><span className={LABEL}>Amount</span>
-            <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-full" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
-          <label><span className={LABEL}>Finish</span>
-            <select className={`${FIELD} w-full`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
-              onChange={(e) => C((c) => { c.finish_id = e.target.value || null; })}>
-              <option value="">No finish</option>{finishOpts}
-            </select></label>
-          <label title="Blank: the whole amount when its finish's cabinet line counts toward the offer, else none.">
-            <span className={LABEL}>Counts toward the offer</span>
-            <MoneyInput value={cat.eligible_cents} blank disabled={readOnly} aria-label="Eligible part" className="w-full"
-              placeholder={money(lineOf(cat.finish_id) && eligibleLines.includes(lineOf(cat.finish_id)!) ? cat.amount_cents : 0)}
-              onChange={(v) => C((c) => { c.eligible_cents = v === null ? null : Math.min(v, c.amount_cents); })} /></label>
+            <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-[150px]" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
+          {room.finishes.length > 0 && (
+            <label><span className={LABEL}>Finish</span>
+              <select className={`${FIELD} w-[190px]`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
+                onChange={(e) => { const v = e.target.value || null; C((c) => { c.finish_id = v; }); }}>
+                <option value="">{room.finishes.length === 1 ? finishLabel(room.finishes[0], 0) : "No finish"}</option>{room.finishes.length > 1 && finishOpts}
+              </select></label>
+          )}
         </div>
       ) : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           {cat.lines.length > 0 && (
-            <div className="grid grid-cols-[110px_96px_1fr_64px_100px_92px_70px_22px] gap-1.5 text-[9px] uppercase tracking-[0.12em] text-cream/40 px-0.5">
-              <span>Finish</span><span>Item</span><span>Description</span><span className="text-right">Qty</span><span className="text-right">Unit price</span>
-              <span className="text-right">Amount</span><span title="Counts toward the offer">Offer</span><span />
+            <div className={`grid ${cols} gap-2 ${KICKER} px-0.5`}>
+              {two && <span>Finish</span>}<span>SKU</span><span>Description</span><span className="text-right">Qty</span><span className="text-right">Unit price</span><span className="text-right">Amount</span><span />
             </div>
           )}
           {cat.lines.map((l) => {
             const fromCatalogue = l.source.kind === "catalogue" ? l.source : null;
             const changed = fromCatalogue && l.unit_cents !== fromCatalogue.price_cents;
-            const counts = lineEligible(l, room, eligibleLines);
             return (
-              <div key={l.id} className="flex flex-col" data-line={l.item}>
-                <div className="grid grid-cols-[110px_96px_1fr_64px_100px_92px_70px_22px] gap-1.5 items-center">
-                  <select className={FIELD} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Line finish" onChange={(e) => L(l.id, (x) => { x.finish_id = e.target.value || null; })}>
-                    <option value="">No finish</option>{finishOpts}
-                  </select>
-                  <input className={`${FIELD} font-mono`} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="Item" maxLength={120}
-                    onChange={(e) => L(l.id, (x) => { x.item = e.target.value; })} />
+              <div key={l.id} className="flex flex-col" data-line={l.item} data-field={`line.${l.id}`}>
+                <div className={`grid ${cols} gap-2 items-center`}>
+                  {two && (
+                    <select className={FIELD} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Line finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
+                      <option value="">No finish</option>{finishOpts}
+                    </select>
+                  )}
+                  <input className={FIELD} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="SKU" maxLength={120}
+                    onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
                   <input className={FIELD} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Description" maxLength={500}
-                    onChange={(e) => L(l.id, (x) => { x.description = e.target.value; })} />
+                    onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
                   <QtyInput value={l.qty_h} disabled={readOnly} aria-label="Quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
                   <MoneyInput value={l.unit_cents} disabled={readOnly || (!!fromCatalogue && !manager)} aria-label="Unit price"
                     title={fromCatalogue && !manager ? "The catalogue's price: only a Manager changes it." : undefined}
                     onChange={(v) => L(l.id, (x) => { x.unit_cents = v ?? 0; })} />
-                  <span className="text-right tabular-nums text-[12px] text-cream/85">{money(lineCents(l))}</span>
-                  <select className={`${FIELD} text-[10px]`} value={l.eligible === null ? "auto" : l.eligible ? "yes" : "no"} disabled={readOnly} aria-label="Counts toward the offer"
-                    title={l.eligible === null ? `By its finish: ${counts ? "counts" : "does not count"}` : "Set by hand"}
-                    onChange={(e) => L(l.id, (x) => { x.eligible = e.target.value === "auto" ? null : e.target.value === "yes"; })}>
-                    <option value="auto">{counts && l.eligible === null ? "Auto ✓" : l.eligible === null ? "Auto ✗" : "Auto"}</option>
-                    <option value="yes">Yes</option><option value="no">No</option>
-                  </select>
-                  {!readOnly ? <button className={ICON_BTN} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><X className="w-3.5 h-3.5" /></button> : <span />}
+                  <span className="text-right tabular-nums text-[13.5px] font-medium text-cream">{money(lineCents(l))}</span>
+                  {!readOnly ? <button type="button" className={PILL_ICON} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
                 </div>
                 {fromCatalogue && (
-                  <span className="text-[10px] text-cream/45 pl-[118px] mt-0.5">
-                    Catalogue {money(fromCatalogue.price_cents)} on {longDate(fromCatalogue.taken_on)}{changed ? " — price changed by a Manager" : ""}
-                  </span>
+                  <span className="text-[11px] text-cream/50 mt-0.5">Catalogue {money(fromCatalogue.price_cents)} on {longDate(fromCatalogue.taken_on)}{changed ? " — price changed by a Manager" : ""}</span>
                 )}
               </div>
             );
           })}
           {!readOnly && cat.lines.length < 200 && (
-            <button onClick={() => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? room.finishes[0]?.id ?? null)); })}
-              className={`${PILL_SMALL} self-start mt-1`}><Plus className="w-3 h-3" />Add line</button>
+            <button type="button" className={`${PILL_SMALL} self-start mt-1`}
+              onClick={() => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? (room.finishes.length === 1 ? room.finishes[0].id : null))); })}>
+              <Plus className="w-3 h-3" />Add line
+            </button>
+          )}
+        </div>
+      )}
+
+      {cat.kind === "cabinets" && (
+        <div className="mt-2.5">
+          <button type="button" className="text-[11.5px] text-cream/55 hover:text-cream flex items-center gap-1" aria-expanded={more} onClick={() => setMore(!more)}>
+            <ChevronDown className={`w-3 h-3 transition-transform ${more ? "rotate-180" : ""}`} />More options
+          </button>
+          {more && (
+            <div className="mt-2 rounded-lg border border-white/10 px-3 py-2.5 flex flex-col gap-2" data-more-options>
+              <p className="text-[11.5px] text-cream/60">What counts toward an offer follows each finish's manufacturer. Set it by hand here when a part should not count.</p>
+              {cat.method === "amount" ? (
+                <label className="flex items-center gap-2 text-[12.5px] text-cream/80">Counts toward offers
+                  <MoneyInput value={cat.eligible_cents} blank disabled={readOnly} aria-label="The part that counts" className="w-[140px]" placeholder="All of it, by its finish"
+                    onChange={(v) => C((c) => { c.eligible_cents = v === null ? null : Math.min(v, c.amount_cents); })} /></label>
+              ) : cat.lines.map((l) => (
+                <label key={l.id} className="flex items-center gap-2 text-[12.5px] text-cream/80">
+                  <span className="w-[140px] truncate">{l.item || l.description || "A line"}</span>
+                  <select className={`${FIELD} w-[200px]`} value={l.eligible === null ? "auto" : l.eligible ? "yes" : "no"} disabled={readOnly} aria-label="Counts toward offers"
+                    onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.eligible = v === "auto" ? null : v === "yes"; }); }}>
+                    <option value="auto">By its finish</option><option value="yes">Counts</option><option value="no">Does not count</option>
+                  </select>
+                </label>
+              ))}
+            </div>
           )}
         </div>
       )}

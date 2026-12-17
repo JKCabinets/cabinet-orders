@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The builder's number inputs (2026-12-17, item 18 part 1a): money, quantity and
- * percent typed as a person types them ("1,240.50", "1.5", "5"), read EXACTLY by
+ * The builder's number inputs (2026-12-17, item 18; part 1a, and 1b): money,
+ * quantity and percent typed as a person types them ("1,240.50", "1.5", "5%"),
+ * read EXACTLY by
  * lib/estimateMath's parsers into whole cents / hundredths / basis points -- no
  * floating point between the keyboard and the stored figure. The text is the
  * person's while they type; a value that is not a number yet changes nothing,
@@ -10,9 +11,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { moneyInput, parseMoney, parsePercent, parseQty, qtyText } from "@/lib/estimateMath";
+import { FIELD as UI_FIELD } from "./ui";
 
 type Common = { className?: string; disabled?: boolean; placeholder?: string; "aria-label"?: string; title?: string };
-const BASE = "bg-white/5 border border-white/12 rounded-md px-2 py-1 text-[12px] text-cream outline-none focus:border-white/30 disabled:opacity-60 tabular-nums";
+const BASE = `${UI_FIELD} tabular-nums`;
 
 function useTyped<T>(value: T, show: (v: T) => string) {
   const [text, setText] = useState(show(value));
@@ -58,7 +60,8 @@ export function QtyInput({ value, onChange, ...rest }: Common & { value: number;
   );
 }
 
-const showPercent = (bp: number) => String(Number((bp / 100).toFixed(2)));
+/** ⚠ The percent shown WITH its sign, typed with or without it (§6.28 point 4: "5%, 10%, 7.5%"). */
+const showPercent = (bp: number) => `${Number((bp / 100).toFixed(2))}%`;
 /** A percent to two places, as basis points. */
 export function PercentInput({ value, onChange, max = 10000, ...rest }: Common & { value: number; onChange: (bp: number) => void; max?: number }) {
   const { text, setText, focused } = useTyped(value, showPercent);
@@ -78,4 +81,4 @@ export function PercentInput({ value, onChange, max = 10000, ...rest }: Common &
 }
 
 export const FIELD = BASE;
-export const LABEL = "block text-[10px] uppercase tracking-[0.14em] text-cream/45 mb-1";
+export { LABEL } from "./ui";

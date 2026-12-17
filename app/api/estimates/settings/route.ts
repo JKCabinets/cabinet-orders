@@ -3,10 +3,12 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import { loadContext } from "@/lib/estimateServer";
-import { CATEGORY_KINDS, isDate, type CabinetLine, type CategoryKind } from "@/lib/estimateDoc";
+import { CATEGORY_KINDS, isDate, type BrandGroup, type CategoryKind } from "@/lib/estimateDoc";
+import { BRAND_KEYS } from "@/lib/estimateMakers";
 
 /**
- * /api/estimates/settings (2026-12-17, item 18 part 1a; §6.24 point 12).
+ * /api/estimates/settings (2026-12-17, item 18; part 1a, revised for part 1b --
+ * SESSION-HANDOFF-2026-11-06.md §6.28 points 4 and 5).
  *
  * GET  the settings, the tax rates and the promotions (Estimates access: the
  *      builder settles every draft against them), and the caller's access -- so
@@ -15,13 +17,19 @@ import { CATEGORY_KINDS, isDate, type CabinetLine, type CategoryKind } from "@/l
  *      { promotion: {...} } -- recorded in audit_log. A later change alters only
  *      drafts (their next save); a sent revision keeps what it was sent with.
  *
- * ⚠ "CONFIRMED BY THE ACCOUNTANT" is the switch §6.24 point 6 holds Send and
- * Mark as Sent to (part 1b). Turned on, it records who and when.
+ * A promotion (1b): its words as printed ("First order" -> "First order ·
+ * 5%"), its percent or the customer's trade tier, what it counts (the Cabinets
+ * or every category), who may have it (retail and trade, retail only, trade
+ * accounts only), its qualifying brands, minimum, dates, first-time question,
+ * whether it combines with other offers, and whether it is on.
+ *
+ * ⚠ The accountant's confirmation is GONE (Garrett, 2026-12-17): its columns
+ * stay in the database, unread and never written (migrations/2026-12-18).
  */
 
 const fail = (status: number, message: string) => NextResponse.json({ error: "invalid", message }, { status });
 const whole = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= lo && v <= hi;
-const LINES: CabinetLine[] = ["select", "jk", "hci", "other"];
+const LINES: readonly BrandGroup[] = BRAND_KEYS;
 
 async function fresh(access: string) {
   const ctx = await loadContext(null);
@@ -64,12 +72,6 @@ export async function PUT(req: NextRequest) {
       if (!data || !data.active) return fail(422, "The default tax rate must be an active rate.");
       up.default_tax_rate_id = s.default_tax_rate_id;
     }
-    if ("accountant_confirmed" in s) {
-      if (typeof s.accountant_confirmed !== "boolean") return fail(422, "Confirmed by the accountant: yes or no.");
-      up.accountant_confirmed = s.accountant_confirmed;
-      up.confirmed_by = s.accountant_confirmed ? by : null;
-      up.confirmed_at = s.accountant_confirmed ? now : null;
-    }
     if ("next_step_default" in s) {
       if (typeof s.next_step_default !== "string" || s.next_step_default.length > 4000) return fail(422, "Next step: at most 4,000 characters.");
       up.next_step_default = s.next_step_default;
@@ -107,16 +109,23 @@ export async function PUT(req: NextRequest) {
     const p = body.promotion;
     const name = typeof p.name === "string" ? p.name.trim() : "";
     if (!name || name.length > 120) return fail(422, "A promotion needs its name, at most 120 characters.");
+    const label = typeof p.label === "string" ? p.label.trim() : "";
+    if (label.length > 120) return fail(422, "The words it prints as: at most 120 characters.");
+    if (typeof p.tier !== "boolean") return fail(422, "The customer's trade tier, or a percent of its own: yes or no.");
     if (!whole(p.percent_bp, 1, 10000)) return fail(422, "Its percent: 0.01% to 100%.");
     if (!whole(p.minimum_cents, 0, 100000000000)) return fail(422, "Its minimum: an amount.");
+    if (p.counts !== "cabinets" && p.counts !== "all") return fail(422, "What it counts: the Cabinets, or every category.");
+    if (p.customers !== "all" && p.customers !== "retail" && p.customers !== "trade") return fail(422, "Eligible customers: retail and trade, retail only, or trade accounts only.");
+    if (p.tier && p.customers !== "trade") return fail(422, "A promotion at the customer's trade tier is for trade accounts only.");
     const lines = p.eligible_lines;
-    if (!Array.isArray(lines) || lines.length === 0 || !lines.every((l) => (LINES as string[]).includes(String(l))) || new Set(lines).size !== lines.length) return fail(422, "Which cabinet lines count: at least one.");
-    if (typeof p.first_time_only !== "boolean" || typeof p.active !== "boolean") return fail(422, "First-time only and active: yes or no.");
+    if (!Array.isArray(lines) || lines.length === 0 || !lines.every((l) => (LINES as readonly string[]).includes(String(l))) || new Set(lines).size !== lines.length) return fail(422, "Which brands qualify: at least one.");
+    if (typeof p.first_time_only !== "boolean" || typeof p.active !== "boolean" || typeof p.combinable !== "boolean") return fail(422, "First-time only, combines with other offers and active: yes or no.");
     if (!(p.starts_on === null || isDate(p.starts_on))) return fail(422, "Starts: a date, or none.");
     if (!(p.ends_on === null || isDate(p.ends_on))) return fail(422, "Ends: a date, or none.");
     if (p.starts_on && p.ends_on && String(p.ends_on) < String(p.starts_on)) return fail(422, "It ends before it starts.");
     // Its last day, to 11:59:59 p.m. in Arizona (UTC-7 all year).
-    const row = { name, percent_bp: p.percent_bp, minimum_cents: p.minimum_cents, eligible_lines: lines as CabinetLine[], first_time_only: p.first_time_only,
+    const row = { name, label, percent_bp: p.percent_bp, tier: p.tier, minimum_cents: p.minimum_cents, eligible_lines: lines as BrandGroup[],
+      counts: p.counts, customers: p.customers, first_time_only: p.first_time_only, combinable: p.combinable,
       starts_on: p.starts_on ?? null, ends_at: p.ends_on ? `${p.ends_on}T23:59:59-07:00` : null, active: p.active, updated_by: by, updated_at: now };
     if (p.id === undefined || p.id === null) {
       const { error } = await supabase.from("estimate_promotions").insert(row);

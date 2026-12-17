@@ -1,0 +1,155 @@
+"use client";
+
+/**
+ * The estimate screens' own small parts (2026-12-17, item 18 part 1b;
+ * SESSION-HANDOFF-2026-11-06.md §6.28 point 6): a card, a fold (an accordion
+ * row showing its value while closed), a dropdown that also takes a typed value
+ * ("Other", in the same field -- the mockup's page 5), and a modal. In the OMS's
+ * own look -- glass-sage panels, Cormorant headings, cream text -- with the
+ * labels and figures larger and brighter than 1a's ("Labels and figures larger
+ * and brighter"). Every action is a pill (components/pill).
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Pencil, X } from "lucide-react";
+
+export const LABEL = "block text-[12px] font-medium text-cream/80 mb-1";
+export const KICKER = "text-[10.5px] uppercase tracking-[0.14em] text-cream/55";
+export const FIELD = "bg-white/5 border border-white/14 rounded-lg px-2.5 py-1.5 text-[13px] text-cream outline-none focus:border-terracotta/60 disabled:opacity-60 placeholder:text-cream/35";
+
+export function Card({ title, right, children, testid, className = "" }: { title?: ReactNode; right?: ReactNode; children: ReactNode; testid?: string; className?: string }) {
+  return (
+    <section className={`glass-sage rounded-panel px-5 py-4 ${className}`} data-panel={testid}>
+      {(title || right) && (
+        <div className="flex items-center justify-between gap-3 mb-3">
+          {title ? <h2 className="font-display text-[21px] text-cream leading-tight">{title}</h2> : <span />}
+          {right}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** A row that folds: its icon and title, its value while closed, its body open. */
+export function Fold({ icon, title, value, open, onToggle, children, testid, tone }: {
+  icon?: ReactNode; title: ReactNode; value?: ReactNode; open: boolean; onToggle: () => void; children?: ReactNode; testid?: string; tone?: "warn" | "ok";
+}) {
+  const id = useId();
+  return (
+    <div className="border-b border-white/10 last:border-b-0" data-fold={testid}>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id}
+        className="w-full flex items-center gap-2.5 py-2.5 text-left group">
+        {icon && <span className="text-cream/70">{icon}</span>}
+        <span className="text-[14px] font-medium text-cream flex-1">{title}</span>
+        {value !== undefined && (
+          <span className="text-[12.5px] tabular-nums truncate max-w-[60%]" style={{ color: tone === "warn" ? "#e8b56a" : tone === "ok" ? "#a0cc7a" : "rgba(240,236,228,0.72)" }}>{value}</span>
+        )}
+        <ChevronDown className={`w-4 h-4 text-cream/55 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div id={id} className="pb-3">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * A dropdown that also takes a typed value: its choices, and "Other" -- chosen,
+ * the same field takes the words ("Other · Red Mesa Millwork"). `value` is the
+ * text; a value not among the choices shows as Other.
+ */
+export function Combo({ value, choices, onChange, placeholder, disabled, label, allowOther = true, testid }: {
+  value: string; choices: readonly string[]; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; label: string; allowOther?: boolean; testid?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const isOther = value !== "" && !choices.includes(value);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  useEffect(() => { if (typing) input.current?.focus(); }, [typing]);
+  const showTyped = typing || isOther;
+  return (
+    <div ref={box} className="relative" data-combo={testid ?? label}>
+      <div className={`${FIELD} w-full flex items-center gap-1.5 pr-1.5 ${open ? "border-terracotta/60" : ""}`}>
+        {showTyped && <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/10 text-cream/80 shrink-0">Other</span>}
+        {showTyped ? (
+          <input ref={input} className="bg-transparent outline-none flex-1 min-w-0 text-[13px] text-cream" value={value} maxLength={120} disabled={disabled}
+            aria-label={label} placeholder="Type it" onChange={(e) => onChange(e.target.value)} onBlur={() => setTyping(false)} />
+        ) : (
+          <button type="button" className="flex-1 min-w-0 text-left truncate" disabled={disabled} aria-label={label} onClick={() => setOpen(!open)}>
+            {value || <span className="text-cream/40">{placeholder ?? "Choose"}</span>}
+          </button>
+        )}
+        <button type="button" aria-label={`${label}: choices`} disabled={disabled} onClick={() => setOpen(!open)} className="text-cream/55 hover:text-cream">
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      {open && !disabled && (
+        <div className="absolute z-30 mt-1 w-full min-w-[200px] max-h-[280px] overflow-y-auto rounded-xl border border-white/14 bg-[#22302c] shadow-2xl py-1" role="listbox">
+          {choices.length === 0 && <div className="px-3 py-2 text-[12px] text-cream/45">No suggestions yet: choose Other and type it.</div>}
+          {choices.map((c) => (
+            <button key={c} type="button" role="option" aria-selected={c === value} onClick={() => { onChange(c); setOpen(false); setTyping(false); }}
+              className={`w-full text-left px-3 py-1.5 text-[13px] hover:bg-white/8 ${c === value ? "bg-white/10 text-cream" : "text-cream/85"}`}>{c}</button>
+          ))}
+          {allowOther && (
+            <button type="button" onClick={() => { setOpen(false); setTyping(true); if (choices.includes(value)) onChange(""); }}
+              className="w-full flex items-center justify-between text-left px-3 py-1.5 text-[13px] text-cream/85 hover:bg-white/8 border-t border-white/10 mt-1">
+              Other <Pencil className="w-3.5 h-3.5 text-cream/55" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Modal({ title, kicker, onClose, children, footer }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4" role="dialog" aria-modal="true" aria-label={title}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="glass-sage rounded-panel w-full max-w-[600px] px-6 py-5 bg-[#26332f]/95">
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            {kicker && <p className={`${KICKER} mb-1`}>{kicker}</p>}
+            <h2 className="font-display text-[26px] text-cream leading-tight">{title}</h2>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="text-cream/60 hover:text-cream"><X className="w-5 h-5" /></button>
+        </div>
+        {children}
+        {footer && <div className="flex justify-end gap-2 border-t border-white/10 pt-4 mt-4">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** A small menu under a pill (More). */
+export function Menu({ button, children, label }: { button: ReactNode; children: (close: () => void) => ReactNode; label: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <span onClick={() => setOpen(!open)} aria-label={label} aria-expanded={open}>{button}</span>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-[240px] rounded-xl border border-white/14 bg-[#22302c] shadow-2xl py-1.5" role="menu">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+export const MENU_ITEM = "w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-cream/85 hover:bg-white/8 disabled:opacity-40 disabled:cursor-not-allowed";
