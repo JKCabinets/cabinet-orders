@@ -18,16 +18,18 @@ and mockup, and decided (§6.28) — 1b next; item 21 found. On 2026-12-18:
 Next.js 16.4.0 → 16.5.3, for two critical advisories — item 20 in part
 (§6.29); then item 18's part 1b built, migrated, deployed and LIVE, and the
 Shopify app given `read_markets` (§6.30); Garrett's first look at it, four
-changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32)
-— 1c next.
+changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32);
+then 1c — sending, the customer's answer and a custom job's estimate status,
+with Garrett's workflow note and a draft test in Help Scout — designed and
+decided (§6.33).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo39.tar.gz HEAD && cd ~ && sha256sum repo39.tar.gz > repo39_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo40.tar.gz HEAD && cd ~ && sha256sum repo40.tar.gz > repo40_tar_gz.sha256
    ```
-2. **Upload** `repo39.tar.gz`, `repo39_tar_gz.sha256`, this file, and the
+2. **Upload** `repo40.tar.gz`, `repo40_tar_gz.sha256`, this file, and the
    harness archive `harness-2026-12-18b.tar.gz` with its
    `harness-2026-12-18b_tar_gz.sha256` (handed over together, 2026-12-18) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
@@ -40,20 +42,20 @@ changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32)
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1b's four changes live (2026-12-18)"*, `HEAD~1` *"Item 18: part
-1b's four changes (2026-12-18)"* (deployed; its hash: `git log -2`), `HEAD~2`
-`5218d89` *"Docs: item 18 part 1b's four changes designed (2026-12-18)"*,
-`HEAD~3` `a6d1547` *"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~4`
-`bc858a2` *"Item 18: estimates, part 1b (2026-12-18)"* (deployed), `HEAD~5`
-`a510558` *"Docs: Next.js 16.5.3 live (2026-12-18)"*, `HEAD~6` `c132d32`
-*"Next.js 16.4.0 to 16.5.3: two critical advisories (2026-12-18)"*
-(deployed), `HEAD~7` `244e8e5` *"Docs: item 18 part 1a live, revised and
-decided (2026-12-17)"*, `HEAD~8` `b50a3c5` *"Item 18: estimates, part 1a
-(2026-12-17)"* (deployed), `HEAD~9` `bd52960` *"Docs: item 19 live
-(2026-12-16)"*. **The next chain checks: `HEAD`'s subject is that one, tree
-clean.** ⚠ **The running image is `HEAD~1`, part 1b's four changes**
-(§6.32); against this docs `HEAD` the image check reads MISMATCH until the
-next deploy, by design. ⚠ **Production's
+item 18 part 1c designed (2026-12-18)"*, `HEAD~1` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~2` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~3` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~4` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~5` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~6` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~7` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~8`
+`244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
+`HEAD~9` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+**The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
+running image is `HEAD~2` `aae290b`, part 1b's four changes** (§6.32);
+against this docs `HEAD` the image check reads MISMATCH until the next
+deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
@@ -285,7 +287,8 @@ being added is how 16.4.0's critical advisories were found.
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
      Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
      LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
-     (§6.31) and LIVE (§6.32) — 1c next; 19 (measuring
+     (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33) — to
+     build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -340,7 +343,11 @@ being added is how 16.4.0's critical advisories were found.
      and LIVE 2026-12-18 (§6.30).** Garrett's first look: four changes —
      the dialogs, items on a one-amount category, each room's selections, no
      Draft mark — designed and decided (§6.31); ✅ built, deployed and LIVE
-     2026-12-18 (§6.32). 1c next.
+     2026-12-18 (§6.32). **1c** — Send estimate through Help Scout, the
+     customer's Accept and questions on `estimates.jkcabinets2you.com`, a
+     custom job's estimate status, promotions by manufacturer, Waypoint
+     printed as chosen — designed and decided (§6.33); to build, one deploy,
+     after Garrett's DNS record.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -511,7 +518,7 @@ design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
 18 part 1a as built and live (§6.27), item 18 revised and decided (§6.28),
 Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30),
 Garrett's four changes to it, designed (§6.31), and as built and live
-(§6.32).
+(§6.32), and part 1c, designed and decided (§6.33).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -3589,3 +3596,323 @@ code is a guess until measured — §6.31 named two, Chrome confirmed one. The
 harness's jsdom has neither styles nor layout, so a screen's look is proven
 in a real browser, on the screen's own pixels, and the CONTROL is opened the
 same way first, so the fix is shown against the fault itself.
+
+### 6.33 Item 18, part 1c — sending, the customer's answer, and a custom job's estimate status: the design, decided (2026-12-18)
+
+⚠ **Supersedes §6.24 and §6.28 where they differ** — Waypoint on customer
+documents (§6.28 point 3, and Before sending's "Waypoint" item, point 9);
+the statuses (§6.24 point 7); the offers' brand groups (§6.28 point 4).
+
+**Garrett, 2026-12-18**, with §6.32 live: *"Let proceed, but with one small
+fix rolled in as well. The pdf and estimate is still showing Select Cabinetry
+When waypoint is picked. What's selected on the manufacturer list should
+show, no rules are needed."* Then a note on how estimates join the OMS
+(`uploads/29d5be09-attachment.txt`, kept by Garrett): custom quotes as the
+lead and project record, an estimate standalone or linked — link an existing
+quote, use an existing customer and make a quote, or make both from the
+builder, nothing typed twice; a customer and a quote required before
+sending; several estimates per project to compare; the subject kept in a
+quote's conversation, *"Your Cabinet Estimate | JK-EST-1042"* for a new one;
+sent as the team member's own Help Scout user, a warning when none matches,
+their name and signature in the email; Pending after sending; **Accept
+Estimate** and **Ask a Question or Request Changes** in the email, to
+mobile-friendly pages by secure customer-specific links; Draft, Sent,
+Viewed, Changes Requested, Accepted, Declined, Expired, Superseded,
+Converted to Order; Viewed with link scanners accounted for; the draft test
+first. **His answers** (to the questions the design put): Waypoint *"B -
+Waypoint and select should be treated as a separate line. No rule needed"*;
+*"One deploy"*; *"If its customer facing, It should be
+estimates.jkcabinets2you.com … I don't want orders to be too public"*;
+stages *"manual and automatically display the associated estimate's current
+status"* — a colour-coded status with a clickable estimate number on the
+Custom Jobs list and the job (⚪ Draft, 🔵 Estimate sent, 🟣 Estimate viewed,
+🟠 Changes requested, 🟢 Estimate accepted, 🔴 Estimate declined or
+expired), the accepted estimate first, then outstanding ones, a new draft
+never covering a sent or accepted one; on acceptance the assigned team
+member notified and a follow-up task made; the list filtered by estimate
+status; every stage requirement and check kept. **Then, after the draft
+test:** earlier emails of the SAME estimate hidden (JK-EST-1042-R1 hides
+JK-EST-1042's, never JK-EST-1043's), customer messages and team replies
+kept, the whole history kept inside, superseded links to the current
+revision, a failed hide never stopping a send; the card signed with the
+sender's full name and title, Help Scout's own signature giving the
+company's phone and hours, no personal phone numbers; the From name stays
+*"JK Cabinets 2 You"*, the sender still matched to their Help Scout user;
+every manufacturer its own choice in Promotion settings, Waypoint ticked on
+both offers, several manufacturers counting to one minimum, each item once,
+existing estimates and their discounts kept. ⚠ **That message also said
+Waypoint "continues to display as Select Cabinets"** — against answer B; put
+to him with three choices, he chose **3: "Waypoint Cabinetry" printed as
+selected, no check.**
+
+**The draft test** (`estimate_email_test.mjs`, then `estimate_email_test2.mjs`;
+run by Garrett in the live container on his own conversation 3549265473,
+#91, customer `Battles7@yahoo.com`; the sample `JK-EST-1042.pdf` made by the
+live code, $16,605.60):
+- **The sender matched:** OMS member 1's email is Help Scout user 953120,
+  Garrett Battles — exact match, as 1c will do it.
+- **A draft reply** (thread 10854475203) and **a published one** (10854476242)
+  both accepted with the PDF attached, the second setting #91 Pending.
+- **Help Scout keeps inline styles and drops layout ATTRIBUTES** — `align`,
+  `valign`, `width`, `height`, `bgcolor`: in Yahoo the card sat left, the
+  number was not right-aligned, the step numbers sat off-centre. Version 2
+  puts every layout rule in a style (`margin:0 auto`, `text-align`,
+  `vertical-align`, widths); sent at 12:22, it rendered as built. In the
+  sandbox, version 1 with those attributes stripped reproduced the fault
+  exactly (card 12 px from the left with 588 to its right, the number 403 px
+  from the edge) and version 2 did not (300 and 300; 40 px — the padding).
+  **The email is built with inline styles only.**
+- **Help Scout appends the inbox's signature** after the email, as plain text
+  (*"JK Cabinets 2 You · 844-803-2227 · Monday through Thursday, 10am to
+  4pm"*); the reply API has no option to leave it off. Hence the card's
+  name-and-title signature, no phone.
+- **Help Scout quotes the conversation's earlier messages** under each reply
+  (*"On … wrote:"*) — why Garrett saw *"the old and new"*. Hence hiding a
+  superseded estimate's email: the Update Thread API's `/hidden` takes a
+  thread out of customer-facing emails (an administrator's or with thread
+  editing on).
+- **The From line reads "JK Cabinets 2 You <info@jkcabinets2you.com>"** — the
+  inbox's From Name ("Inbox Name"); unchanged.
+- A third copy at 12:26 was version 1 again — most likely the old draft sent
+  from Help Scout rather than deleted.
+
+**Decided:**
+1. **Waypoint printed as chosen.** A Waypoint finish prints *"Waypoint
+   Cabinetry"* on the PDF, the preview, the email and the customer page;
+   Select prints *"Select Cabinets"*. Before sending's "Waypoint" item and
+   the typed-text search go (`customerMakerName` and `waypointIn`). A revision
+   already sent keeps the PDF it went with. Garrett's draft JK-EST-1001 will
+   preview the new way.
+2. **Promotions by manufacturer.** Each of the eight — Select, Waypoint, J&K,
+   HCI, Superior, Primary Kitchens, Canyon Creek, Other — is its own box in
+   Promotion settings. Today's meaning is kept exactly: the group "Select /
+   Waypoint" becomes Select and Waypoint, so both offers gain Waypoint ticked;
+   the group "Other" becomes Superior, Primary Kitchens, Canyon Creek and
+   Other (unticked on both, as now). An offer's qualifying amount is the
+   Cabinets (or every category, as set) under a finish whose manufacturer is
+   ticked — one sum toward one minimum across manufacturers; each line and
+   each one-amount category counted once, its own override (`eligible`,
+   `eligible_cents`) as now. ⚠ **The old keys and the new share two names
+   with different meanings** ("select" was Select and Waypoint; "other" was
+   four manufacturers), so the new shape is the document's **version 3**
+   (`eligible_makers` on each applied offer), the database accepting v1, v2
+   and v3 as it does v1 and v2 now; a v2 draft is read as v3 with the old
+   meaning carried over, so no draft's discount or total moves; a sent
+   revision is frozen as it is. The promotions table gains `eligible_makers`
+   (filled once from `eligible_lines`, kept in step by a trigger while 1b
+   runs between the migration and the deploy); `eligible_lines` is then left
+   and no longer read, as the accountant's columns were.
+3. **One deploy, one migration** (run first, as always).
+4. **A custom quote before sending.** Before sending gains a required item,
+   "Link to a custom quote", holding Send AND Mark as sent. The customer card
+   gains **Create custom quote** — after Use customer or Enter manually: a
+   new custom job (`CST-…`) made from the estimate (name, phone, email,
+   project address, the rooms and their finishes as its specs), claimed by
+   whoever makes it, and linked; its trail and the estimate's say so. The one
+   create path of `POST /api/orders` moves to `lib/createCustomJob` and both
+   use it, as `createWarranty` is shared. Link & import, Use customer, Enter
+   manually, several estimates per job: as now.
+5. **Send estimate** (mockup page 12):
+   - **The review.** To (the customer's email), Cc, the subject — in a quote
+     request's conversation its own subject, shown and kept; otherwise
+     *"Your Cabinet Estimate | JK-EST-1042"*, editable; **From**: the sender's
+     Help Scout user, found by their OMS email — none found, the review says
+     so before anything is sent and Send waits until a Help Scout user is
+     chosen from the list; the email as it will look; the PDF (name, view,
+     pages, View PDF); Sending details (Prepared by, Valid through, PDF
+     format, Estimate total); and where it goes.
+   - **Where it goes:** the custom quote's Help Scout conversation when it
+     has one; otherwise a new conversation (type email, status Pending, the
+     reply thread carrying the PDF), then saved on the custom quote (its
+     Help Scout fields, as a website quote's) and on the estimate's send, so
+     later revisions and estimates reply in the same thread.
+   - **As Mark as sent, then the email:** Before sending met; the revision
+     frozen and its PDF kept; that same PDF attached; the reply as the
+     sender's Help Scout user, the conversation assigned to them and set
+     Pending. Download and Print still never change the status.
+   - **The email** (`lib/estimateEmail`): the draft test's version 2 — cream
+     ground, the card, the order confirmation's logo file (Shopify's CDN), the
+     photo, the kicker, *"Your cabinet estimate is ready"*, *"Hi {first}"*,
+     the total and Valid through, **Accept Estimate** and **Ask a Question or
+     Request Changes** (the customer's own link), the summary box, What
+     happens next, *"Thank you,"* with the sender's full name and title, the
+     green footer; inline styles only; never a personal phone number.
+   - **Failure:** the estimate stays sent; "Not emailed: …" with **Retry**;
+     the 15-minute `helpscout-sync` tries again; red after four attempts, as
+     claims and quotes are. Every attempt sends the same kept PDF. **An
+     attempt whose outcome is unknown is looked for first** — in the
+     conversation, a reply carrying that send's own link (each email's link is
+     unique); for a new conversation, one whose subject carries the number —
+     and never sent twice.
+   - **Hiding the superseded email:** once a send is done, the OMS hides
+     that estimate NUMBER's earlier emails in that conversation — older
+     revisions, and an older copy of the same revision sent again — so the
+     newest is the only one the customer sees quoted. Only threads the OMS
+     made and recorded are touched: customer messages, team replies, notes
+     and other estimates' emails never. A hide that fails is recorded, shown
+     in Activity history and retried by the 15-minute job; it never holds a
+     send. Help Scout keeps every hidden thread for the team; the OMS keeps
+     every revision, email and PDF.
+   - **Send again:** a sent revision can be emailed again (another address,
+     say), the same PDF; every email recorded.
+6. **The customer's side, on `estimates.jkcabinets2you.com`:**
+   - **The address.** Kamal's proxy serves that name too (`config/deploy.yml`),
+     its certificate its own. On it, ONLY the customer page, its API, its PDF,
+     and the files those load are answered; any other path is "not found" —
+     no sign-in page, no OMS. The orders address answers none of the customer
+     paths. ⚠ **Garrett's step before the deploy:** an A record `estimates` →
+     `5.78.220.153` where jkcabinets2you.com's DNS is kept; the deploy chain
+     checks the name resolves to the box before it deploys.
+   - **The link.** Each email carries its own: 32 random bytes, only its hash
+     kept; no account. It opens that estimate — its current revision — and
+     nothing else; an archived or deleted estimate's link says it is no longer
+     available, with the contact line.
+   - **The page** (mobile first, the brand's): number, revision, customer
+     name, total, valid through, **Download PDF** (the kept file); Accept
+     Estimate; Ask a Question or Request Changes. Never indexed, no referrer
+     sent, nothing fetched from anyone else.
+   - **Accept:** a confirmation step — the customer types their name and
+     confirms "I accept JK-EST-1042-R1 for $16,605.60"; the page says
+     acceptance means they would like to move forward, and final measurements,
+     contract details and payment are handled separately. Then: that revision
+     Accepted, with the time, the name typed and the device; the custom job's
+     status follows (point 8); the assigned team member notified; the Help
+     Scout conversation reopened and assigned to them, with a note saying
+     what was accepted; Activity history.
+   - **Ask or request changes:** a message, and which it is. It lands in the
+     conversation as the customer's own message (a customer thread — it
+     reopens the conversation and Help Scout notifies its assignee); recorded
+     on the estimate and the job; a change request sets Changes Requested.
+     Recorded first, then sent, retried as sends are. Replying to the email
+     still works.
+   - **Expired:** no Accept; *"Request updated pricing"* (a message, as
+     above). **Superseded:** *"A newer version of this estimate replaced this
+     one"* and the current revision.
+   - **Viewed:** a person's opening — the page open and visible in a real
+     browser for a few seconds (a beacon from the page's own script, never the
+     link's fetch); known bots' and scanners' agents ignored; every opening
+     kept with its device, the first person's view marking Viewed.
+   - **Protection:** each public route rate limited by link and by address;
+     a message's length capped; Accept and messages by POST only.
+7. **Statuses.** Draft; Sent; **Viewed** (a counted view of that revision);
+   **Changes Requested** (stored, by the customer's request); **Accepted** —
+   1b's Approved, renamed on screen, the stored value unchanged; Declined (by
+   hand); **Expired** (read from Valid through); **Superseded** (a later
+   revision of the same estimate issued — read, never stored); Archived;
+   Converted to Order later, as decided. Staff can still set Accepted or
+   Declined by hand, or put it back to Sent.
+8. **A custom job's estimate status** — on the Custom Jobs list (a column)
+   and on the job, for those with Estimates access: the colour and words as
+   Garrett listed, and the estimate's number, which opens it.
+   - **Which:** each estimate counts by its latest SENT revision (a draft
+     revision never covers it); the job shows the accepted one; else an
+     outstanding one — Changes requested, then Viewed, then Sent, the latest
+     first; else declined or expired; Draft only when nothing has been sent;
+     "+2" when there are others. Expired is read from the date, so a sent
+     estimate turns red on the day after its Valid through.
+   - **Kept on the job's row** by the database (`orders.estimate_standing`:
+     each estimate's number, revision, status, dates — no amounts), so the
+     list, the filter, the job and My work read it live; one function
+     (`lib/estimateStanding`) decides what shows.
+   - **The filter:** Estimate — No estimate, Draft, Awaiting reply (sent or
+     viewed), Viewed, Changes requested, Accepted, Declined or expired.
+   - **On acceptance:** a follow-up — *"JK-EST-1042-R1 accepted: review the
+     project and move it to its next stage"* — a My work reason
+     (`lib/attention`) for the job's owner, and a filter chip there; on an
+     unclaimed job the database claims it for the estimate's sender, saying
+     so on the trail. It closes with **Done** on the job, or when the job's
+     stage changes; the trail says which. Notified: Help Scout (reopened,
+     assigned, the note), the follow-up, and a card in the team's Teams
+     channel naming them.
+   - **Stages are never moved by estimates.** Every requirement, check and
+     the PIN for moving back are unchanged; the proof compares them with the
+     live code.
+9. **The job's Estimates section:** each estimate and revision with its
+   amount, status, sent date and to whom, viewed, and who accepted or
+   declined it and when (the customer by name, or staff).
+10. **The health row** reads *"Claims, quotes and estimates to Help Scout"*;
+    `helpscout-sync` carries the sends, the hides and the customer messages.
+
+**Where it lives.** `migrations/<date>-estimates-1c.sql` (new; idempotent,
+DROP-free, ending with its check; run BEFORE the deploy, the live 1b
+unaffected until it): the document's version 3; `estimate_promotions.
+eligible_makers` and its sync; `estimate_revisions.status` gains
+`changes_requested` (the freeze allowing it); `estimate_sends` (revision,
+to, cc, subject, the Help Scout user, pending / sent / failed, attempts, the
+last error, the conversation and thread, the lease, hidden or not);
+`estimate_links` (the hash, the send, revoked); `estimate_views`;
+`estimate_responses` (accept, question, changes: name, message, device,
+Help Scout state); their writes — begin a send (frozen first when a draft),
+its lease and result, a hide's result, a view, an acceptance, a message, the
+follow-up's Done; `orders.estimate_standing` and `orders.estimate_followup`,
+written only by the database's triggers, filled once for every linked
+estimate; the events emailed, email failed, email hidden, viewed, accepted
+(by the customer), changes requested, question, follow-up done. RLS on, no
+policy; `service_role` alone; the browser's roles refused. Code: new
+`lib/estimateEmail`, `lib/estimateSend` (send, find, hide, retry),
+`lib/estimateLinks`, `lib/estimateStanding`, `lib/createCustomJob`; changed
+`lib/estimateMakers`, `estimateMath`, `estimateDoc`, `estimateChecklist`,
+`estimatePdf`, `estimateServer`, `helpscout` (reply, users, customer thread,
+threads, hide), `attention`, `data`; routes — new `[ref]/send`, `[ref]/job`,
+`api/public/estimate/[token]/…` (page data, PDF, view, accept, message),
+the follow-up's Done; changed `[ref]`, `[ref]/status`, `api/estimates`,
+`settings`, `api/orders` (the shared create), `cron/helpscout-sync`,
+`health-summary`; pages — new `/e/[token]` (the customer's), the builder's
+Send dialog; changed the builder, `CustomerCard`, `SidePanels`,
+`EstimatesClient`, `EstimateStatus`, `SettingsClient`, `JobEstimatesPanel`,
+`OrdersHubClient`, `OrderTable`, `OrderModal`, `WorkClient`; `proxy.ts`
+(the two addresses kept apart), `next.config.mjs` (the customer page's
+headers), `config/deploy.yml` (the name). No new package. Docs: OMS-STATE,
+OPERATIONS, this file.
+
+**Read whole for this design:** `lib/helpscout`, `lib/claimHelpScout`,
+`lib/quoteHelpScout`, `lib/helpscoutLinks`, `cron/helpscout-sync`,
+`health-summary`, `lib/estimateMakers`, `lib/estimateMath`,
+`lib/estimateChecklist`, `[ref]/status`, the 1b migration, `JobEstimatesPanel`,
+`EstimateStatus`, `OrdersHubClient`, `WorkClient`, `lib/attention`,
+`lib/stageLogic`, `lib/teamsCard`, `proxy.ts`, `lib/publicForms`,
+`lib/quoteSubmission`, `app/api/orders/route.ts`, `app/custom/page.tsx`,
+`config/deploy.yml`; Help Scout's documentation for reply, create
+conversation, customer thread, users, get conversation, update thread and
+the inbox settings. **In part, for their facts:** `lib/data` (the `Order`
+type), `NewOrderModal`, the 1a migration (statuses, promotions, events),
+`v15` (profile fields), `lib/useRealtimeOrders`. **To read whole before
+their code:** `lib/estimateDoc`, `lib/estimateServer`, `lib/estimatePdf`, the
+builder, `CustomerCard`, `SidePanels`, `SettingsClient`, every estimates
+route, `EstimatesClient`, `OrderModal`, `OrderTable`, `lib/data`,
+`lib/store`, `NewOrderModal`, `QuoteSubmissionPanel`, the custom specs panel
+and route, `next.config.mjs`, `lib/auth`, the public routes, the 1a
+migration, OMS-STATE's and OPERATIONS' estimates sections.
+
+**The proof** — 1b's and the four changes' proofs again, and: the migration
+twice on a database holding 1b's and a v2 draft, the live 1b's writes still
+accepted after it; every v2 document read as v3 with the same totals to the
+cent (offers, qualifying amounts, tax); the promotions' manufacturers — the
+two offers as today, a Waypoint-only offer, several manufacturers to one
+minimum, an item counted once, the overrides; Waypoint printed as chosen in
+every PDF view, the email, the page, the file name; the Before sending items
+(a custom quote; no Waypoint item); Create custom quote through the shared
+create path, identical to `POST /api/orders`'s; Send with Help Scout stood in —
+a quote's conversation and a new one, the sender matched and not (refused
+until chosen), the PDF attached byte for byte, Pending, assigned, failure and
+Retry, four attempts red, an unknown outcome found and not doubled, the hide
+of only that estimate's earlier emails (another estimate's and the
+customer's kept), a failed hide not holding the send and retried; the
+email's HTML with every layout attribute stripped, rendered in headless
+Chrome at desktop and phone widths, as the draft test's version 2; the
+customer page in headless Chrome under the app's own headers — on the
+estimates address only, every other path there "not found", the customer
+paths "not found" on the orders address; Accept (the name and confirmation,
+expired refused, superseded sent to the current, twice the same), a question
+and a change request into the conversation, Viewed counted by the page's
+beacon and not by the link's fetch, the rate limits; the job's status chip
+for every case of point 8 (accepted over outstanding, a draft never
+covering, expired by date, "+2"), the filter, the follow-up (claimed for the
+sender when unclaimed, Done, closed by a stage move), the stage checks
+compared with the live code and unchanged; the shared screens in both trees
+for staff without Estimates access; the typecheck with an error planted in
+each changed file; `next build`. Then on the box the chain, and live: an
+estimate sent to Garrett's own conversation #91, accepted on his phone.
+
+**Garrett's steps, in order:** the DNS record; then, with the patch, the
+migration pasted in Supabase (Run without RLS) before the deploy chain.
