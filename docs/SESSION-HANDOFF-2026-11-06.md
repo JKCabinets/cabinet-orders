@@ -17,15 +17,16 @@ Shopify app given `read_customers` (§6.27); item 18 revised to Garrett's notes
 and mockup, and decided (§6.28) — 1b next; item 21 found. On 2026-12-18:
 Next.js 16.4.0 → 16.5.3, for two critical advisories — item 20 in part
 (§6.29); then item 18's part 1b built, migrated, deployed and LIVE, and the
-Shopify app given `read_markets` (§6.30) — 1c next.
+Shopify app given `read_markets` (§6.30); Garrett's first look at it, four
+changes asked, designed and decided (§6.31) — those next, then 1c.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo37.tar.gz HEAD && cd ~ && sha256sum repo37.tar.gz > repo37_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo38.tar.gz HEAD && cd ~ && sha256sum repo38.tar.gz > repo38_tar_gz.sha256
    ```
-2. **Upload** `repo37.tar.gz`, `repo37_tar_gz.sha256`, this file, and the
+2. **Upload** `repo38.tar.gz`, `repo38_tar_gz.sha256`, this file, and the
    harness archive `harness-2026-12-18.tar.gz` with its
    `harness-2026-12-18_tar_gz.sha256` (handed over together, 2026-12-18) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
@@ -38,20 +39,19 @@ Shopify app given `read_markets` (§6.30) — 1c next.
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1b live (2026-12-18)"*, `HEAD~1` *"Item 18: estimates, part 1b
-(2026-12-18)"* (deployed; its hash: `git log -2`), `HEAD~2` `a510558`
-*"Docs: Next.js 16.5.3 live (2026-12-18)"*, `HEAD~3` `c132d32` *"Next.js
-16.4.0 to 16.5.3: two critical advisories (2026-12-18)"* (deployed),
-`HEAD~4` `244e8e5` *"Docs: item 18 part 1a live, revised and decided
-(2026-12-17)"*, `HEAD~5` `b50a3c5` *"Item 18: estimates, part 1a
-(2026-12-17)"* (deployed), `HEAD~6` `bd52960` *"Docs: item 19 live
-(2026-12-16)"*, `HEAD~7` `d6de949` *"Item 19: measuring bookings, recognised
-(2026-12-16)"* (deployed), `HEAD~8` `ff749cb` *"Docs: items 18 and 19 decided
-(2026-12-16)"*, `HEAD~9` `6e77745` *"Docs: item 18, estimates, designed
-(2026-12-16)"*. **The next chain checks: `HEAD`'s subject is that one, tree
-clean.** ⚠ **The running image is `HEAD~1`, item 18 part 1b** (§6.30);
-against this docs `HEAD` the image check reads MISMATCH until the next
-deploy, by design. ⚠ **Production's
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~1` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~2` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~3` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~4` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~5`
+`244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
+`HEAD~6` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed),
+`HEAD~7` `bd52960` *"Docs: item 19 live (2026-12-16)"*, `HEAD~8` `d6de949`
+*"Item 19: measuring bookings, recognised (2026-12-16)"* (deployed), `HEAD~9`
+`ff749cb` *"Docs: items 18 and 19 decided (2026-12-16)"*. **The next chain
+checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
+`bc858a2`, item 18 part 1b** (§6.30); against this docs `HEAD` the image
+check reads MISMATCH until the next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
@@ -59,7 +59,7 @@ as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
 2026-12-16 before the deploy, its check line as expected), **item 18 part
 1a's** (`2026-12-17-estimates.sql`, run 2026-12-17 before the deploy, its check
 line as expected) **and part 1b's** (`2026-12-18-estimates-1b.sql`, run
-2026-12-18 before the deploy; the chain's MIGRATION PRESENT read it, §6.30).
+2026-12-18 before the deploy, its check line as expected, §6.30).
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -282,7 +282,8 @@ being added is how 16.4.0's critical advisories were found.
      part: Next.js done, §6.29) and 21 open; 18 (estimates) designed 2026-12-16 (§6.23) and decided
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
      Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
-     LIVE 2026-12-18 (§6.30) — 1c next; 19 (measuring
+     LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
+     (§6.31) — those next, then 1c; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -334,7 +335,9 @@ being added is how 16.4.0's critical advisories were found.
      Revised the same day to Garrett's notes and 12-page mockup, and decided
      (§6.28): **1b** — the editor as the mockup, the customer PDF and the
      statuses; **1c** — sending. ✅ **1b DONE — built, migrated, deployed
-     and LIVE 2026-12-18 (§6.30).** 1c next.
+     and LIVE 2026-12-18 (§6.30).** Garrett's first look: four changes —
+     the dialogs, items on a one-amount category, each room's selections, no
+     Draft mark — designed and decided (§6.31); to build, then 1c.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -503,7 +506,8 @@ built and live (§6.21), the catalogue sync's second red (§6.22), item 18's
 design, the estimates (§6.23), Garrett's decisions on it (§6.24), item 19's
 design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
 18 part 1a as built and live (§6.27), item 18 revised and decided (§6.28),
-Next.js 16.5.3 (§6.29), and item 18 part 1b as built and live (§6.30).
+Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30), and
+Garrett's four changes to it, designed (§6.31).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -3386,15 +3390,22 @@ themselves clean.
   marks the PDF libraries external; the Supabase stand-in keeps stored
   bytes and can be told to fail; the patch engine carries a binary file.
 - **Migrated** (Garrett, 2026-12-18, before the deploy; **Run without
-  RLS**); the chain's MIGRATION PRESENT read the offers' new columns, the
-  Trade account discount, and the bucket `estimate-pdfs`, private.
-- **Deployed:** *"Item 18: estimates, part 1b (2026-12-18)"* — its hash:
-  `git log -2`. Before it, the image built from the working tree rendered a
+  RLS**): the check line as expected — First-order offer "First order", 500,
+  cabinets, retail, not combinable, first-time, active; Trade account
+  discount "Trade account", tier, cabinets, trade, not combinable, active;
+  documents v1 1 (his 1a draft), v2 0, invalid 0; freeze trigger 1; the
+  bucket private; `service_role` all true, the browser's roles all false.
+  The chain's MIGRATION PRESENT read it too.
+- **Deployed:** `bc858a2` *"Item 18: estimates, part 1b (2026-12-18)"*
+  (the image `bc858a20…`), its docs `a6d1547`. Every step of the chain
+  passed; the production audit before and after: `semver` (moderate) only,
+  none added. Before it, the image built from the working tree rendered a
   PDF with the brand's font as the app runs (React PDF on Alpine); after it,
   the running container did the same, and was the commit's.
-- **LIVE**, by the chain's checks. Garrett's own first look — a new
-  estimate, Split view, Mark as sent on a test — not yet recorded.
-- **Next: 1c**, Send estimate through Help Scout (§6.28 point 9, page 12) —
+- **LIVE**, by the chain's checks; Garrett's first look (screenshots:
+  Split view on his upgraded 1a draft, the trade setting by hand) asked four
+  changes — §6.31.
+- **Next: §6.31's four changes; then 1c**, Send estimate through Help Scout (§6.28 point 9, page 12) —
   first a draft reply in Help Scout, to see what it keeps of the branded
   email.
 
@@ -3408,3 +3419,89 @@ themselves clean.
 - **A screen the content-security policy governs is proven in a real
   browser**: jsdom has no policy and no canvas; headless Chrome drew the
   preview under the app's own headers.
+
+### 6.31 Item 18, part 1b — Garrett's first look: four changes, designed and decided (2026-12-18)
+
+Garrett, with 1b live — two screenshots (**Retail or trade, by hand** open
+over the customer card; `JK-EST-1001`, his 1a draft upgraded, in Split view)
+and four notes:
+1. *"The popups are too translucent."*
+2. *"Should allow you to add a whole total and add an optional itemized list
+   to the group as well."*
+3. *"The cabinet selections should show per line item as well as on the top
+   under cabinet selections. It doesn't really display it well to show what's
+   included in the line itself. Just shows laundry room and the price but not
+   the line, door, and finish."*
+4. *"Draft not sent yet isn't needed on pdf downloaded version. Example, If a
+   team member send it via email."*
+
+**Decided** (Garrett, 2026-12-18): *"I agree with both of your
+recommendations. 1. One amount categories: Show item descriptions, SKUs where
+applicable, and quantities only, with one category total. Individual pricing
+should remain hidden across all PDF views, including Itemized. Categories
+entered using Lines can display individual pricing in the Itemized view.
+2. Draft watermark: Remove it from every PDF, including Split view, Preview,
+Download, Print and email attachments. Keep the Draft status visible within
+the OMS header. I want the preview to be an exact representation of what the
+customer receives. Downloading or printing should leave the estimate's status
+under the control of Send Estimate and Mark as Sent."*
+
+**The design, as decided:**
+1. **The dialogs.** ⚠ **The cause, found reading the code** (the sandbox's
+   jsdom has neither styles nor layout, so 1b's proof could not see it): the
+   estimates' `Modal` gave its panel a dark background (`bg-[#26332f]/95`)
+   AND the class `glass-sage`, which `app/globals.css` defines after
+   Tailwind's utilities — so the glass's 28% background won and the panel
+   was see-through. And a dialog opened from a card (Retail or trade by hand,
+   Link & import, Add a finish) was drawn INSIDE that card, whose own
+   `backdrop-filter` makes it the containing block of anything `position:
+   fixed`: the dark overlay covered the card alone, and the page behind
+   showed through sharp. **The change:** every estimate dialog drawn at the
+   page's top level (a portal into `body`), over the page darkened and
+   blurred as the order modal's is, its panel the order modal's own colour
+   (`OrderModal`'s `PANEL`, the sampled sidebar blue) made opaque. The menus
+   and dropdowns are solid already (`#22302c`): unchanged. **Proved in a real
+   browser:** headless Chrome's screenshots of each dialog, opened from where
+   it lives.
+2. **One amount, with items.** A category priced as **One amount** may list
+   its items (optional) — the SKU where there is one, the description, the
+   quantity, and the finish in a room with two or more — and its one amount
+   is its only figure: **no item's price on any PDF view, Itemized
+   included**. A **Lines** category keeps each line's price, printed in
+   Itemized. Switching keeps both, as now: Lines → One amount shows the
+   lines as its items (their prices kept, never printed, never counted);
+   back to Lines prices them again. ⚠ **No new shape:** a one-amount
+   category's `lines` ARE its items (1b already kept them, unprinted), so the
+   database accepts it as it is — no migration. Before sending's "a line has
+   no price" stays Lines-only; the offers count a one-amount category as
+   now (its finish, or the part set under More options).
+3. **Each room's selections.** Every print view shows, under each room's
+   name, its finishes as the customer reads them — "Select Cabinets · 460R ·
+   Maple Almond" (Waypoint printed Select Cabinets); a room with two or more,
+   one line each, led by what it applies to ("Island: J&K Cabinetry · Slab ·
+   White"). In Itemized, a line or an item under one of two or more finishes
+   names which. Cabinet selections at the top stays as it is.
+4. **No Draft mark on any PDF.** The preview, Split view, Download, Print and
+   1c's attachment are one file — exactly what the customer receives; the
+   OMS's header keeps the status. ⚠ **Downloading or printing never changes
+   the status:** Mark as sent (and 1c's Send) alone do. Two guards, since a
+   draft can now go out by hand: Download and Print ask first while Before
+   sending has a required item open ("Not ready to send: … Download
+   anyway?" — "Waypoint" typed somewhere above all); and after a draft is
+   downloaded, the builder says "Sending it yourself? Mark as sent keeps this
+   PDF and locks the revision", with Mark as sent — a reminder only.
+
+**Unchanged:** the database (no migration), the packages, and anything marked
+sent — its kept PDF is the one it was sent with.
+
+**Read whole for this design:** `app/estimates/ui.tsx`, `RoomsEditor.tsx`,
+`EstimateBuilder.tsx`, `CustomerCard.tsx`; `lib/estimatePdf.tsx`,
+`lib/estimateMath.ts`, `lib/estimateDoc.ts`, `lib/estimateChecklist.ts`;
+`app/api/estimates/[ref]/pdf/route.ts` and `[ref]/status/route.ts`; the 1b
+migration's version-2 rule; `app/globals.css`'s glass classes and
+`OrderModal`'s panel. **To change:** `ui.tsx`, `RoomsEditor.tsx`,
+`EstimateBuilder.tsx`, `lib/estimatePdf.tsx`, the two routes (the renderer's
+`draft` input goes), OMS-STATE. **The proof:** the dialogs in headless Chrome;
+the PDFs read back — "Draft" in none, a one-amount category's items without a
+price in all three views, a Lines category's prices in Itemized, each room's
+selections; 1b's 184 checks again; the typecheck; `next build`.
