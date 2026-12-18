@@ -18,40 +18,42 @@ and mockup, and decided (§6.28) — 1b next; item 21 found. On 2026-12-18:
 Next.js 16.4.0 → 16.5.3, for two critical advisories — item 20 in part
 (§6.29); then item 18's part 1b built, migrated, deployed and LIVE, and the
 Shopify app given `read_markets` (§6.30); Garrett's first look at it, four
-changes asked, designed and decided (§6.31) — those next, then 1c.
+changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32)
+— 1c next.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo38.tar.gz HEAD && cd ~ && sha256sum repo38.tar.gz > repo38_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo39.tar.gz HEAD && cd ~ && sha256sum repo39.tar.gz > repo39_tar_gz.sha256
    ```
-2. **Upload** `repo38.tar.gz`, `repo38_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-18.tar.gz` with its
-   `harness-2026-12-18_tar_gz.sha256` (handed over together, 2026-12-18) —
+2. **Upload** `repo39.tar.gz`, `repo39_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-18b.tar.gz` with its
+   `harness-2026-12-18b_tar_gz.sha256` (handed over together, 2026-12-18) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
-   13's, item 19's, item 18 part 1a's, the Next.js upgrade's and item 18
-   part 1b's files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27, §6.29,
-   §6.30). Check both hashes — by VALUE: an upload
+   13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
+   1b's and its four changes' files (§6.13, §6.15, §6.17, §6.19, §6.21,
+   §6.26, §6.27, §6.29, §6.30, §6.32). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~1` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~2` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~3` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~4` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~5`
-`244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~6` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed),
-`HEAD~7` `bd52960` *"Docs: item 19 live (2026-12-16)"*, `HEAD~8` `d6de949`
-*"Item 19: measuring bookings, recognised (2026-12-16)"* (deployed), `HEAD~9`
-`ff749cb` *"Docs: items 18 and 19 decided (2026-12-16)"*. **The next chain
-checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The running image is
-`bc858a2`, item 18 part 1b** (§6.30); against this docs `HEAD` the image
-check reads MISMATCH until the next deploy, by design. ⚠ **Production's
+item 18 part 1b's four changes live (2026-12-18)"*, `HEAD~1` *"Item 18: part
+1b's four changes (2026-12-18)"* (deployed; its hash: `git log -2`), `HEAD~2`
+`5218d89` *"Docs: item 18 part 1b's four changes designed (2026-12-18)"*,
+`HEAD~3` `a6d1547` *"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~4`
+`bc858a2` *"Item 18: estimates, part 1b (2026-12-18)"* (deployed), `HEAD~5`
+`a510558` *"Docs: Next.js 16.5.3 live (2026-12-18)"*, `HEAD~6` `c132d32`
+*"Next.js 16.4.0 to 16.5.3: two critical advisories (2026-12-18)"*
+(deployed), `HEAD~7` `244e8e5` *"Docs: item 18 part 1a live, revised and
+decided (2026-12-17)"*, `HEAD~8` `b50a3c5` *"Item 18: estimates, part 1a
+(2026-12-17)"* (deployed), `HEAD~9` `bd52960` *"Docs: item 19 live
+(2026-12-16)"*. **The next chain checks: `HEAD`'s subject is that one, tree
+clean.** ⚠ **The running image is `HEAD~1`, part 1b's four changes**
+(§6.32); against this docs `HEAD` the image check reads MISMATCH until the
+next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
@@ -283,7 +285,7 @@ being added is how 16.4.0's critical advisories were found.
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
      Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
      LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
-     (§6.31) — those next, then 1c; 19 (measuring
+     (§6.31) and LIVE (§6.32) — 1c next; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -337,7 +339,8 @@ being added is how 16.4.0's critical advisories were found.
      statuses; **1c** — sending. ✅ **1b DONE — built, migrated, deployed
      and LIVE 2026-12-18 (§6.30).** Garrett's first look: four changes —
      the dialogs, items on a one-amount category, each room's selections, no
-     Draft mark — designed and decided (§6.31); to build, then 1c.
+     Draft mark — designed and decided (§6.31); ✅ built, deployed and LIVE
+     2026-12-18 (§6.32). 1c next.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -506,8 +509,9 @@ built and live (§6.21), the catalogue sync's second red (§6.22), item 18's
 design, the estimates (§6.23), Garrett's decisions on it (§6.24), item 19's
 design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
 18 part 1a as built and live (§6.27), item 18 revised and decided (§6.28),
-Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30), and
-Garrett's four changes to it, designed (§6.31).
+Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30),
+Garrett's four changes to it, designed (§6.31), and as built and live
+(§6.32).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -3505,3 +3509,83 @@ migration's version-2 rule; `app/globals.css`'s glass classes and
 the PDFs read back — "Draft" in none, a one-amount category's items without a
 price in all three views, a Lines category's prices in Itemized, each room's
 selections; 1b's 184 checks again; the typecheck; `next build`.
+
+### 6.32 Item 18, part 1b's four changes — AS BUILT, deployed, LIVE (2026-12-18)
+
+- **The base:** `5218d89`, §6.31's design, committed by Garrett's chain after
+  it pinned the 25 files the changes touch and read (THE FILES THE FOUR
+  CHANGES TOUCH MATCH). The deploy chain pinned the 20 it relies on and does
+  not change, and the patch the base of the 7 it does.
+- **Built as decided** (§6.31), 7 files —
+  `patch_item18_1b_four_changes_2026-12-18.py`, sha256 `8de8cd6b…`; no
+  migration, no package:
+  1. `app/estimates/ui.tsx` — `Modal` drawn into `<body>` (a portal), over
+     the page darkened and blurred as the order modal's, its panel the order
+     modal's colour, opaque (`rgb(58, 71, 78)`); no glass class on it.
+  2. `lib/estimatePdf.tsx` — no Draft mark (the renderer's `draft` input
+     gone); each room's selections under its name in every view
+     (`roomSelections`); in Itemized, a line, an item, or a one-amount
+     category under one of two or more finishes names which; a one-amount
+     category's items printed with SKU, description and quantity, never a
+     price, an empty one not at all.
+  3. The PDF and status routes — the `draft` input dropped; the PDF route's
+     note: serving a PDF changes nothing.
+  4. `app/estimates/RoomsEditor.tsx` — a one-amount category's **Items
+     (optional)**: SKU, description, quantity (finish with two or more), Add
+     item; the switch's two questions say what happens to them.
+  5. `app/estimates/EstimateBuilder.tsx` — Download and Print through one
+     path: a draft with a required item open asks first ("Not ready to send",
+     the items listed, Download / Print anyway); after a draft is downloaded,
+     the reminder with Mark as sent and Not now. Neither changes the status.
+  6. OMS-STATE (§3, "Estimates — part 1b", and its header), in the same
+     commit.
+- **The proof** (`proof_r1b.txt`, 220 checks, none failed; the control the
+  box's tree at `5218d89`): all of 1b's again — the migration twice, the PDF
+  module, every 1a document upgraded, 79 route checks, the builder, the
+  shared screens in both trees, the pages; then the four changes: six PDFs
+  of Garrett's own case and a room of two finishes read back — no "Draft" or
+  "Waypoint", each room's selections in all three views, the planted item
+  prices printed nowhere, the items' quantities alone, Lines' prices in
+  Itemized, the same total in every view; a draft's PDF read back EXACTLY as
+  the one kept when it was marked sent; 19 builder checks for the changes
+  (a dialog in `<body>`, its panel solid; items added and saved without a
+  price; the switch's questions; Download and Print asking while not ready
+  and never changing the status; the reminder; Mark as sent from it;
+  "Waypoint" typed holding a download); the typecheck the control's; an
+  error planted in each changed TypeScript file, each caught; `next build`;
+  and **in headless Chrome**, the dialogs opened from their cards — drawn
+  into `<body>` over the whole page, on top, and on screen the panel's own
+  colour, nothing of the page through it — while **the control, built and
+  opened the same way, showed the fault as Garrett saw it** (its screenshot
+  is his): on screen, a spot in the panel read exactly the page beneath it
+  through the 55% overlay and the 28% panel, computed. The patch: check,
+  apply, again, a changed file. The chain on a stand-in box
+  (`proof_chain_r1b.txt`).
+- ⚠ **§6.31's account of the cause, corrected by the measurement:** it gave
+  two causes. The first is the one: `.glass-sage` beat the panel's own
+  background, so the panel was 28% see-through. The second — the card's
+  `backdrop-filter` confining the dialog to the card — is NOT what happened:
+  in Chrome the overlay spanned and darkened the whole page and the dialog
+  was on top (25 of 25 points across it). The dialog is still drawn into
+  `<body>`, as a guard (a glass card is a stacking context, and by the spec a
+  `backdrop-filter` can be the containing block of a fixed element), not as
+  the fix of what Garrett saw; the code's comment and OMS-STATE say so.
+- **The harness** (`harness-2026-12-18b.tar.gz`, its sha256 in
+  `harness-2026-12-18b_tar_gz.sha256`, handed over together): `prove_r1b.py`,
+  the new tests (`est_r1b_pdf`, `est_r1b_builder`, the dialogs page and its
+  Chrome check), the design's and this deploy's chain proofs.
+- **Deployed:** *"Item 18: part 1b's four changes (2026-12-18)"* — its hash:
+  `git log -2`. Before it, the image built from the working tree and rendered
+  a PDF with the brand's font; after it, the running container did the same,
+  and was the commit's.
+- **LIVE**, by the chain's checks. Garrett's look at the four — not yet
+  recorded.
+- **Next: 1c**, Send estimate through Help Scout (§6.28 point 9, page 12) —
+  first a draft reply in Help Scout, to see what it keeps of the branded
+  email.
+
+**The 2026-12-18 lesson (part 1b's four changes):** a cause read from the
+code is a guess until measured — §6.31 named two, Chrome confirmed one. The
+harness's jsdom has neither styles nor layout, so a screen's look is proven
+in a real browser, on the screen's own pixels, and the CONTROL is opened the
+same way first, so the fix is shown against the fault itself.
