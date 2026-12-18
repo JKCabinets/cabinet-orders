@@ -25,6 +25,13 @@
  * The totals are lib/estimateMath's, live, and the server's on every save; the
  * terms the server owns are settled here the same way (lib/estimateDoc settle);
  * retail or trade is the server's alone (it asks Shopify).
+ *
+ * ⚠ DOWNLOAD AND PRINT NEVER CHANGE THE STATUS (2026-12-18, §6.31 point 4;
+ * Garrett: "Downloading or printing should leave the estimate's status under
+ * the control of Send Estimate and Mark as Sent"). The PDF carries no Draft
+ * mark, so a draft can go out by hand: while Before sending has a required
+ * item open, Download and Print ask first; after a draft is downloaded, a
+ * reminder offers Mark as sent -- a reminder only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -84,6 +91,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [fold, setFold] = useState<string | null>(null);
   const [pdfVersion, setPdfVersion] = useState(1);
   const [confirmSent, setConfirmSent] = useState(false);
+  const [guard, setGuard] = useState<"download" | "print" | null>(null);
+  const [reminder, setReminder] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -378,6 +387,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     try { await save({ recheck: true }); } finally { setRechecking(false); }
   };
   const pdfUrl = (view?: string) => (loaded ? `/api/estimates/${loaded.ref}/pdf${view ? `?view=${view}` : ""}` : "");
+  /** Download or Print the saved estimate -- asked first while a draft is not ready to send (it may go to a customer by hand). */
+  const takePdf = async (how: "download" | "print", asked = false) => {
+    const l = loadedRef.current, d = docRef.current;
+    if (!l || !d) return;
+    const draft = l.storedStatus === "draft";
+    if (draft && !asked && beforeSending(d, estimateTotals(d), false).some((i) => i.level === "required")) { setGuard(how); return; }
+    setGuard(null);
+    if (!(await flush())) return;
+    if (how === "print") { window.open(pdfUrl(), "_blank", "noopener"); return; }
+    window.location.href = `${pdfUrl()}?download=1`;
+    if (draft && l.revision === l.latest) setReminder(true);
+  };
   const jump = (target: string) => {
     const fold0 = target.split(".")[0];
     if (["discount", "delivery", "measuring", "tax"].includes(fold0)) { setFold(fold0); document.querySelector(`[data-panel="terms"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -459,9 +480,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           <Menu label="More" button={<button type="button" className={PILL} aria-label="More"><MoreHorizontal className="w-3.5 h-3.5" /></button>}>
             {(close) => (
               <>
-                <a className={MENU_ITEM} href={`${pdfUrl()}${pdfUrl().includes("?") ? "&" : "?"}download=1`} onClick={async (e) => { if (dirtyRef.current) { e.preventDefault(); if (await flush()) window.location.href = `${pdfUrl()}?download=1`; } close(); }}>
-                  <Download className="w-4 h-4" />Download PDF</a>
-                <button type="button" className={MENU_ITEM} onClick={async () => { close(); if (await flush()) window.open(pdfUrl(), "_blank", "noopener"); }}><Printer className="w-4 h-4" />Print</button>
+                <button type="button" className={MENU_ITEM} onClick={() => { close(); void takePdf("download"); }}><Download className="w-4 h-4" />Download PDF</button>
+                <button type="button" className={MENU_ITEM} onClick={() => { close(); void takePdf("print"); }}><Printer className="w-4 h-4" />Print</button>
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); void duplicate(); }}><Copy className="w-4 h-4" />Duplicate estimate</button>
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); document.getElementById("estimate-history")?.scrollIntoView({ behavior: "smooth" }); setMode("editor"); }}><History className="w-4 h-4" />Activity history</button>
                 {sent === "draft" && latest && (
@@ -523,6 +543,14 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         )}
         {!latest && <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/75">An earlier revision. <Link className="underline" href={`/estimates/${estimateRef(loaded.number, loaded.latest)}`}>Open the latest</Link>.</div>}
         {notice && <div className="glass rounded-brand px-4 py-2.5 text-[13px]" style={{ color: notice.tone === "error" ? "#e89090" : "rgba(240,236,228,0.85)" }} data-banner="notice">{notice.text}</div>}
+        {reminder && sent === "draft" && latest && (
+          <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/85 flex flex-wrap items-center gap-3" data-banner="reminder">
+            <span className="flex-1">Sending it yourself? Mark as sent keeps this PDF and locks the revision.</span>
+            <button type="button" className={PILL_MAIN} disabled={readOnly || !!held} title={held ? `Before sending: ${held.text}` : undefined}
+              onClick={() => { setReminder(false); setConfirmSent(true); }}><Check className="w-3.5 h-3.5" />Mark as sent</button>
+            <button type="button" className={PILL} onClick={() => setReminder(false)}>Not now</button>
+          </div>
+        )}
 
         {mode === "editor" && (
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-3 items-start">{editorMain}{sideColumn}</div>
@@ -556,6 +584,24 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           </div>
         )}
       </div>
+      {guard && (
+        <Modal title="Not ready to send" kicker={loaded.ref} onClose={() => setGuard(null)} footer={
+          <>
+            <button type="button" className={PILL} onClick={() => setGuard(null)}>Cancel</button>
+            <button type="button" className={PILL_MAIN} onClick={() => void takePdf(guard, true)}>
+              {guard === "print" ? <><Printer className="w-3.5 h-3.5" />Print anyway</> : <><Download className="w-3.5 h-3.5" />Download anyway</>}
+            </button>
+          </>
+        }>
+          <p className="text-[13.5px] text-cream/85 mb-2">Before sending still needs:</p>
+          <ul className="flex flex-col gap-1 mb-2" data-guard-items>
+            {checklist.filter((i) => i.level === "required").map((i) => (
+              <li key={i.key} className="text-[13px] flex items-start gap-2" style={{ color: "#e8b56a" }}><span aria-hidden="true">•</span>{i.text}</li>
+            ))}
+          </ul>
+          <p className="text-[12.5px] text-cream/65">The PDF is exactly what a customer would receive. {guard === "print" ? "Printing" : "Downloading"} changes nothing on the estimate.</p>
+        </Modal>
+      )}
       {confirmSent && (
         <Modal title="Mark as sent" kicker={loaded.ref} onClose={() => setConfirmSent(false)} footer={
           <>

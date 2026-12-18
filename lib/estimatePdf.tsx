@@ -16,6 +16,13 @@
  * internal notes, the trade account's company, the tax-exempt reason, a cost,
  * or who prepared it.
  *
+ * ⚠ ONE FILE, EXACTLY WHAT THE CUSTOMER RECEIVES (2026-12-18, §6.31; Garrett:
+ * "I want the preview to be an exact representation of what the customer
+ * receives"): no Draft mark on any PDF -- the OMS's header shows the status.
+ * Each room's selections under its name, in every view. A ONE-AMOUNT category
+ * prints its items (SKU, description, quantity) and its one amount only -- no
+ * item's price in any view; a LINES category's prices print in Itemized.
+ *
  * Server only: React PDF (`@react-pdf/renderer`, next.config's
  * serverExternalPackages) and the brand's fonts from public/estimate-pdf/.
  */
@@ -24,8 +31,8 @@ import { Document, Page, View, Text, Svg, G, Path, Font, StyleSheet, renderToBuf
 import { ESTIMATE_LOGO } from "@/lib/estimateLogo";
 import { customerMakerName } from "@/lib/estimateMakers";
 import {
-  CATEGORY_KINDS, categoryName, estimateRef,
-  type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateRoom,
+  CATEGORY_KINDS, categoryName, customerFinishWords, estimateRef,
+  type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
 import {
   categoryCents, estimateTotals, lineCents, longDate, minus, money, percentText, qtyText, rateText, roomCents,
@@ -84,6 +91,7 @@ const s = StyleSheet.create({
   next: { backgroundColor: C.paper, paddingHorizontal: 13, paddingTop: 10, paddingBottom: 12, marginTop: 16 },
   footer: { position: "absolute", left: M, right: M, bottom: 28 },
   footText: { fontSize: 7.5, color: C.moss },
+  sel: { fontSize: 7.8, lineHeight: "10.5pt", color: C.moss },
 });
 
 function Logo({ height }: { height: number }) {
@@ -110,6 +118,30 @@ const priced = (d: EstimateDoc): PRoom[] =>
 const lead = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
+/**
+ * A room's own selections, as the customer reads them (§6.31 point 3): its one
+ * finish ("Select Cabinets · 460R · Maple Almond"), or -- two or more -- one each,
+ * led by what it applies to ("Island: J&K Cabinetry · Slab · White").
+ */
+export function roomSelections(r: EstimateRoom): string[] {
+  const words = r.finishes.map((f) => ({ part: f.applies_to.trim(), text: customerFinishWords(f) })).filter((x) => x.text);
+  if (r.finishes.length < 2) return words.map((x) => x.text);
+  return words.map((x) => (x.part ? `${x.part}: ${x.text}` : x.text));
+}
+/** In a room of two or more finishes, the one a line (or a category) is under, by what it applies to; else "". */
+function finishNote(r: EstimateRoom, finishId: string | null): string {
+  if (r.finishes.length < 2 || !finishId) return "";
+  const i = r.finishes.findIndex((f) => f.id === finishId);
+  if (i < 0) return "";
+  const f = r.finishes[i];
+  return f.applies_to.trim() || customerFinishWords(f) || `Finish ${i + 1}`;
+}
+function Selections({ r, width }: { r: EstimateRoom; width: number }) {
+  const sel = roomSelections(r);
+  if (!sel.length) return null;
+  return <View style={{ marginTop: 2 }}>{sel.map((t, i) => <Text key={`${i}${t}`} style={[s.sel, { width }]}>{t}</Text>)}</View>;
+}
+
 /** Cabinet selections: each manufacturer once (as a customer reads it), its door style and finish combinations, and where. */
 function selections(d: EstimateDoc): { maker: string; combos: { text: string; where: string }[] }[] {
   const out: { maker: string; combos: { text: string; where: string[] }[] }[] = [];
@@ -129,7 +161,7 @@ function selections(d: EstimateDoc): { maker: string; combos: { text: string; wh
   return out.map((g) => ({ maker: g.maker, combos: g.combos.map((c) => ({ text: c.text, where: several ? c.where.join(", ") : "" })) }));
 }
 
-type Ctx = { doc: EstimateDoc; ref: string; draft: boolean };
+type Ctx = { doc: EstimateDoc; ref: string };
 
 function Header({ x }: { x: Ctx }) {
   const d = x.doc;
@@ -142,7 +174,6 @@ function Header({ x }: { x: Ctx }) {
           <Text style={{ fontSize: 8.5, color: C.moss, marginTop: 7 }}>jkcabinets2you.com  ·  480-219-9580</Text>
         </View>
         <View>
-          {x.draft && <Text style={[KICK, { textAlign: "right", marginBottom: 2 }]}>DRAFT · NOT YET SENT</Text>}
           <Text style={s.title}>Estimate</Text>
           <Text style={s.number}>{x.ref}</Text>
         </View>
@@ -191,10 +222,13 @@ function SummaryTable({ d }: { d: EstimateDoc }) {
         <Text style={[s.th, s.right, { width: TOTAL_W }]}>Total</Text>
       </View>
       {rooms.map((r) => (
-        <View key={r.id} style={s.tRow} wrap={false}>
-          <Text style={[s.td, { width: ROOM_W, color: C.green }]}>{r.label}</Text>
-          {kinds.map((k) => <Text key={k} style={[s.td, s.right, { width: colW }]}>{money(kindCents(r, k))}</Text>)}
-          <Text style={[s.td, s.right, { width: TOTAL_W, fontWeight: 500, color: C.green }]}>{money(roomCents(r))}</Text>
+        <View key={r.id} style={[s.tRow, { flexDirection: "column" }]} wrap={false}>
+          <View style={s.row}>
+            <Text style={[s.td, { width: ROOM_W, color: C.green }]}>{r.label}</Text>
+            {kinds.map((k) => <Text key={k} style={[s.td, s.right, { width: colW }]}>{money(kindCents(r, k))}</Text>)}
+            <Text style={[s.td, s.right, { width: TOTAL_W, fontWeight: 500, color: C.green }]}>{money(roomCents(r))}</Text>
+          </View>
+          <Selections r={r} width={CW - 12 - TOTAL_W} />
         </View>
       ))}
     </View>
@@ -209,9 +243,12 @@ function RoomsTable({ d }: { d: EstimateDoc }) {
         <Text style={[s.th, s.right, { width: 110 }]}>Total</Text>
       </View>
       {priced(d).map((r) => (
-        <View key={r.id} style={s.tRow} wrap={false}>
-          <Text style={[s.td, { width: CW - 12 - 110, color: C.green }]}>{r.label}</Text>
-          <Text style={[s.td, s.right, { width: 110, fontWeight: 500, color: C.green }]}>{money(roomCents(r))}</Text>
+        <View key={r.id} style={[s.tRow, { flexDirection: "column" }]} wrap={false}>
+          <View style={s.row}>
+            <Text style={[s.td, { width: CW - 12 - 110, color: C.green }]}>{r.label}</Text>
+            <Text style={[s.td, s.right, { width: 110, fontWeight: 500, color: C.green }]}>{money(roomCents(r))}</Text>
+          </View>
+          <Selections r={r} width={CW - 12 - 110} />
         </View>
       ))}
     </View>
@@ -231,29 +268,45 @@ function ItemHead() {
     </View>
   );
 }
-function ItemRow({ item, description, qtyH, unitCents, cents }: { item: string; description: string; qtyH: number; unitCents: number; cents: number }) {
+/** One row. `unitCents`/`cents` null: no price printed (a one-amount category's item, §6.31 point 2). */
+function ItemRow({ item, description, note, qtyH, unitCents, cents }: { item: string; description: string; note?: string; qtyH: number; unitCents: number | null; cents: number | null }) {
   return (
     <View style={[s.tRow, { paddingVertical: 4.4 }]} wrap={false}>
       <Text style={[s.td, { width: W.sku, color: C.moss }]}>{item}</Text>
-      <Text style={[s.td, { width: DESC_W }]}>{description}</Text>
+      <View style={{ width: DESC_W }}>
+        <Text style={s.td}>{description}</Text>
+        {note ? <Text style={[s.sel, { marginTop: 1 }]}>{note}</Text> : null}
+      </View>
       <Text style={[s.td, s.right, { width: W.qty }]}>{qtyText(qtyH)}</Text>
-      <Text style={[s.td, s.right, { width: W.unit }]}>{money(unitCents)}</Text>
-      <Text style={[s.td, s.right, { width: W.amount, color: C.green }]}>{money(cents)}</Text>
+      <Text style={[s.td, s.right, { width: W.unit }]}>{unitCents === null ? "" : money(unitCents)}</Text>
+      <Text style={[s.td, s.right, { width: W.amount, color: C.green }]}>{cents === null ? "" : money(cents)}</Text>
     </View>
   );
 }
 // A room is kept whole only when it fits a fresh page (the 1a samples' lesson);
 // a longer one runs on, its headings repeated on each page.
 const BODY_H = 792 - 38 - 70;
-const roomHeight = (r: EstimateRoom) => 56 + r.categories.reduce((h, c) => h + 20 + 19 * (c.method === "lines" ? c.lines.length : 1), 0);
-function CategoryRows({ c }: { c: EstimateCategory }) {
+/** A one-amount category's items: whatever names something (an empty row is never printed). */
+const itemsOf = (c: EstimateCategory): EstimateLine[] => c.lines.filter((l) => l.item.trim() || l.description.trim());
+const roomHeight = (r: EstimateRoom) => 56 + 11 * roomSelections(r).length
+  + r.categories.reduce((h, c) => h + 20 + 19 * (c.method === "lines" ? c.lines.length : Math.max(1, itemsOf(c).length)), 0);
+function CategoryRows({ r, c }: { r: EstimateRoom; c: EstimateCategory }) {
   if (c.method === "amount") {
-    return <ItemRow item="—" description={`${categoryName(c)}, one amount`} qtyH={100} unitCents={c.amount_cents} cents={c.amount_cents} />;
+    const items = itemsOf(c);
+    // ⚠ ITS ONE AMOUNT IS ITS ONLY FIGURE (Garrett, 2026-12-18): its items print with their quantities, never a price.
+    if (items.length === 0) return <ItemRow item="—" description={`${categoryName(c)}, one amount`} qtyH={100} unitCents={c.amount_cents} cents={c.amount_cents} />;
+    return (
+      <>
+        {items.map((l) => (
+          <ItemRow key={l.id} item={l.item} description={l.description} note={finishNote(r, l.finish_id)} qtyH={l.qty_h} unitCents={null} cents={null} />
+        ))}
+      </>
+    );
   }
   return (
     <>
       {c.lines.filter((l) => lineCents(l) !== 0).map((l) => (
-        <ItemRow key={l.id} item={l.item} description={l.description} qtyH={l.qty_h} unitCents={l.unit_cents} cents={lineCents(l)} />
+        <ItemRow key={l.id} item={l.item} description={l.description} note={finishNote(r, l.finish_id)} qtyH={l.qty_h} unitCents={l.unit_cents} cents={lineCents(l)} />
       ))}
     </>
   );
@@ -265,16 +318,20 @@ function ItemizedRoom({ r }: { r: PRoom }) {
         <Text style={{ fontFamily: "Cormorant", fontWeight: 500, fontSize: 14.5, color: C.green }}>{r.label}</Text>
         <Text style={{ fontWeight: 500, fontSize: 10, color: C.green }}>{money(roomCents(r))}</Text>
       </View>
+      <View style={{ paddingTop: 1, paddingBottom: 4 }}><Selections r={r} width={CW} /></View>
       <View fixed><ItemHead /></View>
-      {r.categories.filter((c) => categoryCents(c) !== 0).map((c) => (
-        <View key={c.id}>
-          <View style={[s.between, { paddingTop: 7, paddingBottom: 2.5, paddingHorizontal: 6 }]} minPresenceAhead={28}>
-            <Text style={KICK}>{categoryName(c).toUpperCase()}</Text>
-            <Text style={[KICK, { letterSpacing: 0.3 }]}>{money(categoryCents(c))}</Text>
+      {r.categories.filter((c) => categoryCents(c) !== 0).map((c) => {
+        const under = c.method === "amount" ? finishNote(r, c.finish_id) : "";
+        return (
+          <View key={c.id}>
+            <View style={[s.between, { paddingTop: 7, paddingBottom: 2.5, paddingHorizontal: 6 }]} minPresenceAhead={28}>
+              <Text style={KICK}>{categoryName(c).toUpperCase()}{under ? `  ·  ${under.toUpperCase()}` : ""}</Text>
+              <Text style={[KICK, { letterSpacing: 0.3 }]}>{money(categoryCents(c))}</Text>
+            </View>
+            <CategoryRows r={r} c={c} />
           </View>
-          <CategoryRows c={c} />
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -371,12 +428,12 @@ function EstimatePdf({ x }: { x: Ctx }) {
 }
 
 /**
- * The PDF of one revision: `draft` marks it "Draft · not yet sent". `view`
- * overrides the document's own print view (the builder's Preview shows all
- * three; the PDF sent is the document's).
+ * The PDF of one revision -- a draft's the same as a sent one's: nothing marks
+ * it a draft (§6.31 point 4). `view` overrides the document's own print view
+ * (the builder's Preview shows all three; the PDF sent is the document's).
  */
-export async function renderEstimatePdf(input: { doc: EstimateDoc; number: number; revision: number; draft: boolean; view?: EstimateDoc["view"] }): Promise<Buffer> {
+export async function renderEstimatePdf(input: { doc: EstimateDoc; number: number; revision: number; view?: EstimateDoc["view"] }): Promise<Buffer> {
   registerFonts();
   const doc = input.view ? { ...input.doc, view: input.view } : input.doc;
-  return renderToBuffer(<EstimatePdf x={{ doc, ref: estimateRef(input.number, input.revision), draft: input.draft }} />);
+  return renderToBuffer(<EstimatePdf x={{ doc, ref: estimateRef(input.number, input.revision) }} />);
 }

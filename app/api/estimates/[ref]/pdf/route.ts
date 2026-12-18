@@ -12,8 +12,10 @@ import { renderEstimatePdf } from "@/lib/estimatePdf";
  * (2026-12-17, item 18 part 1b; SESSION-HANDOFF-2026-11-06.md §6.28 point 8).
  *
  * The customer's PDF -- ONE module, lib/estimatePdf -- from the SAVED revision:
- *   - a draft: made now, marked "Draft · not yet sent" (the builder's preview
- *     after each autosave, Download, Print);
+ *   - a draft: made now (the builder's preview after each autosave, Download,
+ *     Print) -- exactly what the customer would receive: no Draft mark on it
+ *     (2026-12-18, §6.31 point 4; the OMS's header shows the status). Serving
+ *     it changes nothing: only Mark as sent (and 1c's Send) set the status;
  *   - a sent revision: the KEPT file, the bytes marked sent (its sha256 checked
  *     before it is served); `view` other than its own makes that view from its
  *     frozen document (Preview's three views side by side).
@@ -56,7 +58,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
   } else {
     try {
-      bytes = await renderEstimatePdf({ doc: rev.doc, number: ref.number, revision: rev.revision, draft: rev.status === "draft", view: view ?? undefined });
+      bytes = await renderEstimatePdf({ doc: rev.doc, number: ref.number, revision: rev.revision, view: view ?? undefined });
     } catch (e) {
       return NextResponse.json({ error: "pdf_failed", message: "The PDF could not be made. Try again.", detail: e instanceof Error ? e.message.slice(0, 200) : "" }, { status: 500 });
     }

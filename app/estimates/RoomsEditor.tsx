@@ -16,6 +16,10 @@
  *   - Add category: Cabinets, Hardware, Molding & trim, Panels & fillers,
  *     Accessories, Other (named in place). One amount or Lines, both kept. With
  *     two or more finishes in a room, the lines show a Finish column.
+ *   - ⚠ ONE AMOUNT, WITH ITEMS (2026-12-18, §6.31 point 2): a one-amount
+ *     category may list its items -- SKU, description, quantity (and finish) --
+ *     printed without a price in every view; its one amount is its only figure.
+ *     Its items ARE its lines: switching to Lines prices them again.
  *   - What counts toward an offer (a one-amount category's part, a line's own
  *     setting) is folded under More options.
  *
@@ -242,11 +246,13 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
   const switchTo = (method: EstimateCategory["method"]) => {
     if (method === cat.method) return;
     const lines = categoryCentsBy(cat, "lines"), amount = categoryCentsBy(cat, "amount");
-    if ((lines > 0 || amount > 0) && lines !== amount
-        && !window.confirm(`The lines come to ${money(lines)}; the one amount is ${money(amount)}. Count the ${method === "lines" ? "lines" : "one amount"}? Both are kept.`)) return;
+    if ((lines > 0 || amount > 0) && lines !== amount && !window.confirm(method === "amount"
+      ? `Count the one amount (${money(amount)}) instead of the lines (${money(lines)})? The lines stay as its items — quantities printed, their prices kept but not shown.`
+      : `Count the lines (${money(lines)}) instead of the one amount (${money(amount)})? Its items become priced lines again; the one amount is kept.`)) return;
     C((c) => { c.method = method; });
   };
-  const summary = cat.method === "lines" ? `${cat.lines.length} line${cat.lines.length === 1 ? "" : "s"}  ·  ${money(total)}` : money(total);
+  const n = cat.lines.length;
+  const summary = cat.method === "lines" ? `${n} line${n === 1 ? "" : "s"}  ·  ${money(total)}` : n ? `${n} item${n === 1 ? "" : "s"}  ·  ${money(total)}` : money(total);
   if (!open) {
     return (
       <button type="button" onClick={onToggle} aria-expanded={false} className="flex items-center gap-2 py-2 px-1 text-left border-b border-white/8" data-category={categoryName(cat)}>
@@ -258,6 +264,8 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
   }
   const finishOpts = room.finishes.map((f, i) => <option key={f.id} value={f.id}>{finishLabel(f, i)}</option>);
   const cols = two ? "grid-cols-[110px_90px_1fr_56px_96px_90px_24px]" : "grid-cols-[96px_1fr_60px_100px_92px_24px]";
+  const itemCols = two ? "grid-cols-[110px_90px_1fr_56px_24px]" : "grid-cols-[96px_1fr_60px_24px]";
+  const addLine = () => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? (room.finishes.length === 1 ? room.finishes[0].id : null))); });
   return (
     <div className="rounded-xl border border-white/12 bg-black/10 px-3.5 py-3" data-category={categoryName(cat)} data-open>
       <div className="flex items-center gap-2 mb-2.5">
@@ -285,16 +293,48 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
       </div>
 
       {cat.method === "amount" ? (
-        <div className="flex flex-wrap items-end gap-3">
-          <label><span className={LABEL}>Amount</span>
-            <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-[150px]" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
-          {room.finishes.length > 0 && (
-            <label><span className={LABEL}>Finish</span>
-              <select className={`${FIELD} w-[190px]`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
-                onChange={(e) => { const v = e.target.value || null; C((c) => { c.finish_id = v; }); }}>
-                <option value="">{room.finishes.length === 1 ? finishLabel(room.finishes[0], 0) : "No finish"}</option>{room.finishes.length > 1 && finishOpts}
-              </select></label>
-          )}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label><span className={LABEL}>Amount</span>
+              <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-[150px]" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
+            {room.finishes.length > 0 && (
+              <label><span className={LABEL}>Finish</span>
+                <select className={`${FIELD} w-[190px]`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
+                  onChange={(e) => { const v = e.target.value || null; C((c) => { c.finish_id = v; }); }}>
+                  <option value="">{room.finishes.length === 1 ? finishLabel(room.finishes[0], 0) : "No finish"}</option>{room.finishes.length > 1 && finishOpts}
+                </select></label>
+            )}
+          </div>
+          {/* Its items (optional): printed with their quantities, never a price -- the one amount is the price. */}
+          <div className="flex flex-col gap-1.5" data-items>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={KICKER}>Items (optional)</span>
+              <span className="text-[11.5px] text-cream/50">Printed with their quantities; the one amount is the price.</span>
+            </div>
+            {cat.lines.length > 0 && (
+              <div className={`grid ${itemCols} gap-2 ${KICKER} px-0.5`}>
+                {two && <span>Finish</span>}<span>SKU</span><span>Description</span><span className="text-right">Qty</span><span />
+              </div>
+            )}
+            {cat.lines.map((l) => (
+              <div key={l.id} className={`grid ${itemCols} gap-2 items-center`} data-item={l.item || l.description} data-field={`line.${l.id}`}>
+                {two && (
+                  <select className={FIELD} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Item finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
+                    <option value="">No finish</option>{finishOpts}
+                  </select>
+                )}
+                <input className={FIELD} value={l.item} disabled={readOnly || l.source.kind === "catalogue"} placeholder="SKU" aria-label="Item SKU" maxLength={120}
+                  onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
+                <input className={FIELD} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Item description" maxLength={500}
+                  onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
+                <QtyInput value={l.qty_h} disabled={readOnly} aria-label="Item quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
+                {!readOnly ? <button type="button" className={PILL_ICON} aria-label="Remove item" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
+              </div>
+            ))}
+            {!readOnly && cat.lines.length < 200 && (
+              <button type="button" className={`${PILL_SMALL} self-start`} onClick={addLine}><Plus className="w-3 h-3" />Add item</button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -332,8 +372,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
             );
           })}
           {!readOnly && cat.lines.length < 200 && (
-            <button type="button" className={`${PILL_SMALL} self-start mt-1`}
-              onClick={() => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? (room.finishes.length === 1 ? room.finishes[0].id : null))); })}>
+            <button type="button" className={`${PILL_SMALL} self-start mt-1`} onClick={addLine}>
               <Plus className="w-3 h-3" />Add line
             </button>
           )}

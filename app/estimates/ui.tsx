@@ -8,8 +8,19 @@
  * own look -- glass-sage panels, Cormorant headings, cream text -- with the
  * labels and figures larger and brighter than 1a's ("Labels and figures larger
  * and brighter"). Every action is a pill (components/pill).
+ *
+ * ⚠ A DIALOG IS SOLID, AND DRAWN INTO <body> (2026-12-18, §6.31 point 1;
+ * Garrett: "The popups are too translucent"). The cause, measured in Chrome
+ * (hx/prove_r1b.py section 9): `.glass-sage` (app/globals.css, defined after
+ * Tailwind's utilities) beat the panel's own dark background, so the panel was
+ * 28% see-through and the page showed through it. The panel takes no glass
+ * class now: the order modal's own colour, opaque. And the dialog is drawn
+ * into <body> (a portal), not inside the card it is opened from -- a glass
+ * card is a stacking context, and by the spec its backdrop-filter can make it
+ * the containing block of anything fixed: a guard, not the fault's cause.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Pencil, X } from "lucide-react";
 
 export const LABEL = "block text-[12px] font-medium text-cream/80 mb-1";
@@ -107,16 +118,26 @@ export function Combo({ value, choices, onChange, placeholder, disabled, label, 
   );
 }
 
+/** The page behind a dialog: darkened and blurred, as the order modal's (components/OrderModal). */
+const OVERLAY: CSSProperties = { background: "rgba(16,22,26,0.62)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" };
+/** The order modal's panel colour (its PANEL, the sidebar's sampled blue), opaque: nothing shows through. */
+const PANEL: CSSProperties = {
+  background: "rgb(58, 71, 78)",
+  border: "0.5px solid rgba(145, 165, 151, 0.30)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10), 0 24px 60px rgba(0,0,0,0.55)",
+};
+
 export function Modal({ title, kicker, onClose, children, footer }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4" role="dialog" aria-modal="true" aria-label={title}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="glass-sage rounded-panel w-full max-w-[600px] px-6 py-5 bg-[#26332f]/95">
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={OVERLAY} role="dialog" aria-modal="true" aria-label={title}
+      data-estimate-dialog={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="rounded-panel w-full max-w-[600px] px-6 py-5" style={PANEL} data-dialog-panel>
         <div className="flex items-start justify-between mb-4">
           <div>
             {kicker && <p className={`${KICKER} mb-1`}>{kicker}</p>}
@@ -127,7 +148,8 @@ export function Modal({ title, kicker, onClose, children, footer }: { title: str
         {children}
         {footer && <div className="flex justify-end gap-2 border-t border-white/10 pt-4 mt-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (held) return NextResponse.json({ error: "not_ready", message: `Not marked sent: ${held}.`, checklist: items }, { status: 422 });
     let bytes: Buffer;
     try {
-      bytes = await renderEstimatePdf({ doc: latest.doc, number: ref.number, revision: latest.revision, draft: false });
+      bytes = await renderEstimatePdf({ doc: latest.doc, number: ref.number, revision: latest.revision });
     } catch (e) {
       return NextResponse.json({ error: "pdf_failed", message: "The PDF could not be made, so nothing changed. Try again.", detail: e instanceof Error ? e.message.slice(0, 200) : "" }, { status: 500 });
     }
