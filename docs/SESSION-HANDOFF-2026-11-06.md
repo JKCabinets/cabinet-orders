@@ -27,7 +27,8 @@ Garrett's DNS record for `estimates.jkcabinets2you.com` (§6.34). On
 fault found in it, held, fixed, deployed and LIVE (§6.35); then Garrett's
 look: part 1d, designed with his adjustments and decided, in two deploys
 (§6.36); Deploy 1 — an accepted estimate protected, the Estimates page — built,
-migrated, deployed and LIVE (§6.37).
+migrated, deployed and LIVE (§6.37); Deploy 2 amended by him and decided — to
+build (§6.38).
 
 ## 0. A new session, first
 
@@ -36,8 +37,8 @@ migrated, deployed and LIVE (§6.37).
    cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo43.tar.gz HEAD && cd ~ && sha256sum repo43.tar.gz > repo43_tar_gz.sha256
    ```
 2. **Upload** `repo43.tar.gz`, `repo43_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-21d.tar.gz` with its
-   `harness-2026-12-21d_tar_gz.sha256` (handed over together, 2026-12-21) —
+   harness archive `harness-2026-12-21e.tar.gz` with its
+   `harness-2026-12-21e_tar_gz.sha256` (handed over together, 2026-12-21) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
@@ -49,27 +50,28 @@ migrated, deployed and LIVE (§6.37).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~1` *"Item 18 part 1d,
-Deploy 1: an accepted estimate protected (2026-12-21)"* (deployed; their
-hashes: `git log -2`), `HEAD~2` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~3` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~1` *"Docs: item 18
+part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~2` *"Item 18 part 1d, Deploy 1:
+an accepted estimate protected (2026-12-21)"* (deployed; their hashes: `git
+log -3`), `HEAD~3` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~4` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~4` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~5` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~6` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~7` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~8` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~9` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~10` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~11` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~12` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~13` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~14` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~15`
+`HEAD~5` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~6` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~7` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~8` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~9` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~10` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~11` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~12` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~13` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~14` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~15` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~16`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~16` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~17` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~1`, part 1d's first deploy** (§6.37); against
+running image is `HEAD~2`, part 1d's first deploy** (§6.37); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -311,7 +313,7 @@ being added is how 16.4.0's critical advisories were found.
      (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
      2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
-     deploy LIVE 2026-12-21 (§6.37), its second to build; 19 (measuring
+     deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38) — to build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -383,10 +385,13 @@ being added is how 16.4.0's critical advisories were found.
      and LIVE 2026-12-21 (§6.37)**: the Estimates page by what the customer
      has, staff's decisions with a draft in progress, and an accepted estimate
      protected from a later revision, by the database first. ⚠ **Next:
-     Deploy 2**, the core, after Garrett's legal review of the acceptance
-     wording (§6.36 point 2). Then, in his order: the acceptance receipt, the
-     change after acceptance, Converted to Order, the terms and expiration as
-     settings, the one-time code.
+     Deploy 2**, the core, as he amended and decided it 2026-12-21 (§6.38):
+     the legal review done and the wording his; an accepted estimate canceled,
+     never revised, its copy the next revision; each link its own revision's;
+     quantities by room; what was sent kept as sent. Then, in his order: the
+     acceptance receipt, Converted to Order, the terms and expiration as
+     settings, the one-time code. Later, not scheduled: **protected design
+     layouts** (§6.38).
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -559,7 +564,8 @@ Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30),
 Garrett's four changes to it, designed (§6.31), and as built and live
 (§6.32), part 1c, designed and decided (§6.33) and as built and live
 (§6.34), its live test and fix (§6.35), part 1d, designed and decided
-(§6.36), and its first deploy as built and live (§6.37).
+(§6.36), its first deploy as built and live (§6.37), and its second, amended
+and decided (§6.38).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -4213,8 +4219,11 @@ migration pasted in Supabase (Run without RLS) before the deploy chain.
 (point 5), the customer's page and Accept (point 6), the list's status
 (point 7). **Decided:** Garrett's answers to the three calls, with one
 change to the phases, are below; this section is the design as decided
-(committed once with the calls open, then this). ⚠ **Open: only the legal
-review of the acceptance wording** (point 2), before Deploy 2.
+(committed once with the calls open, then this). ✅ The legal review is done
+(Garrett, 2026-12-21). ⚠ **AMENDED FOR DEPLOY 2 BY §6.38, which wins where
+they differ:** the acceptance wording (point 2), a link's revision (points 1
+and 5), the change after acceptance (R4 and phase 2 — now Cancel and a revised
+copy), quantities by room, and estimates already sent (point 4).
 
 **Garrett, 2026-12-21**, after the live test (§6.35): the estimate shown in
 full on the site; the email no longer carrying it. To the design's
@@ -4384,7 +4393,8 @@ listed below) — against each rule he set:
      Garrett: *"perfectly acceptable"*), FIRST with the old Prepared for
      block, then with the new one, only that block differing; and the page's
      words and figures the PDF's.
-   - **A link's states**, as now: the current revision shown; an earlier
+   - ⚠ **SUPERSEDED: §6.38 point 4 — a link shows its own revision, always.**
+     A link's states, as now: the current revision shown; an earlier
      revision's link says which it replaces; expired pricing — no Accept,
      *"Request updated pricing"* (the estimate still shown: a link's life
      is not the pricing's, point 5); accepted; declined.
@@ -4413,8 +4423,9 @@ listed below) — against each rule he set:
      this, is left as it is: nothing is filled in after the fact.
    - **After:** *"Accepted Dec 21, 2026 at 12:16 PM by Garrett B."*, what
      happens next, Download PDF.
-   - ⚠ **The terms, version 1 — Garrett's words, exactly, three
-     paragraphs; subject to his legal review:**
+   - ⚠ **SUPERSEDED: §6.38 point 1 has the wording to build.** The terms as
+     first given — Garrett's words, three paragraphs, before his legal
+     review:
      > By accepting this estimate, I confirm that I have reviewed the
      > proposed design, pricing, scope and exclusions and would like to move
      > forward with the next steps.
@@ -4433,7 +4444,7 @@ listed below) — against each rule he set:
      version is never edited, only followed by the next (a test holds each
      one's hash). Changed by the review before Deploy 2, they are version 1;
      after it, version 2. Settings for them come later (his order, 4).
-   - ⚠ **Two points for that review** (raised with Garrett; the words are
+   - ✅ **Answered by §6.38 point 1's wording.** Two points for that review (raised with Garrett; the words are
      his until he says): *"Any revised pricing will be presented to me for
      approval"* — until phase 2 the OMS cannot send a revision of an accepted
      estimate, so until then a new price reaches the customer in the contract
@@ -4492,7 +4503,8 @@ listed below) — against each rule he set:
      way, or someone else's name. The Review shows the customer's copy last,
      as now, and Before sending says what was looked for.
    - **Internal notes never print**, as now, and are not in the model.
-   - A PDF kept BEFORE Deploy 2 prints all four (JK-EST-1003's only) and
+   - ⚠ **SUPERSEDED: §6.38 point 6 — it keeps its page and its download.**
+     A PDF kept BEFORE Deploy 2 prints all four (JK-EST-1003's only) and
      stays as sent, a frozen snapshot: the customer's page shows that
      estimate without a download; staff still have the file.
 5. **Links.** Each email's link is its own, as now (unguessable, never
@@ -4535,8 +4547,10 @@ listed below) — against each rule he set:
      latest sent revision can be decided). ⚠ Made true for Mark as sent and
      staff's decisions too (finding 10): every one takes the estimate's row
      first, so of two at once, one is first and the other sees it.
-   - **R4 — accepted, then revised: a proposed change needing new
-     approval.** ⚠ **The rules, agreed here:** the accepted revision stays
+   - ⚠ **R4's PROPOSED CHANGE IS SUPERSEDED: §6.38 point 2 — an accepted
+     estimate is canceled, never revised; there is no phase 2.** As first
+     agreed — accepted, then revised: a proposed change needing new
+     approval. The rules: the accepted revision stays
      the estimate's accepted one — on the job, in the list, on the
      customer's page — until a later revision is itself accepted (by the
      customer, or by staff by hand); the later revision reads **Change
@@ -4551,7 +4565,8 @@ listed below) — against each rule he set:
      agreed** — the largest single piece (the database's standing, the
      link's state, Accept, the chip, the job's section, My work, the email's
      words, the page — each in six states).
-   - ⚠ **R4, UNTIL PHASE 2 — THE HOLD (Deploy 1).** While any revision of an
+   - ⚠ **R4's HOLD (Deploy 1; it stays — its way out is now Cancel, §6.38
+     point 2).** While any revision of an
      estimate is accepted, **no other revision of it can be sent: Send and
      Mark as sent are refused by the database** — in both functions, and by a
      trigger behind them that refuses the same write from anywhere else —
@@ -4650,8 +4665,8 @@ listed below) — against each rule he set:
        conversation: what they accepted, when, and the link (no amounts, 1A);
        their own record, and a wrong-person acceptance is noticed by the
        right person.
-    2. **Phase 2 (part 1e): the change after acceptance** — R4's rules above;
-       it replaces the hold.
+    2. ~~Phase 2 (part 1e): the change after acceptance~~ — ⚠ **replaced by
+       Cancel and a revised copy, in Deploy 2** (§6.38 points 2 and 3).
     3. **Converted to Order** — keyed by the estimate's number, a second
        conversion refused by the database; which accepted estimate a job
        orders from when it has two (⚠ two different estimates of one job can
@@ -4672,8 +4687,8 @@ listed below) — against each rule he set:
       changes nothing (its words are plainer until the deploy). Nothing the
       customer sees changes.
     - **Deploy 2 — the core.** Points 1 to 5, 8 and 9, R1's append-only
-      records, R5's timeline; its own migration. After the legal review of
-      point 2's words.
+      records, R5's timeline; its own migration. ⚠ With §6.38's points; the
+      legal review done.
 
 **Where it lives.** Both migrations idempotent, DROP-free, ending with
 their check, run BEFORE their deploy, the live code unaffected until it.
@@ -4863,13 +4878,20 @@ and nothing the customer sees changed. What the system does now is OMS-STATE's
   box, its failures stopping where they should.
 - **Deployed and LIVE:** *"Item 18 part 1d, Deploy 1: an accepted estimate
   protected (2026-12-21)"* — its hash: `git log -2`.
-- **Next:** the live look at JK-EST-1003, already in the gate's state —
-  Accepted in the list with its R1 draft tag, its Original opening, R1's
-  banner, Send off on R1. Then Garrett's legal review of §6.36 point 2's
-  words, and **Deploy 2**.
+- ✅ **The live look, 2026-12-21** (read only, in the OMS as Garrett, minutes
+  after the deploy): the migration's check line as expected (JK-EST-1003-R1
+  the one draft over an accepted estimate; nothing covered). JK-EST-1003
+  **Accepted** in the list, $6,812.06, its R1 draft tag beside it; its Original
+  opening, *"accepted December 21, 2026 by Garrett Battles, online"*; R1's
+  banner to the word, Send and Mark as sent off with the reason; the custom
+  quote's chip, filter, follow-up and first line the Original's; R1 unchanged
+  since 12:06. Sending R1 was not pressed live. R1 was then deleted by Garrett
+  (13:58), his to keep or delete; the Original still Accepted, by either address.
+- **Next: Deploy 2**, as amended (§6.38).
 - ⚠ **Found, not changed (the editor's layout, live since 1b):** at 1440 px a
   finish row whose door style and finish are both typed ("Other") runs wider
-  than its card, over the summary beside it. For Garrett to choose.
+  than its card, over the summary beside it. ✅ Garrett: in Deploy 2 (§6.38
+  point 7).
 - **The harness** (`harness-2026-12-21d.tar.gz`, its sha256 in
   `harness-2026-12-21d_tar_gz.sha256`, handed over together): `prove_1d.py`,
   `prove_1d_migration.py`, `tests/est1d_{units,gate,seed_built,browser}`,
@@ -4886,3 +4908,259 @@ and nothing the customer sees changed. What the system does now is OMS-STATE's
 - **A stand-in's convenience shows on the screen**: signed in to the served
   build, the list read "2026-12-21T00:00:00.000Z" — the stand-in's dates, not
   the app's — and nothing before had drawn that page from it.
+
+### 6.38 Item 18, part 1d, Deploy 2 — amended after Deploy 1: the wording, Cancel, quantities, a link's own revision: the design, decided (2026-12-21)
+
+⚠ **Amends §6.36 for Deploy 2 and supersedes it where they differ.** What is
+not named here stands as §6.36 has it: the whole estimate on the page, no
+estimate in the email, *"Prepared for Garrett B."*, the contact-details check,
+90 days, Revoke, the append-only records, the timeline, a person's view.
+
+**Garrett, 2026-12-21**, after Deploy 1 (§6.37): *"Legal review is complete on
+my end, and we're good to proceed with Deploy 2."* Then what accepting is for:
+*"Acceptance is intended to establish the current cabinet selections and
+associated pricing as the agreed starting point for the project. Once an
+estimate is accepted, it cannot be revised. If a substantial change requires a
+new estimate, a team member must cancel the accepted estimate and issue a new,
+revised copy for customer acceptance. The original acceptance and its history
+must be preserved. Smaller changes, such as changing a door style, adding
+accessories, adjusting measurements or finalizing design details, can be
+reflected in the final purchase order or contract without requiring another
+estimate."*
+
+**His answers to three questions:**
+- **Quantities:** *"Include a quantity summary by room on both the estimate
+  page and PDF in every format"* (his example: Kitchen — 14 cabinets, 3
+  finished panels, 2 fillers, 5 accessories; Laundry Room — 4 cabinets, 1
+  finished panel). *"Keep the existing pricing presentation for each estimate
+  format … Only expose individual SKUs and detailed cabinet lists when we
+  explicitly select the Itemized format."* And ⚠ *"Already-sent estimates,
+  including JK-EST-1003, should retain their original presentation. We
+  shouldn't retroactively change what a customer received."*
+- **The revised copy: the same number, the next revision** — *"Preserve the
+  complete estimate history, custom quote association and existing $149
+  measuring credit. The credit should carry forward without being
+  duplicated … A completely new estimate number should be reserved for a
+  separate estimate or project."* ⚠ *"I don't want the customer's original link
+  automatically redirecting to the revised estimate. Each link should remain
+  tied to the specific revision it was issued for."* The copy: *"Start as an
+  unsent draft. Receive its own unique customer link when sent. Require a new
+  customer acceptance. Preserve the original acceptance and cancellation
+  history. Never inherit the previous revision's acceptance."*
+- **Who cancels:** anyone with Estimates access, a reason required, the
+  acceptance record always kept.
+
+**Found reading for this:**
+- ⚠ **Category summary and Room totals print no quantity today; only Itemized
+  does** (`lib/estimatePdf`). JK-EST-1003 went out as Category summary.
+- ⚠ **His estimates are priced as ONE AMOUNT per category, so their items
+  cannot be counted.** JK-EST-1001 and 1003, read only: Office — Cabinets,
+  $3,806.00, no item listed; Laundry Room — Cabinets, $2,889.00, one B24
+  listed. A count taken from the items would print "1 cabinet" beside $2,889.00,
+  and nothing for the Office.
+- A document's room has no place for a quantity, and "fillers" is not a
+  category (cabinets, hardware, molding, panels, accessories, other).
+- Back to sent CLEARS who accepted and when from the revision's row; only the
+  trail keeps it. Mark declined overwrites them. Neither preserves an
+  acceptance as he asks.
+- `estimate_link_state` answers with the estimate's CURRENT revision whatever
+  revision the link was sent for: the redirect he does not want.
+- Revise keeps the measuring credit (its claim is the number's); Duplicate
+  drops it. The same number is what carries the credit.
+- ⚠ The default *"Your next step"* printed on every estimate (production's
+  setting, read 2026-12-21, and JK-EST-1003's own) reads *"Reply to
+  this email to approve the estimate or ask for changes. We confirm your final
+  layout and sizes with you, then place your order."* — it does not match
+  accepting on the page (point 8).
+
+**The design:**
+1. ⚠ **The acceptance wording, version 1 — Garrett's words, exactly, four
+   paragraphs** (his revision after the quantities question; the last two as he
+   gave them the same day). Replaces §6.36 point 2's text; everything else
+   there stands (`lib/estimateTerms`, the full text kept in each record):
+   > By accepting this estimate, I confirm that I have reviewed the project
+   > scope, selections, pricing and exclusions presented in this estimate and
+   > would like to move forward with my project.
+   >
+   > Acceptance establishes the quoted pricing for the project as summarized
+   > in this estimate. Changes to door styles, finishes, accessories,
+   > measurements, cabinet selections or other project details may affect the
+   > final price.
+   >
+   > Final layouts, measurements and selections will be confirmed with me
+   > before an order is placed. Any pricing adjustments, along with applicable
+   > sales tax, will be reflected in the final purchase order or contract for
+   > my review and approval.
+   >
+   > This estimate is not a contract or purchase order. Accepting this
+   > estimate does not place an order, authorize work or obligate me to make a
+   > payment. Contracts and payments are handled separately.
+   Both of §6.36's points for the review are answered by it: no *"proposed
+   design"*, and revised pricing comes in the purchase order or contract.
+2. ⚠ **ACCEPTED IS FINAL; THE ONE WAY OUT IS CANCEL.** Replaces §6.36's R4 —
+   its proposed-change rules, its phase 2 (part 1e) and Deploy 1's way out.
+   - **While accepted: no Revise** (the database refuses it too), no Mark
+     declined, no sending of another revision (Deploy 1's hold stands). A
+     draft made BEFORE the acceptance is kept and can be edited; it becomes the
+     revised copy if the estimate is canceled.
+   - **Cancel estimate** — in More, and a pill in the banner — for anyone with
+     Estimates access (the database asks). A dialog names who accepted it,
+     when and for how much, and where the job stands (⚠ said plainly when it
+     is at Ordered or later; not refused); it says *"Small changes — a door
+     style, accessories, measurements — go on the purchase order or contract.
+     Cancel only when the project needs a new estimate."*; **a reason is
+     required** (internal, never shown to the customer). Two buttons: **Cancel
+     estimate**, and **Cancel and make a revised copy** (or *"Cancel and open
+     R1"* when a draft is there).
+   - ⚠ **NOTHING OF THE ACCEPTANCE IS ERASED.** A new stored status,
+     `canceled`, reached only from Accepted and never left. The row keeps who
+     accepted, when, the amount and the acceptance record; beside them, who
+     canceled, when and why. On the timeline, the job's trail, and a Teams
+     card ("Estimate canceled: …").
+   - **Then:** the hold is gone, so the revised copy can be sent; the job's
+     open follow-up closes; the job's chip reads *"Estimate canceled"* (its
+     filter: "Declined, expired or canceled") until the copy is sent; the
+     list shows **Canceled** with the copy's draft tag; the job's Estimates
+     section: *"JK-EST-1003 (Original) · accepted Dec 21 by Garrett Battles ·
+     canceled Dec 22 by …: <reason>"*.
+   - **The customer is told by the revised copy, not by the cancellation:** no
+     message goes out by itself. The copy's email says *"This is a revised
+     estimate. It replaces JK-EST-1003 and needs your acceptance."* — no
+     amount.
+   - **A team member's OWN Mark accepted, made by mistake**, can still be put
+     Back to sent (asked first, on the trail). ⚠ The customer's own online
+     acceptance never can, by anyone, a Manager included: Cancel only.
+     Deploy 1's Manager rule goes with it.
+3. **The revised copy is the next revision of the same number** (Revise, after
+   a cancel): an unsent draft with today's date and a new Valid through, the
+   same custom quote, ⚠ the measuring credit still the one claim of that
+   number (proven: never on two estimates, never twice on one). Its own link
+   when sent, its own acceptance; nothing decided is copied to it.
+4. ⚠ **A LINK SHOWS THE REVISION IT WAS SENT FOR, ALWAYS.** Replaces §6.36
+   point 1's *"an earlier revision's link says which it replaces"* and 1c's
+   page. No redirect, no other revision's words, figures or number, no link to
+   another. Its views and messages are that revision's.
+   - **Canceled** — Garrett's banner, exactly: *"This estimate has been
+     canceled and is no longer available for acceptance. Please refer to your
+     most recent estimate email."*
+   - **Replaced** (a later revision sent, this one never accepted): *"This
+     estimate has been replaced and is no longer available for acceptance.
+     Please refer to your most recent estimate email."* — his words, one
+     changed.
+   - Under either banner the estimate can still be read and a question asked;
+     no Accept and no Download (a PDF would carry no word of it).
+   - Which message wins: revoked, then past 90 days (§6.36 point 5), then
+     canceled, then replaced, then accepted, declined, expired pricing.
+   - ⚠ Between a cancel and the copy being sent, the banner points to an
+     email the customer does not have yet: the Cancel dialog says so, and the
+     list's **Canceled** and the job's red chip stay until it is sent.
+5. ⚠ **A QUANTITY SUMMARY FOR EACH ROOM, IN EVERY FORMAT.** On the page a
+   short list, as his example; in the PDF one line under the room's
+   selections (*"14 cabinets · 3 finished panels · 2 fillers · 5
+   accessories"*). The pricing of each format unchanged. ⚠ **SKUs, item
+   descriptions and lists only in Itemized — and in the other two the server
+   never sends them to the browser at all.**
+   - **Where the numbers come from.** A category priced BY LINES is counted:
+     its lines' quantities — Cabinets, Finished panels, Trim pieces, Hardware
+     pieces, Accessories, an Other by its own name; a line whose SKU or
+     description says "filler" counts as a filler. ⚠ **A category priced as
+     ONE AMOUNT is never counted from its items; the team member types it.**
+     Either way the builder shows the room's **Quantities** row, and any
+     number can be typed over.
+   - **Before sending, required:** each room with priced Cabinets has its
+     number of cabinets (*"Office: add the number of cabinets"*). Pointed out,
+     not held: another priced category with no quantity; a typed number that
+     differs from its lines.
+   - A quantity of none is not printed. *"1 cabinet"*, *"2 cabinets"*.
+   - **Stored in the document: its version 4** (each room's `quantities`),
+     beside 1, 2 and 3, a draft upgraded when read, as 1b's and 1c's were.
+6. ⚠ **AN ESTIMATE ALREADY SENT KEEPS ITS PRESENTATION: the document's
+   version says which.** Version 3 or earlier, sent: the customer's page as it
+   is today (the name and total as they received them, its kept PDF to
+   download) and the PDF as it was made — JK-EST-1003 is the only one.
+   Replaces §6.36 point 4's *"without a download"*. Version 4: Deploy 2's page.
+   A revision sent before Deploy 2 and still open is accepted through the new
+   confirmation and wording. The rule holds for later changes: a new
+   presentation is a new version, never a change to a sent one.
+7. **The finish row** (§6.37): its columns may shrink (`minmax(0, …)`; an
+   input's own width pushed them out), so a row with a typed door style and
+   finish stays in its card at every width. Garrett: *"Yes"*.
+8. **"Your next step"** — a Manager's own setting (Estimate settings ›
+   Defaults), printed on every estimate. Proposed, his to change or keep:
+   *"Review and accept this estimate on your estimate page, or ask us a
+   question there. We confirm your final layout, measurements and selections
+   with you before an order is placed."* No code; drafts already made keep
+   theirs until edited.
+
+**The order after Deploy 2** (Garrett's, with phase 2 now point 2 above): the
+acceptance receipt; Converted to Order; the terms and expiration as settings;
+the one-time code. A cancel after "Converted to Order" is that design's.
+
+⚠ **FUTURE ENHANCEMENT — PROTECTED DESIGN LAYOUTS** (Garrett, 2026-12-21;
+*"It should not delay Deploy 2"*; not designed, not scheduled): *"the ability
+to upload a PDF of a design layout and associate it with a specific estimate
+revision. Protecting our design work is extremely important. One of the
+biggest challenges in our industry is customers using a designer's time and
+expertise to obtain a layout that they then take elsewhere to purchase."* To
+explore: *"Secure, view-only design previews within the estimate page.
+Server-generated image previews that keep the original PDF private. Repeating,
+personalized watermarks containing our company name, estimate number and a
+unique customer reference. Restricted resolution suitable for reviewing the
+design. No direct download, printing or exporting of the original design. The
+ability to revoke design access independently. Tracking when designs are
+viewed. The option to withhold detailed measurements and technical drawings
+until a later stage in the sales process. The goal is to allow customers to
+confidently review their proposed layout while protecting the value of our
+design services."*
+- **For its design, noted now:** what Deploy 2 builds carries it — a link is
+  one revision's, revocable, expiring, its views counted. The original PDF
+  would sit in a private bucket and never be served, only images made from it
+  on the server. ⚠ A picture on a screen can always be photographed or
+  captured: watermarks and resolution make a copy traceable and less useful,
+  not impossible, and the design should say so.
+
+**Where it lives.** One migration, run first, the live code unaffected until
+the deploy (`migrations/<date>-estimates-1d.sql`): §6.36's list for Deploy 2,
+and — `estimate_revisions.status` gains `canceled`, with `canceled_at`,
+`canceled_by`, `canceled_by_name`, `cancel_reason`; the freeze trigger lets
+only an accepted revision become canceled, and nothing after;
+`estimate_cancel`; `estimate_decide` and `estimate_revise` as point 2;
+`estimate_doc_problem` takes version 4; `estimate_job_standing_of` and the
+follow-up's trigger know `canceled`. ⚠ **The link's new meaning is a NEW
+function** (`estimate_link_open`), the old one left for the live code until the
+deploy. Code — §6.36's list, and `lib/estimateDoc` (version 4),
+`lib/estimateQuantities` (new, pure), `lib/estimateRevisions`,
+`lib/estimateStanding`, `lib/estimateChecklist`; `RoomsEditor` (Quantities; the
+finish row), `EstimatesClient`, `EstimateStatus`, `EstimateChip`.
+No package.
+
+**The proof** — §6.36's for Deploy 2, amended:
+- **Cancel:** by a member and a Manager, of the customer's own acceptance and
+  of staff's mark; without a reason refused; by a member without access, by a
+  plain write, from Sent, twice — each refused by the database; against an
+  Accept and a Send in the same moment; the acceptance's every field the same
+  before and after, byte for byte; nothing leaves `canceled`; Revise refused
+  while accepted by the screen, the route and the database.
+- **The revised copy:** a draft; nothing decided on it; its own link; the
+  Original's acceptance never shown as its own; the credit claimed once, on
+  every path (cancel, copy, delete the copy, copy again, send, accept).
+- **Links:** two revisions, two links, each opened at every step (sent,
+  viewed, accepted, canceled, the copy drafted, sent, accepted): ⚠ each page
+  and PDF searched for the other revision's number, total and words — absent.
+- **Quantities:** by lines, one amount, typed over, fillers, one and many, a
+  room with none; the same words on the page and in the PDF, all three
+  formats; ⚠ in Category summary and Room totals every SKU and item description
+  of the document searched for in everything the customer's host answers —
+  absent; held before sending without a cabinet count.
+- **Already sent:** JK-EST-1003's stored document (a copy) and one of each
+  earlier version: today's page and today's PDF, word for word and page image
+  for page image.
+- **The finish row** at 1280, 1440 and 1920 px and a phone, every mix of
+  chosen and typed, nothing past its card (Chrome).
+- ⚠ **Garrett sees samples before the deploy:** the PDF in the three formats
+  and the customer's page on a phone, from a made-up estimate, as 1a's and
+  1b's samples were.
+
+**Garrett's steps, in order:** this design committed; the samples looked at;
+then **Deploy 2** — its patch, its migration pasted in Supabase (Run without
+RLS), its chain. ⚠ Nothing of it is built before this is committed.
