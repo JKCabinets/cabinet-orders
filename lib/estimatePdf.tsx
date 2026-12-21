@@ -10,9 +10,9 @@
  * builder and the server use; every view (Category summary, Room totals,
  * Itemized) closes with the same totals block, so the three always agree.
  *
- * ⚠ WHAT A CUSTOMER READS: Waypoint is printed "Select Cabinets"
- * (customerMakerName); typed text saying Waypoint is held by the checklist
- * before sending, never rewritten here. Nothing internal is printed: not the
+ * ⚠ WHAT A CUSTOMER READS: each manufacturer AS CHOSEN (2026-12-19, part 1c,
+ * §6.33 point 1) -- Waypoint prints "Waypoint Cabinetry", Select "Select
+ * Cabinets"; a revision already sent keeps its kept PDF. Nothing internal is printed: not the
  * internal notes, the trade account's company, the tax-exempt reason, a cost,
  * or who prepared it.
  *
@@ -29,7 +29,7 @@
 import path from "path";
 import { Document, Page, View, Text, Svg, G, Path, Font, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
 import { ESTIMATE_LOGO } from "@/lib/estimateLogo";
-import { customerMakerName } from "@/lib/estimateMakers";
+import { makerName } from "@/lib/estimateMakers";
 import {
   CATEGORY_KINDS, categoryName, customerFinishWords, estimateRef,
   type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateLine, type EstimateRoom,
@@ -142,11 +142,11 @@ function Selections({ r, width }: { r: EstimateRoom; width: number }) {
   return <View style={{ marginTop: 2 }}>{sel.map((t, i) => <Text key={`${i}${t}`} style={[s.sel, { width }]}>{t}</Text>)}</View>;
 }
 
-/** Cabinet selections: each manufacturer once (as a customer reads it), its door style and finish combinations, and where. */
+/** Cabinet selections: each manufacturer once (as chosen), its door style and finish combinations, and where. */
 function selections(d: EstimateDoc): { maker: string; combos: { text: string; where: string }[] }[] {
   const out: { maker: string; combos: { text: string; where: string[] }[] }[] = [];
   for (const r of priced(d)) for (const f of r.finishes) {
-    const maker = customerMakerName(f.maker, f.maker_other);
+    const maker = makerName(f.maker, f.maker_other);
     const text = [f.door_style.trim(), f.finish.trim()].filter(Boolean).join(" · ");
     if (!maker && !text) continue;
     let g = out.find((x) => x.maker === maker);

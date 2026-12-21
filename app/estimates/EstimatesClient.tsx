@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The Estimates list (2026-12-17, item 18; part 1a, and 1b): number, customer,
- * date, Valid through, total, prepared by, status, last edited; searched by
- * customer, number, email or phone; filtered by status; archived ones hidden
+ * The Estimates list (2026-12-17, item 18; parts 1a, 1b and 1c): number,
+ * customer, date, Valid through, total, prepared by, status, last edited;
+ * searched by customer, number, email or phone; filtered by status -- 1c's
+ * Viewed and Changes requested among them (§6.33 point 7); archived ones hidden
  * unless asked for. Each row opens its estimate. New estimate (made at once)
  * and Estimate settings in the header.
  */
@@ -14,13 +15,14 @@ import { PageHeader } from "@/components/AppShell";
 import { EstimateStatus } from "@/components/EstimateStatus";
 import { PILL, PILL_MAIN, pillToggle } from "@/components/pill";
 import { longDate, money } from "@/lib/estimateMath";
+import { STATUS_LABEL } from "@/lib/estimateStanding";
 
 type Row = {
   number: number; ref: string; revision: number; status: string; customer_name: string; customer_email: string; customer_phone: string;
   estimate_date: string | null; valid_until: string | null; total_cents: number; prepared_by: string; saved_at: string; saved_by_name: string | null;
   job_id: string | null; archived: boolean;
 };
-const STATUSES = ["all", "draft", "sent", "approved", "declined", "expired"] as const;
+const STATUSES = ["all", "draft", "sent", "viewed", "changes_requested", "approved", "declined", "expired"] as const;
 const PHOENIX = "America/Phoenix";
 const edited = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: PHOENIX });
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -88,7 +90,7 @@ export function EstimatesClient() {
               {STATUSES.map((s) => (
                 <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s}
                   className={pillToggle(status === s)}>
-                  {s === "all" ? "All" : s[0].toUpperCase() + s.slice(1)}
+                  {s === "all" ? "All" : STATUS_LABEL[s]}
                 </button>
               ))}
             </div>

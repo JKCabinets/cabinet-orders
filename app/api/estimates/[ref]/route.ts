@@ -3,21 +3,25 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
 } from "@/lib/estimateServer";
-import { estimateRef, isBlankDoc, parseEstimateRef, shownStatus } from "@/lib/estimateDoc";
+import { estimateRef, isBlankDoc, parseEstimateRef } from "@/lib/estimateDoc";
 import { arizonaToday, estimateTotals } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
+import { shownStatusOf } from "@/lib/estimateStanding";
+import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
 
 /**
  * /api/estimates/JK-EST-1042[-R1] (2026-12-17, item 18; part 1a, revised for
- * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28).
+ * parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 and §6.33).
  *
  * GET    the estimate: its revision (the latest unless named) in the document's
- *        version 2 (a 1a draft upgraded, nothing lost), its totals and its
- *        Before-sending checklist by the shared libraries, every revision, its
- *        trail, the settings and the booking it is built against, the team
- *        (Prepared by), the caller's access, and -- once sent -- its kept PDF.
+ *        version 3 (an older draft upgraded, nothing lost), its totals and its
+ *        Before-sending checklist by the shared libraries, every revision with
+ *        its status as shown (Viewed, Changes requested, Expired, Superseded --
+ *        read, never stored), its trail, the settings and the booking it is
+ *        built against, the team (Prepared by), the caller's access, once sent
+ *        its kept PDF -- and (1c) its emails and the customer's answers.
  * PUT    a save -- { base_version, doc }: the version it started from and the
  *        caller's lease, both held by the database (estimate_save); refused, it
  *        says why, and a conflict returns the newer document ("load theirs").
@@ -69,22 +73,32 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const rev = got.rev;
   const context = await loadContext(rev.doc.measuring.booking_id);
   if ("error" in context) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
-  const [events, team, job] = await Promise.all([
+  const [events, team, job, sends, answers, signals] = await Promise.all([
     supabase.from("estimate_events").select("revision, event, by_name, at, detail").eq("number", ref.number).order("id", { ascending: false }).limit(100),
     supabase.from("team_members").select("id, name, active").order("name"),
     got.estimate.job_id ? supabase.from("orders").select("id, name, type").eq("id", got.estimate.job_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    supabase.from("estimate_sends").select(SEND_COLUMNS).eq("number", ref.number).order("id", { ascending: false }).limit(50),
+    supabase.from("estimate_responses").select("id, revision, kind, name, message, at, hs_state, hs_last_error").eq("number", ref.number).order("id", { ascending: false }).limit(50),
+    customerSignals([ref.number]),
   ]);
-  if (events.error || team.error || job.error) return NextResponse.json({ error: (events.error ?? team.error ?? job.error)!.message }, { status: 500 });
+  const failed = events.error ?? team.error ?? job.error ?? sends.error ?? answers.error;
+  if (failed) return NextResponse.json({ error: failed.message }, { status: 500 });
+  if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
   const today = arizonaToday();
   const totals = estimateTotals(rev.doc);
   const latest = got.revisions.length ? got.revisions[got.revisions.length - 1].revision : rev.revision;
+  // ⚠ THE STATUS AS SHOWN (§6.33 point 7): read from the views, the answers, a later revision and the date.
+  const lastIssued = Math.max(-1, ...got.revisions.filter((r) => r.status !== "draft").map((r) => r.revision));
+  const shown = (r: { revision: number; status: string }, validUntil: string | null) => shownStatusOf({ status: r.status, valid_until: validUntil,
+    viewed: signals.viewed.has(`${ref.number}:${r.revision}`), changes: signals.changes.has(`${ref.number}:${r.revision}`), later: r.revision < lastIssued }, today);
   return NextResponse.json({
     number: ref.number, ref: estimateRef(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
     estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name } : null, booking_id: got.estimate.booking_id,
       archived_at: got.estimate.archived_at, created_by: got.estimate.created_by, created_by_name: got.estimate.created_by_name, created_at: got.estimate.created_at },
-    revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision) })),
-    rev: { status: shownStatus(rev.status, rev.doc.valid_until, today), stored_status: rev.status, version: rev.version, doc: rev.doc,
-      totals, checklist: beforeSending(rev.doc, totals, false),
+    revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision),
+      shown: shown(r, r.revision === rev.revision ? rev.doc.valid_until : r.valid_until) })),
+    rev: { status: shown(rev, rev.doc.valid_until), stored_status: rev.status, version: rev.version, doc: rev.doc,
+      totals, checklist: beforeSending(rev.doc, totals, { forSend: false, linked: !!got.estimate.job_id }),
       saved_at: rev.saved_at, saved_by_name: rev.saved_by_name, sent_at: rev.sent_at, sent_by_name: rev.sent_by_name,
       decided_at: rev.decided_at, decided_by_name: rev.decided_by_name,
       pdf: rev.pdf_path ? { file: pdfFileName(ref.number, rev.revision), sha256: rev.pdf_sha256 } : null,
@@ -92,6 +106,12 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         && got.estimate.created_by === auth.me.id && isBlankDoc(rev.doc),
       lease: rev.lease_holder ? { holder: rev.lease_holder, holder_name: rev.lease_holder_name, since: rev.lease_since, until: rev.lease_until } : null },
     events: events.data ?? [],
+    // 1c: every email of the estimate, and the customer's answers.
+    sends: ((sends.data ?? []) as SendRow[]).map((x) => ({ id: x.id, revision: x.revision, ref: estimateRef(ref.number, x.revision), to: x.to_email, cc: x.cc,
+      state: x.state, attempts: x.attempts, last_error: x.last_error, created_at: x.created_at, sent_at: x.sent_at, by_name: x.by_name,
+      conversation_url: x.conversation_url, new_conversation: x.new_conversation, hide_state: x.hide_state, hide_error: x.hide_error })),
+    answers: answers.data ?? [],
+    viewed: Object.fromEntries(got.revisions.map((r) => [r.revision, signals.viewed.get(`${ref.number}:${r.revision}`) ?? null])),
     context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking },
     team: (team.data ?? []).map((t) => ({ id: t.id, name: t.name, active: t.active })),
     me: { id: auth.me.id, name: auth.me.name, access: auth.me.access },
@@ -134,7 +154,8 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
   await recordKindChange(ref.number, rev.revision, rev.doc, ready.doc, auth.me);
   if (body.release === true) await supabase.rpc("estimate_release", { p_number: ref.number, p_revision: rev.revision, p_by: auth.me.id });
-  return NextResponse.json({ version: r.version, saved_at: r.saved_at, doc: ready.doc, totals: ready.totals, checklist: beforeSending(ready.doc, ready.totals, false) });
+  return NextResponse.json({ version: r.version, saved_at: r.saved_at, doc: ready.doc, totals: ready.totals,
+    checklist: beforeSending(ready.doc, ready.totals, { forSend: false, linked: !!got.estimate.job_id }) });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {

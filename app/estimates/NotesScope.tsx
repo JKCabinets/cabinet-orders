@@ -6,7 +6,8 @@
  *   - Customer notes & scope -- Included, Excluded (one line each), Customer
  *     notes, Next step: "Printed on estimate".
  *   - Internal notes -- a lock, "Team only": never printed, never sent.
- *   - Activity history -- the estimate's own trail, newest first.
+ *   - Activity history -- the estimate's own trail, newest first; from 1c
+ *     (2026-12-19, §6.33) every email, view and answer of the customer's too.
  */
 import { Clock, Lock } from "lucide-react";
 import type { EstimateDoc } from "@/lib/estimateDoc";
@@ -31,7 +32,7 @@ export function eventWords(e: EstimateEvent): string {
     case "credit_applied": return `${who} applied the measuring credit${rev(e)}.`;
     case "credit_removed": return `${who} took the measuring credit off${rev(e)}.`;
     case "sent": return `${who} ${d.how === "emailed" ? "sent it by email" : "marked it sent"}${rev(e)}.`;
-    case "approved": return `${who} marked it approved${rev(e)}.`;
+    case "approved": return `${who} marked it accepted${rev(e)}.`;
     case "declined": return `${who} marked it declined${rev(e)}.`;
     case "undecided": return `${who} put it back to sent${rev(e)}.`;
     case "archived": return `${who} archived it.`;
@@ -41,6 +42,17 @@ export function eventWords(e: EstimateEvent): string {
     case "kind_cleared": return `${who} returned retail or trade to Shopify's answer.`;
     case "draft_deleted": return `${who} deleted a draft${rev(e)}.`;
     case "deleted": return `${who} deleted it.`;
+    // 1c: email, the customer's page, the follow-up.
+    case "email_queued": return `${who} sent it to ${String(d.to ?? "the customer")}${Array.isArray(d.cc) && d.cc.length ? ` (cc ${(d.cc as unknown[]).map(String).join(", ")})` : ""}${rev(e)}; emailing through Help Scout.`;
+    case "emailed": return `Emailed to ${String(d.to ?? "the customer")} through Help Scout${d.new_conversation ? ", a new conversation" : ""}${rev(e)}.`;
+    case "email_failed": return `Not emailed yet${rev(e)}: ${String(d.error ?? "Help Scout did not take it")}. It is retried.`;
+    case "email_hidden": return `An earlier email${rev(e)} was hidden from the conversation's quoted history.`;
+    case "viewed": return `The customer viewed it${rev(e)}.`;
+    case "accepted": return `${who} accepted it online${rev(e)}.`;
+    case "question": return `${who} asked a question${rev(e)}: “${String(d.message ?? "")}”`;
+    case "changes_requested": return `${who} requested changes${rev(e)}: “${String(d.message ?? "")}”`;
+    case "pricing_requested": return `${who} asked for updated pricing${rev(e)}: “${String(d.message ?? "")}”`;
+    case "followup_done": return who.startsWith("Moved to ") ? `The follow-up closed: the job ${who.replace(/^Moved/, "moved")}.` : `${who} closed the follow-up.`;
     default: return `${who}: ${e.event}.`;
   }
 }

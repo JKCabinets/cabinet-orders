@@ -40,6 +40,8 @@ import { NextActionPanel } from "./NextActionPanel";
 import { CustomSpecsPanel } from "./CustomSpecsPanel";
 import { QuoteSubmissionPanel } from "./QuoteSubmissionPanel";
 import { JobEstimatesPanel } from "./JobEstimatesPanel";
+import { EstimateChip } from "./EstimateChip";
+import { EstimateFollowupBanner } from "./EstimateFollowupBanner";
 
 interface OrderModalProps {
   /**
@@ -1157,6 +1159,11 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               <ConsentMissingPill project={purchaseOfRow} />
               <ShopifyGonePill project={purchaseOfRow} />
               <ClaimOutcomePill order={liveOrder} />
+              {/* A custom job's estimate, colour-coded, its number clickable (2026-12-19, item 18 part 1c). */}
+              {/* Nothing at all without Estimates access: the chip draws nothing then (§6.33 point 8). */}
+              {liveOrder.type === "custom" && (liveOrder.estimate_standing?.length ?? 0) > 0 && (
+                <EstimateChip order={liveOrder} size="md" className="ml-2 align-middle" />
+              )}
               {liveOrder.type === "warranty" && liveOrder.about_order_id && (() => {
                 const about = allOrdersIncludingArchived.find((o) => o.id === liveOrder.about_order_id);
                 return about ? (
@@ -1415,6 +1422,8 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               : !resolvedClaimedBy ? "Claim this order to acknowledge it — only its holder, or an admin, can."
               : `Claimed by ${claimOwnerName}. Only they, or an admin, can acknowledge it.`}
           />
+          {/* An accepted estimate to review (2026-12-19, item 18 part 1c): Done here, or any stage move. */}
+          <EstimateFollowupBanner order={liveOrder} team={team} canAct={!readOnly && canEdit} />
 
           {/* ── PIPELINE DETAILS ────────────────────────────────────────────
               The rail, the current stage, the next action and the claim, as

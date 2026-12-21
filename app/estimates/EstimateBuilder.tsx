@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The estimate builder (2026-12-17, item 18; part 1a, reworked for part 1b --
- * SESSION-HANDOFF-2026-11-06.md §6.28; the mockup's pages 1-9 and 12).
+ * The estimate builder (2026-12-17, item 18; part 1a, reworked for part 1b, and
+ * 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 and §6.33; the mockup's pages 1-9
+ * and 12).
  *
  * ⚠ AN ESTIMATE HAS ITS NUMBER FROM THE START (§6.28 point 1): /estimates/new
  * makes it at once and opens it here. Left untouched by its maker, it is
@@ -32,6 +33,12 @@
  * mark, so a draft can go out by hand: while Before sending has a required
  * item open, Download and Print ask first; after a draft is downloaded, a
  * reminder offers Mark as sent -- a reminder only.
+ *
+ * ⚠ SEND ESTIMATE (1c, §6.33 point 5): the Review (SendDialog), then the
+ * email through Help Scout -- the draft frozen as Mark as sent freezes it. A
+ * sent revision can be sent again. Every email of this revision shows under
+ * its banner: emailed, or NOT EMAILED with Retry. Both Send and Mark as sent
+ * need a custom quote linked: "Create custom quote" makes one from here.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -46,6 +53,8 @@ import { PILL, PILL_MAIN, PILL_NEUTRAL, pillToggle } from "@/components/pill";
 import { estimateRef, settle, unknownKind, type EstimateContext, type EstimateDoc } from "@/lib/estimateDoc";
 import { estimateTotals, longDate } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
+import { STATUS_LABEL, type ShownStatus } from "@/lib/estimateStanding";
+import { SendDialog, type SendResult } from "./SendDialog";
 import { CustomerCard } from "./CustomerCard";
 import { NotesScope, type EstimateEvent } from "./NotesScope";
 import { PdfPages } from "./PdfPreview";
@@ -55,6 +64,8 @@ import { MENU_ITEM, Menu, Modal } from "./ui";
 
 const PHOENIX = "America/Phoenix";
 const clock = (at: string | null | undefined) => (at ? new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PHOENIX }) : "");
+const when = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: PHOENIX });
+const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: PHOENIX });
 const RENEW_MS = 30_000;
 const AUTOSAVE_MS = 2_000;
 const KEEPALIVE_MAX = 60_000;
@@ -62,12 +73,18 @@ const VIEWS = [["summary", "Category summary"], ["rooms", "Room totals"], ["item
 
 type Member = { id: string; name: string; active: boolean };
 type Me = { id: string; name: string; access: "estimates" | "manager" };
-type Revision = { revision: number; status: string; total_cents: number; saved_at: string; ref: string };
+type Revision = { revision: number; status: string; total_cents: number; saved_at: string; ref: string; shown: ShownStatus };
+/** One email of the estimate (1c). */
+type SendInfo = { id: number; revision: number; ref: string; to: string; cc: string[]; state: "pending" | "sent"; attempts: number; last_error: string | null;
+  created_at: string; sent_at: string | null; by_name: string; conversation_url: string | null; new_conversation: boolean;
+  hide_state: "pending" | "done" | null; hide_error: string | null };
+type Answer = { id: number; revision: number; kind: "accept" | "question" | "changes" | "pricing"; name: string; message: string; at: string; hs_state: string; hs_last_error: string | null };
 type Loaded = {
   ctx: BuilderContext; booking: EstimateContext["booking"];
   team: Member[]; me: Me; today: string; number: number; ref: string; revision: number; latest: number; status: string; storedStatus: string;
   job: { id: string; name: string } | null; events: EstimateEvent[]; revisions: Revision[]; blank: boolean; archived: boolean;
   sentAt: string | null; sentBy: string | null; decidedAt: string | null; decidedBy: string | null;
+  sends: SendInfo[]; answers: Answer[]; viewedAt: string | null; lastIssued: number;
 };
 type Holder = { name: string; since: string | null; lost: boolean };
 type Conflict = { doc: EstimateDoc; version: number; saved_by_name: string | null; saved_at: string | null };
@@ -95,6 +112,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [reminder, setReminder] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const docRef = useRef<EstimateDoc | null>(null);
   const dirtyRef = useRef(false);
@@ -144,6 +162,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         status: body.rev.status, storedStatus: body.rev.stored_status, job: body.estimate.job, events: body.events, revisions: body.revisions,
         blank: !!body.rev.blank, archived: !!body.estimate.archived_at, sentAt: body.rev.sent_at, sentBy: body.rev.sent_by_name,
         decidedAt: body.rev.decided_at, decidedBy: body.rev.decided_by_name,
+        sends: body.sends ?? [], answers: body.answers ?? [], viewedAt: body.viewed?.[body.revision] ?? null,
+        lastIssued: Math.max(-1, ...(body.revisions as Revision[]).filter((r) => r.status !== "draft").map((r) => r.revision)),
       };
       loadedRef.current = l;
       setLoaded(l);
@@ -382,6 +402,33 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     if (!res.ok) { setNotice({ text: body?.message ?? `Not unlinked (${res.status}).`, tone: "error" }); return; }
     await load(loaded.ref);
   };
+  const createJob = async (): Promise<boolean> => {
+    if (!loaded || !(await flush())) return false;
+    const { res, body } = await post(`/api/estimates/${estimateRef(loaded.number)}/job`, {});
+    if (res.status !== 201) { setNotice({ text: body?.message ?? `The custom quote was not made (${res.status}).`, tone: "error" }); return false; }
+    await load(loaded.ref);
+    const problems = Array.isArray(body?.room_problems) && body.room_problems.length ? ` Some rooms were not added to its specs: ${body.room_problems.join("; ")}.` : "";
+    setNotice({ text: `Custom quote ${body.job_id} made from this estimate, claimed by you and linked.${problems}`, tone: problems ? "error" : "info" });
+    return true;
+  };
+  /** Send estimate: everything typed saved first, then the Review. */
+  const openSend = async () => { if (await flush()) setSending(true); };
+  const sendDone = async (r: SendResult) => {
+    setSending(false);
+    if (r.froze) { leaseMineRef.current = false; setLease("none"); }
+    await load(loadedRef.current!.ref);
+    setNotice(r.state === "sent"
+      ? { text: "Emailed through Help Scout. Its PDF is kept as it was sent.", tone: "info" }
+      : { text: `Sent, but NOT EMAILED yet: ${r.error ?? "Help Scout did not take it"}. Retry below; the OMS also tries again every 15 minutes.`, tone: "error" });
+  };
+  const retry = (id: number) => act(async () => {
+    if (!loaded) return;
+    const { res, body } = await post(`/api/estimates/${estimateRef(loaded.number)}/send`, { action: "retry", send_id: id });
+    await load(loaded.ref);
+    if (!res.ok) { setNotice({ text: body?.message ?? `Not retried (${res.status}).`, tone: "error" }); return; }
+    setNotice(body.state === "sent" ? { text: "Emailed through Help Scout.", tone: "info" }
+      : { text: body.busy ? "It is being sent right now; look again in a minute." : `Still not emailed: ${body.error ?? "Help Scout did not take it"}.`, tone: "error" });
+  });
   const recheck = async () => {
     setRechecking(true);
     try { await save({ recheck: true }); } finally { setRechecking(false); }
@@ -392,7 +439,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     const l = loadedRef.current, d = docRef.current;
     if (!l || !d) return;
     const draft = l.storedStatus === "draft";
-    if (draft && !asked && beforeSending(d, estimateTotals(d), false).some((i) => i.level === "required")) { setGuard(how); return; }
+    if (draft && !asked && beforeSending(d, estimateTotals(d), { forSend: false, linked: !!l.job }).some((i) => i.level === "required")) { setGuard(how); return; }
     setGuard(null);
     if (!(await flush())) return;
     if (how === "print") { window.open(pdfUrl(), "_blank", "noopener"); return; }
@@ -404,7 +451,9 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     if (["discount", "delivery", "measuring", "tax"].includes(fold0)) { setFold(fold0); document.querySelector(`[data-panel="terms"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const sel = target.startsWith("room.") || target.startsWith("finish.") || target.startsWith("line.") || target.startsWith("category.")
       ? `[data-field^="${target.split(".").slice(0, 2).join(".")}"]` : `[data-field="${target}"], [data-panel="${fold0 === "customer" ? "customer" : fold0}"]`;
-    const el = document.querySelector(sel) ?? document.querySelector(`[data-panel="${fold0}"]`) ?? document.querySelector("[data-rooms]");
+    // The custom quote's line lives in the customer card: opened when folded.
+    const el = document.querySelector(sel) ?? (fold0 === "job" ? document.querySelector(`[data-panel="customer"]`) : null)
+      ?? document.querySelector(`[data-panel="${fold0}"]`) ?? document.querySelector("[data-rooms]");
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (el instanceof HTMLElement && el.dataset.folded !== undefined) el.click();
     const input = el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el : el?.querySelector("input, select, textarea");
@@ -413,7 +462,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
 
   // ── Rendering ────────────────────────────────────────────────────────────
   const totals = useMemo(() => (doc ? estimateTotals(doc) : null), [doc]);
-  const checklist = useMemo(() => (doc && totals ? beforeSending(doc, totals, false) : []), [doc, totals]);
+  const linked = !!loaded?.job;
+  const checklist = useMemo(() => (doc && totals ? beforeSending(doc, totals, { forSend: false, linked }) : []), [doc, totals, linked]);
   if (loadError) {
     return (
       <>
@@ -437,11 +487,15 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const stateText = saving ? "Saving…" : dirty ? "Unsaved" : savedAt ? "Saved" : "";
   const pdfBusy = dirty || saving;
   const sent = loaded.storedStatus;
+  // Send: the latest draft (yours to edit), or the latest sent revision again.
+  const sendable = !loaded.archived && ((sent === "draft" && latest && !readOnly) || (issued && loaded.revision === loaded.lastIssued));
+  const sendHeld = sent === "draft" ? held : !loaded.job ? { text: "Link to a custom quote" } : null;
+  const mySends = loaded.sends.filter((x) => x.revision === loaded.revision);
 
   const editorMain = (
     <div className="flex flex-col gap-3 min-w-0">
       <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
-        onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} />
+        onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob} />
       <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options}
         onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
       <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} />
@@ -474,8 +528,10 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               onChange={(e) => { const v = e.target.value as EstimateDoc["view"]; edit((d) => { d.view = v; }); }}>
               {VIEWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
-          <button type="button" className={PILL_MAIN} disabled title="Sending from the OMS (a Help Scout reply with the PDF) comes in the next update. Until then: Download PDF, send it, then Mark as sent.">
-            <Send className="w-3.5 h-3.5" />Send estimate
+          <button type="button" className={PILL_MAIN} disabled={!sendable || !!sendHeld || busy} data-action="send"
+            title={!sendable ? (loaded.archived ? "Archived: restore it first" : issued ? "A later revision was sent" : "Read-only here") : sendHeld ? `Before sending: ${sendHeld.text}` : undefined}
+            onClick={() => void openSend()}>
+            <Send className="w-3.5 h-3.5" />{issued ? "Send again" : "Send estimate"}
           </button>
           <Menu label="More" button={<button type="button" className={PILL} aria-label="More"><MoreHorizontal className="w-3.5 h-3.5" /></button>}>
             {(close) => (
@@ -490,7 +546,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                 )}
                 {issued && latest && (
                   <>
-                    {sent !== "approved" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("approve"); }}><ThumbsUp className="w-4 h-4" />Mark approved</button>}
+                    {sent !== "approved" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("approve"); }}><ThumbsUp className="w-4 h-4" />Mark accepted</button>}
                     {sent !== "declined" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("decline"); }}><ThumbsDown className="w-4 h-4" />Mark declined</button>}
                     {sent !== "sent" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("undecide"); }}><RotateCcw className="w-4 h-4" />Back to sent</button>}
                     <button type="button" className={MENU_ITEM} onClick={() => { close(); void revise(); }}><FileText className="w-4 h-4" />Revise (R{loaded.latest + 1})</button>
@@ -513,7 +569,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-cream/65" data-revisions>
             <span>Revisions:</span>
             {loaded.revisions.map((r) => (
-              <Link key={r.ref} href={`/estimates/${r.ref}`} className={pillToggle(r.revision === loaded.revision)}>{r.revision === 0 ? "Original" : `R${r.revision}`} · {r.status}</Link>
+              <Link key={r.ref} href={`/estimates/${r.ref}`} className={pillToggle(r.revision === loaded.revision)}>{r.revision === 0 ? "Original" : `R${r.revision}`} · {STATUS_LABEL[r.shown] ?? r.status}</Link>
             ))}
           </div>
         )}
@@ -535,10 +591,32 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         {issued && (
           <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/80 flex flex-wrap items-center gap-3" data-banner="issued">
             <span className="flex-1">
-              {loaded.status === "expired" ? "Expired: " : ""}{`Sent${loaded.sentAt ? ` ${longDate(loaded.sentAt.slice(0, 10))}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
-              {loaded.decidedAt ? ` · ${sent} ${longDate(loaded.decidedAt.slice(0, 10))}${loaded.decidedBy ? ` (${loaded.decidedBy})` : ""}` : ""}. This revision is kept as it was sent and cannot change.
+              {loaded.status === "expired" ? "Expired: " : loaded.status === "superseded" ? "Superseded: " : ""}{`Sent${loaded.sentAt ? ` ${longDate(loaded.sentAt.slice(0, 10))}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
+              {loaded.viewedAt ? ` · viewed ${day(loaded.viewedAt)}` : ""}
+              {loaded.decidedAt ? ` · ${sent === "approved" ? "accepted" : sent} ${longDate(loaded.decidedAt.slice(0, 10))}${loaded.decidedBy ? ` (${loaded.decidedBy})` : ""}` : ""}. This revision is kept as it was sent and cannot change.
             </span>
             {latest && <button type="button" className={PILL_MAIN} onClick={() => void revise()} disabled={busy}><FileText className="w-3.5 h-3.5" />Revise</button>}
+          </div>
+        )}
+        {(mySends.length > 0 || loaded.answers.some((a) => a.revision === loaded.revision)) && (
+          <div className="glass rounded-brand px-4 py-2.5 text-[12.5px] text-cream/80 flex flex-col gap-1.5" data-banner="emails">
+            {mySends.slice(0, 5).map((x) => (
+              <div key={x.id} className="flex flex-wrap items-center gap-2" data-send={x.id} data-send-state={x.state}>
+                {x.state === "sent"
+                  ? <span className="flex-1">Emailed to {x.to}{x.cc.length ? ` (cc ${x.cc.join(", ")})` : ""} {x.sent_at ? when(x.sent_at) : ""} by {x.by_name}{x.new_conversation ? ", a new conversation" : ""}
+                      {x.conversation_url && <> · <a className="underline" href={x.conversation_url} target="_blank" rel="noreferrer">Help Scout</a></>}
+                      {x.hide_state === "done" ? " · hidden from later emails" : ""}</span>
+                  : <span className="flex-1" style={{ color: "#e89090" }}>Not emailed to {x.to} yet{x.last_error ? `: ${x.last_error}` : ""}. The OMS tries again every 15 minutes.</span>}
+                {x.state === "pending" && <button type="button" className={PILL} disabled={busy} onClick={() => void retry(x.id)}>Retry</button>}
+                {x.hide_state === "pending" && x.hide_error && <span className="w-full text-[11.5px]" style={{ color: "#e8b56a" }}>Not hidden from later emails yet: {x.hide_error}. Retried every 15 minutes.</span>}
+              </div>
+            ))}
+            {loaded.answers.filter((a) => a.revision === loaded.revision).slice(0, 5).map((a) => (
+              <div key={`a${a.id}`} className="flex flex-wrap gap-2" data-answer={a.kind}>
+                <span className="flex-1">{a.kind === "accept" ? `Accepted online by ${a.name}` : `${a.name || "The customer"} ${a.kind === "changes" ? "requested changes" : a.kind === "pricing" ? "asked for updated pricing" : "asked a question"}: “${a.message.slice(0, 200)}”`} · {when(a.at)}
+                  {a.hs_state === "pending" && a.hs_last_error ? <span style={{ color: "#e8b56a" }}> · not in Help Scout yet ({a.hs_last_error})</span> : ""}</span>
+              </div>
+            ))}
           </div>
         )}
         {!latest && <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/75">An earlier revision. <Link className="underline" href={`/estimates/${estimateRef(loaded.number, loaded.latest)}`}>Open the latest</Link>.</div>}
@@ -602,6 +680,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           <p className="text-[12.5px] text-cream/65">The PDF is exactly what a customer would receive. {guard === "print" ? "Printing" : "Downloading"} changes nothing on the estimate.</p>
         </Modal>
       )}
+      {sending && <SendDialog refText={loaded.ref} onClose={() => setSending(false)} onDone={(r) => void sendDone(r)} />}
       {confirmSent && (
         <Modal title="Mark as sent" kicker={loaded.ref} onClose={() => setConfirmSent(false)} footer={
           <>

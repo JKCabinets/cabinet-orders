@@ -1,4 +1,5 @@
 import { arizonaToday } from "@/lib/dates";
+import type { EstimateFollowup, EstimateStanding } from "@/lib/estimateStanding";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -344,6 +345,15 @@ export interface Order {
   helpscout_url?: string | null;
   helpscout_attempts?: number;
   helpscout_last_error?: string | null;
+  /**
+   * ⚠ A CUSTOM JOB'S ESTIMATES (2026-12-19, item 18 part 1c): each linked
+   * estimate's number, revision, status and dates -- no amounts -- and the
+   * accepted estimate to review. Written ONLY by the database's estimate
+   * functions (a guard refuses any other writer), read through
+   * lib/estimateStanding for the list's chip, its filter, the job and My work.
+   */
+  estimate_standing?: EstimateStanding[] | null;
+  estimate_followup?: EstimateFollowup | null;
   // Order details
   door_style?: string;
   color?: string;
@@ -577,6 +587,10 @@ export function shapeOrder(raw: Record<string, unknown>): Order {
     helpscout_url: (raw.helpscout_url as string | null) ?? null,
     helpscout_attempts: (raw.helpscout_attempts as number) ?? 0,
     helpscout_last_error: (raw.helpscout_last_error as string | null) ?? null,
+    // A custom job's estimates (2026-12-19, item 18 part 1c) -- mapped, or the
+    // Custom Jobs list's chip and My work's follow-up never show.
+    estimate_standing: Array.isArray(raw.estimate_standing) ? (raw.estimate_standing as EstimateStanding[]) : null,
+    estimate_followup: raw.estimate_followup && typeof raw.estimate_followup === "object" ? (raw.estimate_followup as EstimateFollowup) : null,
     needs_review: (raw.needs_review as boolean) ?? false,
     claimed_by: (raw.claimed_by as string | null) ?? null,
     entered_by: (raw.entered_by as string | null) ?? null,

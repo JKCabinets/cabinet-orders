@@ -3,12 +3,12 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import { loadContext } from "@/lib/estimateServer";
-import { CATEGORY_KINDS, isDate, type BrandGroup, type CategoryKind } from "@/lib/estimateDoc";
-import { BRAND_KEYS } from "@/lib/estimateMakers";
+import { CATEGORY_KINDS, isDate, type CategoryKind, type Maker } from "@/lib/estimateDoc";
+import { MAKER_KEYS } from "@/lib/estimateMakers";
 
 /**
- * /api/estimates/settings (2026-12-17, item 18; part 1a, revised for part 1b --
- * SESSION-HANDOFF-2026-11-06.md §6.28 points 4 and 5).
+ * /api/estimates/settings (2026-12-17, item 18; part 1a, revised for parts 1b and
+ * 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 points 4 and 5, §6.33 point 2).
  *
  * GET  the settings, the tax rates and the promotions (Estimates access: the
  *      builder settles every draft against them), and the caller's access -- so
@@ -20,8 +20,10 @@ import { BRAND_KEYS } from "@/lib/estimateMakers";
  * A promotion (1b): its words as printed ("First order" -> "First order ·
  * 5%"), its percent or the customer's trade tier, what it counts (the Cabinets
  * or every category), who may have it (retail and trade, retail only, trade
- * accounts only), its qualifying brands, minimum, dates, first-time question,
- * whether it combines with other offers, and whether it is on.
+ * accounts only), its qualifying MANUFACTURERS -- each of the eight its own
+ * choice (1c; 1b's four brand groups are no longer written) -- minimum, dates,
+ * first-time question, whether it combines with other offers, and whether it
+ * is on.
  *
  * ⚠ The accountant's confirmation is GONE (Garrett, 2026-12-17): its columns
  * stay in the database, unread and never written (migrations/2026-12-18).
@@ -29,7 +31,6 @@ import { BRAND_KEYS } from "@/lib/estimateMakers";
 
 const fail = (status: number, message: string) => NextResponse.json({ error: "invalid", message }, { status });
 const whole = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= lo && v <= hi;
-const LINES: readonly BrandGroup[] = BRAND_KEYS;
 
 async function fresh(access: string) {
   const ctx = await loadContext(null);
@@ -117,14 +118,16 @@ export async function PUT(req: NextRequest) {
     if (p.counts !== "cabinets" && p.counts !== "all") return fail(422, "What it counts: the Cabinets, or every category.");
     if (p.customers !== "all" && p.customers !== "retail" && p.customers !== "trade") return fail(422, "Eligible customers: retail and trade, retail only, or trade accounts only.");
     if (p.tier && p.customers !== "trade") return fail(422, "A promotion at the customer's trade tier is for trade accounts only.");
-    const lines = p.eligible_lines;
-    if (!Array.isArray(lines) || lines.length === 0 || !lines.every((l) => (LINES as readonly string[]).includes(String(l))) || new Set(lines).size !== lines.length) return fail(422, "Which brands qualify: at least one.");
+    const makers = p.eligible_makers;
+    if (!Array.isArray(makers) || makers.length === 0 || !makers.every((m) => (MAKER_KEYS as readonly string[]).includes(String(m))) || new Set(makers).size !== makers.length) return fail(422, "Which manufacturers qualify: at least one.");
     if (typeof p.first_time_only !== "boolean" || typeof p.active !== "boolean" || typeof p.combinable !== "boolean") return fail(422, "First-time only, combines with other offers and active: yes or no.");
     if (!(p.starts_on === null || isDate(p.starts_on))) return fail(422, "Starts: a date, or none.");
     if (!(p.ends_on === null || isDate(p.ends_on))) return fail(422, "Ends: a date, or none.");
     if (p.starts_on && p.ends_on && String(p.ends_on) < String(p.starts_on)) return fail(422, "It ends before it starts.");
     // Its last day, to 11:59:59 p.m. in Arizona (UTC-7 all year).
-    const row = { name, label, percent_bp: p.percent_bp, tier: p.tier, minimum_cents: p.minimum_cents, eligible_lines: lines as BrandGroup[],
+    // In the list's order, so the same choice is always stored the same way.
+    const row = { name, label, percent_bp: p.percent_bp, tier: p.tier, minimum_cents: p.minimum_cents,
+      eligible_makers: MAKER_KEYS.filter((k) => (makers as string[]).includes(k)) as Maker[],
       counts: p.counts, customers: p.customers, first_time_only: p.first_time_only, combinable: p.combinable,
       starts_on: p.starts_on ?? null, ends_at: p.ends_on ? `${p.ends_on}T23:59:59-07:00` : null, active: p.active, updated_by: by, updated_at: now };
     if (p.id === undefined || p.id === null) {

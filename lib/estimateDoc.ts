@@ -1,7 +1,7 @@
 /**
- * ⚠ AN ESTIMATE AS ONE DOCUMENT (2026-12-17, item 18; part 1a, and VERSION 2 for
- * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.24, and §6.28, which supersedes it
- * where they differ).
+ * ⚠ AN ESTIMATE AS ONE DOCUMENT (2026-12-17, item 18; part 1a, VERSION 2 for
+ * part 1b, VERSION 3 for part 1c -- SESSION-HANDOFF-2026-11-06.md §6.24, §6.28
+ * and §6.33, each superseding the one before where they differ).
  *
  * `estimate_revisions.doc` holds this, whole: the customer (and whether a trade
  * account), the rooms -- each with its FINISHES and its categories, one amount
@@ -9,13 +9,19 @@
  * the print view. Its totals are lib/estimateMath's, taken by the server, never
  * the browser.
  *
- * ⚠ TWO SHAPES. 1a wrote `v: 1`; 1b writes `v: 2`. A version-1 document -- a
- * draft saved under 1a, or a browser still on 1a's page -- is read and UPGRADED
- * with nothing lost (`upgradeDoc`): a finish's name becomes "Applies to", its
- * cabinet line and manufacturer words the manufacturer, the Included and Not
- * included lists one line each, a typed measuring status or fee with no booking
- * a line of the internal notes. The database accepts both (estimate_doc_problem),
- * so 1a works between the migration and the deploy.
+ * ⚠ THREE SHAPES. 1a wrote `v: 1`; 1b `v: 2`; 1c writes `v: 3`. An older
+ * document -- a draft saved before, or a browser still on the old page -- is read
+ * and UPGRADED with nothing lost:
+ *   - 1a's (`upgradeDoc`): a finish's name becomes "Applies to", its cabinet line
+ *     and manufacturer words the manufacturer, the Included and Not included
+ *     lists one line each, a typed measuring status or fee with no booking a
+ *     line of the internal notes;
+ *   - 1b's (`upgradeV2`): each applied offer's brand groups become the
+ *     manufacturers they meant (lib/estimateMakers' makersOfLines) -- the one
+ *     change of version 3 (§6.33 point 2).
+ * The database accepts all three (estimate_doc_problem), so the running page
+ * works between the migration and the deploy. A sent revision is never
+ * rewritten: it is read in the new shape, and its kept PDF is what it was.
  *
  * Three layers hold a document to its rules:
  *   - readDoc, the server's strict reading of what a browser sends;
@@ -32,7 +38,7 @@ import {
   addDays, arizonaDateOf, estimateTotals, longDate, parseMoney, money, percentText,
 } from "@/lib/estimateMath";
 import {
-  BRAND_KEYS, MAKER_KEYS, makerOfText, waypointIn, customerMakerName,
+  BRAND_KEYS, MAKER_KEYS, makerName, makerOfText, makersOfLines,
   type BrandGroup, type Maker,
 } from "@/lib/estimateMakers";
 import type { CustomSpecs, SkuItem } from "@/lib/data";
@@ -40,7 +46,7 @@ import type { QuoteRequest } from "@/lib/quoteSubmission";
 
 export type { BrandGroup, Maker } from "@/lib/estimateMakers";
 
-// ── The shape (version 2) ──────────────────────────────────────────────────
+// ── The shape (version 3) ──────────────────────────────────────────────────
 export type CategoryKind = "cabinets" | "hardware" | "molding" | "panels" | "accessories" | "other";
 export const CATEGORY_KINDS: CategoryKind[] = ["cabinets", "hardware", "molding", "panels", "accessories", "other"];
 export const CATEGORY_LABELS: Record<CategoryKind, string> = {
@@ -73,7 +79,7 @@ export interface EstimateLine {
   /** Quantity in hundredths: 150 is 1.5. */
   qty_h: number;
   unit_cents: number;
-  /** Counts toward an offer: null follows its finish's brand; true or false as set (More options). */
+  /** Counts toward an offer: null follows its finish's manufacturer; true or false as set (More options). */
   eligible: boolean | null;
   /** Internal cost -- later; null. */
   cost_cents: number | null;
@@ -91,7 +97,7 @@ export interface EstimateCategory {
   /** A one-amount category's finish (for its eligible part). */
   finish_id: string | null;
   amount_cents: number;
-  /** A one-amount category's part that counts toward offers: null -- the whole when its finish's brand counts. */
+  /** A one-amount category's part that counts toward offers: null -- the whole when its finish's manufacturer counts. */
   eligible_cents: number | null;
   lines: EstimateLine[];
 }
@@ -108,7 +114,8 @@ export interface PromotionTerms {
   /** The percent is the customer's trade tier (5% or 10%), from Shopify. */
   tier: boolean;
   minimum_cents: number;
-  eligible_lines: BrandGroup[];
+  /** The manufacturers whose items count, together toward the minimum (§6.33 point 2). */
+  eligible_makers: Maker[];
   /** What it counts: the Cabinets, or every category. */
   counts: "cabinets" | "all";
   /** Who may have it. */
@@ -183,7 +190,7 @@ export interface Measuring {
   credit_until: string | null;
 }
 export interface EstimateDoc {
-  v: 2;
+  v: 3;
   /** Arizona's date the estimate was made (YYYY-MM-DD). */
   date: string;
   /** Kept as a date; held to an offer's or the credit's end. */
@@ -233,7 +240,7 @@ export interface EstimateSettings {
 }
 export interface TaxRate { id: number; name: string; rate_milli: number; active: boolean }
 export interface Promotion {
-  id: number; name: string; label: string; percent_bp: number; tier: boolean; minimum_cents: number; eligible_lines: BrandGroup[];
+  id: number; name: string; label: string; percent_bp: number; tier: boolean; minimum_cents: number; eligible_makers: Maker[];
   counts: "cabinets" | "all"; customers: "all" | "retail" | "trade"; first_time_only: boolean; combinable: boolean;
   starts_on: string | null; ends_at: string | null; active: boolean;
 }
@@ -293,7 +300,7 @@ export function taxFromSettings(ctx: Pick<EstimateContext, "settings" | "rates">
 export function blankDoc(ctx: EstimateContext, today: string): EstimateDoc {
   const days = ctx.settings.valid_days_default;
   return settle({
-    v: 2, date: today, valid_until: addDays(today, days), valid_days: days, valid_note: "",
+    v: 3, date: today, valid_until: addDays(today, days), valid_days: days, valid_note: "",
     prepared_by: { id: null, name: "" },
     customer: { name: "", phone: "", email: "", address: "", kind: unknownKind() },
     measuring: { measured_by: "", status: "", fee_paid_cents: null, booking_id: null, apply_credit: false,
@@ -310,7 +317,7 @@ export function blankDoc(ctx: EstimateContext, today: string): EstimateDoc {
 /** A promotion's terms, as a document keeps them. Its end as Arizona's date. */
 export function promotionTerms(p: Promotion): PromotionTerms {
   return { promotion_id: p.id, name: p.name, label: p.label || p.name, percent_bp: p.percent_bp, tier: p.tier,
-    minimum_cents: p.minimum_cents, eligible_lines: [...p.eligible_lines], counts: p.counts, customers: p.customers,
+    minimum_cents: p.minimum_cents, eligible_makers: [...p.eligible_makers], counts: p.counts, customers: p.customers,
     first_time_only: p.first_time_only, combinable: p.combinable, starts_on: p.starts_on,
     ends_on: p.ends_at ? arizonaDateOf(p.ends_at) : null, active: p.active };
 }
@@ -435,12 +442,12 @@ export function upgradeDoc(d: EstimateDocV1): EstimateDoc {
   const ds = d.discount;
   const discounts: EstimateDiscounts = ds.kind === "promotion"
     ? { promotions: [{ promotion_id: ds.promotion_id, name: ds.name, label: ds.name, percent_bp: ds.percent_bp, tier: false,
-        minimum_cents: ds.minimum_cents, eligible_lines: [...ds.eligible_lines], counts: "cabinets", customers: "all",
+        minimum_cents: ds.minimum_cents, eligible_makers: makersOfLines(ds.eligible_lines), counts: "cabinets", customers: "all",
         first_time_only: ds.first_time_only, combinable: false, starts_on: ds.starts_on, ends_on: ds.ends_on, active: ds.active,
         first_time_confirmed: ds.first_time_confirmed }], manual: null }
     : ds.kind === "manual" ? { promotions: [], manual: { label: ds.label, percent_bp: ds.percent_bp } } : { promotions: [], manual: null };
   return {
-    v: 2, date: d.date, valid_until: d.valid_until, valid_days: d.valid_days, valid_note: d.valid_note.replace(/^Valid until/, "Valid through"),
+    v: 3, date: d.date, valid_until: d.valid_until, valid_days: d.valid_days, valid_note: d.valid_note.replace(/^Valid until/, "Valid through"),
     prepared_by: { ...d.prepared_by },
     customer: { ...d.customer, kind: unknownKind() },
     measuring: m.booking_id === null ? { ...m, status: "", fee_paid_cents: null } : { ...m },
@@ -452,10 +459,23 @@ export function upgradeDoc(d: EstimateDocV1): EstimateDoc {
   };
 }
 
-/** A stored document, as the database keeps it (v1 or v2), in the shape the code works with. */
+/** 1b's document: version 3 but for its offers' brand groups. */
+type EstimateDocV2 = Omit<EstimateDoc, "v" | "discounts"> & {
+  v: 2;
+  discounts: { promotions: (Omit<AppliedPromotion, "eligible_makers"> & { eligible_lines: BrandGroup[] })[]; manual: EstimateDiscounts["manual"] };
+};
+/** ⚠ 1b's DOCUMENT IN THE NEW SHAPE: each offer's brand groups as the manufacturers they meant; nothing else changes. */
+export function upgradeV2(d: EstimateDocV2): EstimateDoc {
+  return { ...d, v: 3, discounts: { ...d.discounts,
+    promotions: d.discounts.promotions.map(({ eligible_lines, ...p }) => ({ ...p, eligible_makers: makersOfLines(eligible_lines) })) } };
+}
+
+/** A stored document, as the database keeps it (v1, v2 or v3), in the shape the code works with. */
 export function storedDoc(raw: unknown): EstimateDoc {
   const d = raw as { v?: number };
-  return d && d.v === 1 ? upgradeDoc(raw as EstimateDocV1) : raw as EstimateDoc;
+  if (d && d.v === 1) return upgradeDoc(raw as EstimateDocV1);
+  if (d && d.v === 2) return upgradeV2(raw as EstimateDocV2);
+  return raw as EstimateDoc;
 }
 
 function readLines(raw: unknown[], cname: string, finishOk: (v: unknown) => v is string | null, fresh: (id: unknown) => id is string): EstimateLine[] | Problem {
@@ -476,8 +496,8 @@ function readLines(raw: unknown[], cname: string, finishOk: (v: unknown) => v is
   return lines;
 }
 
-/** The rooms of either version (their categories and lines are the same shape). */
-function readRooms(raw: unknown, v: 1 | 2): { rooms: unknown[] } | Problem {
+/** The rooms of any version (their categories and lines are the same shape; 2 and 3 share their finishes). */
+function readRooms(raw: unknown, v: 1 | 2 | 3): { rooms: unknown[] } | Problem {
   if (!Array.isArray(raw) || raw.length > LIMITS.rooms) return { problem: `At most ${LIMITS.rooms} rooms.` };
   const ids = new Set<string>();
   const fresh = (id: unknown): id is string => {
@@ -526,16 +546,23 @@ function readRooms(raw: unknown, v: 1 | 2): { rooms: unknown[] } | Problem {
   return { rooms };
 }
 
-function readTerms(ds: Record<string, unknown>): AppliedPromotion | null {
-  const lines = subset(ds.eligible_lines, BRAND_KEYS);
+/**
+ * An offer's terms: version 3's manufacturers, or -- versions 1 and 2 -- the
+ * brand groups, read as the manufacturers they meant. A version-3 offer carrying
+ * the old groups is refused: "select" and "other" mean different things in each.
+ */
+function readTerms(ds: Record<string, unknown>, v: 1 | 2 | 3): AppliedPromotion | null {
+  let makers: Maker[] | null;
+  if (v === 3) makers = "eligible_lines" in ds ? null : subset(ds.eligible_makers, MAKER_KEYS);
+  else { const lines = subset(ds.eligible_lines, BRAND_KEYS); makers = lines ? makersOfLines(lines) : null; }
   if (!whole(ds.promotion_id, 1, Number.MAX_SAFE_INTEGER) || typeof ds.first_time_confirmed !== "boolean" || !str(ds.name, LIMITS.name)
-      || !whole(ds.percent_bp, 0, 10000) || !whole(ds.minimum_cents, 0, LIMITS.amountCents) || !lines || typeof ds.first_time_only !== "boolean"
+      || !whole(ds.percent_bp, 0, 10000) || !whole(ds.minimum_cents, 0, LIMITS.amountCents) || !makers || typeof ds.first_time_only !== "boolean"
       || !(ds.starts_on === null || isDate(ds.starts_on)) || !(ds.ends_on === null || isDate(ds.ends_on)) || typeof ds.active !== "boolean") return null;
   const v2 = "label" in ds;
   if (v2 && (!str(ds.label, LIMITS.name) || typeof ds.tier !== "boolean" || !oneOf(ds.counts, ["cabinets", "all"] as const)
       || !oneOf(ds.customers, ["all", "retail", "trade"] as const) || typeof ds.combinable !== "boolean")) return null;
   return { promotion_id: ds.promotion_id, name: ds.name, label: v2 ? ds.label as string : ds.name, percent_bp: ds.percent_bp,
-    tier: v2 ? ds.tier as boolean : false, minimum_cents: ds.minimum_cents, eligible_lines: lines,
+    tier: v2 ? ds.tier as boolean : false, minimum_cents: ds.minimum_cents, eligible_makers: makers,
     counts: v2 ? ds.counts as "cabinets" | "all" : "cabinets", customers: v2 ? ds.customers as "all" | "retail" | "trade" : "all",
     first_time_only: ds.first_time_only, combinable: v2 ? ds.combinable as boolean : false,
     starts_on: ds.starts_on, ends_on: ds.ends_on, active: ds.active, first_time_confirmed: ds.first_time_confirmed };
@@ -552,14 +579,15 @@ function readKind(k: unknown): CustomerKind | null {
 
 /**
  * The document a browser sent, field by field -- or what is wrong with it, in
- * words a person can act on. Copies only what it names. A version-1 document is
- * read by 1a's rules and upgraded. The server's terms are read too (settle
- * replaces them); a value outside its limits is refused.
+ * words a person can act on. Copies only what it names. An older document is
+ * read by its own rules and upgraded (a page still open from before the
+ * deploy). The server's terms are read too (settle replaces them); a value
+ * outside its limits is refused.
  */
 export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
   const bad = (problem: string): Problem => ({ problem });
-  if (!isObj(raw) || (raw.v !== 1 && raw.v !== 2)) return bad("The estimate could not be read.");
-  const v = raw.v as 1 | 2;
+  if (!isObj(raw) || (raw.v !== 1 && raw.v !== 2 && raw.v !== 3)) return bad("The estimate could not be read.");
+  const v = raw.v as 1 | 2 | 3;
   if (!isDate(raw.date)) return bad("The date is not a date.");
   if (!isDate(raw.valid_until)) return bad("Valid through is not a date.");
   if (raw.valid_until < raw.date) return bad("Valid through is before the estimate's date.");
@@ -572,7 +600,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
   for (const k of ["name", "phone", "email", "address"] as const) {
     if (!str(cu[k], LIMITS.text)) return bad(`The customer's ${k} is too long.`);
   }
-  const kind = v === 2 ? readKind(cu.kind) : unknownKind();
+  const kind = v === 1 ? unknownKind() : readKind(cu.kind);
   if (!kind) return bad("Whether the customer is a trade account could not be read.");
   for (const k of ["customer_notes", "internal_notes", "next_step"] as const) {
     if (!str(raw[k], LIMITS.notes)) return bad(`${k === "next_step" ? "Next step" : k === "customer_notes" ? "Customer notes" : "Internal notes"} is over ${LIMITS.notes.toLocaleString()} characters.`);
@@ -588,7 +616,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
   const dl = raw.delivery;
   if (!isObj(dl) || !oneOf(dl.mode, ["included", "priced", "pending"] as const) || !whole(dl.cents, 0, LIMITS.unitCents)) return bad("Delivery is not an amount.");
 
-  // The offers: v1's one discount, or v2's promotions and a Manager's own.
+  // The offers: v1's one discount, or the promotions and a Manager's own.
   let discounts: EstimateDiscounts;
   if (v === 1) {
     const ds = raw.discount;
@@ -598,7 +626,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
       if (!str(ds.label, LIMITS.name) || !ds.label.trim() || !whole(ds.percent_bp, 1, 10000)) return bad("A discount of its own needs its words and a percent.");
       discounts = { promotions: [], manual: { label: ds.label, percent_bp: ds.percent_bp } };
     } else if (ds.kind === "promotion") {
-      const t = readTerms(ds);
+      const t = readTerms(ds, 1);
       if (!t) return bad("The promotion could not be read.");
       discounts = { promotions: [t], manual: null };
     } else return bad("The discount is not one of none, a promotion or its own.");
@@ -607,7 +635,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
     if (!isObj(ds) || !Array.isArray(ds.promotions) || ds.promotions.length > LIMITS.promotions) return bad("The offers could not be read.");
     const promotions: AppliedPromotion[] = [];
     for (const p of ds.promotions) {
-      const t = isObj(p) ? readTerms(p) : null;
+      const t = isObj(p) ? readTerms(p, v) : null;
       if (!t) return bad("A promotion could not be read.");
       if (promotions.some((x) => x.promotion_id === t.promotion_id)) return bad(`The ${t.name.toLowerCase()} is chosen twice.`);
       promotions.push(t);
@@ -653,15 +681,19 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
   };
   if (v === 1) {
     const ds = discounts;
+    const pr = ds.promotions[0];
+    // The one offer as 1a kept it (its groups), so upgradeDoc reads it exactly as stored.
     const d1 = { v: 1 as const, ...common,
       customer: { name: cu.name as string, phone: cu.phone as string, email: cu.email as string, address: cu.address as string },
       rooms: rr.rooms as EstimateDocV1["rooms"],
       discount: ds.manual ? { kind: "manual" as const, ...ds.manual }
-        : ds.promotions[0] ? { kind: "promotion" as const, ...ds.promotions[0] } : { kind: "none" as const },
+        : pr ? { kind: "promotion" as const, ...pr, eligible_lines: subset((raw.discount as Record<string, unknown>).eligible_lines, BRAND_KEYS) ?? [] }
+        : { kind: "none" as const },
       included: [...(raw.included as string[])], not_included: [...(raw.not_included as string[])] };
     return { doc: upgradeDoc(d1) };
   }
-  return { doc: { v: 2, ...common,
+  // Versions 2 and 3 alike: the offers already read as manufacturers.
+  return { doc: { v: 3, ...common,
     customer: { name: cu.name as string, phone: cu.phone as string, email: cu.email as string, address: cu.address as string, kind },
     rooms: rr.rooms as EstimateRoom[], discounts, included: raw.included as string, not_included: raw.not_included as string } };
 }
@@ -846,55 +878,14 @@ export function priceFromCatalogue(item: Pick<SkuItem, "sku" | "variant_id">,
 }
 
 // ── What a customer reads ──────────────────────────────────────────────────
-/**
- * Every customer-facing text of the document, where it is -- for the check that
- * no "Waypoint" reaches a customer (§6.28 point 3). The manufacturer itself is
- * printed by `customerMakerName`, so a Waypoint finish is fine; its typed words
- * are not.
- */
-export function customerTexts(doc: EstimateDoc): { where: string; field: string; text: string }[] {
-  const out: { where: string; field: string; text: string }[] = [];
-  const add = (where: string, field: string, text: string) => { if (text) out.push({ where, field, text }); };
-  add("Customer", "customer.name", doc.customer.name);
-  add("Customer", "customer.address", doc.customer.address);
-  doc.rooms.forEach((r, ri) => {
-    const rn = r.name || `Room ${ri + 1}`;
-    add(rn, `rooms.${r.id}.name`, r.name);
-    for (const f of r.finishes) {
-      add(`${rn}, a finish`, `finish.${f.id}.applies_to`, f.applies_to);
-      add(`${rn}, a finish`, `finish.${f.id}.maker_other`, f.maker === "other" ? f.maker_other : "");
-      add(`${rn}, a finish`, `finish.${f.id}.door_style`, f.door_style);
-      add(`${rn}, a finish`, `finish.${f.id}.finish`, f.finish);
-    }
-    for (const c of r.categories) {
-      add(`${rn}, ${categoryName(c)}`, `category.${c.id}.label`, c.label);
-      for (const l of c.lines) {
-        add(`${rn}, ${categoryName(c)}`, `line.${l.id}.item`, l.item);
-        add(`${rn}, ${categoryName(c)}`, `line.${l.id}.description`, l.description);
-      }
-    }
-  });
-  add("Included", "included", doc.included);
-  add("Excluded", "not_included", doc.not_included);
-  add("Customer notes", "customer_notes", doc.customer_notes);
-  add("Next step", "next_step", doc.next_step);
-  for (const p of doc.discounts.promotions) add("An offer's words", "discounts", p.label);
-  if (doc.discounts.manual) add("A discount's words", "discounts", doc.discounts.manual.label);
-  return out;
-}
-export const waypointTexts = (doc: EstimateDoc) => customerTexts(doc).filter((t) => waypointIn(t.text));
-
-/** A finish as the customer reads it: "Select Cabinets · Shaker · Painted Linen". */
+/** A finish as the customer reads it -- as chosen (§6.33 point 1): "Waypoint Cabinetry · Shaker · Painted Linen". */
 export const customerFinishWords = (f: EstimateFinish): string =>
-  [customerMakerName(f.maker, f.maker_other), f.door_style, f.finish].map((s) => s.trim()).filter(Boolean).join(" · ");
+  [makerName(f.maker, f.maker_other), f.door_style, f.finish].map((s) => s.trim()).filter(Boolean).join(" · ");
 
 /** An offer as printed: "First order · 5%". */
 export const offerWords = (label: string, bp: number): string => `${label} · ${percentText(bp)}`;
 
-/** The status a person sees: Expired is a sent revision past its Valid through -- read from the date, never stored. */
-export function shownStatus(status: string, validUntil: string | null, today: string): string {
-  return status === "sent" && validUntil !== null && validUntil < today ? "expired" : status;
-}
+// The status a person sees (Viewed, Changes requested, Expired, Superseded -- read, never stored): lib/estimateStanding.
 
 /** "JK-EST-1042", "JK-EST-1042-R1". */
 export const estimateRef = (number: number, revision = 0): string => `JK-EST-${number}${revision > 0 ? `-R${revision}` : ""}`;

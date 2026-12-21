@@ -182,3 +182,11 @@ select optgroup {
 * { -webkit-tap-highlight-color: transparent; }
 html, body { overflow-x: hidden; touch-action: pan-y; }
 .board-scroll { overflow-x: auto; padding-bottom: 1rem; }
+
+/* ── The customer's estimate page (2026-12-19, item 18 part 1c) ───────────
+   estimates.jkcabinets2you.com: the light, paper look of the estimate email
+   and PDF, not the OMS's dark glass. app/layout.tsx sets `customer` on <html>
+   on that host only. */
+html.customer { color-scheme: light; }
+html.customer body { background: #F0ECE4; background-image: none; color: #1A1A18; touch-action: auto; }
+html.customer body::before { display: none; }

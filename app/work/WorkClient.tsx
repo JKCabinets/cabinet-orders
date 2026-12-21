@@ -72,6 +72,8 @@ const REASON_FILTERS: { key: AttentionKind | null; label: string }[] = [
   // Shopify's fraud verdict holds it (2026-11-30, item 7b).
   { key: "risk_hold", label: "Fraud check" },
   { key: "ship_check", label: "Still on schedule?" },
+  // A custom job's estimate was accepted: review it, move it on (2026-12-19, item 18 part 1c).
+  { key: "estimate_accepted", label: "Estimate accepted" },
 ];
 
 /** A queue entry: a purchase with its orders, or a standalone row. */

@@ -19,6 +19,7 @@ import { ArrowUp, ArrowDown, ChevronRight, X } from "lucide-react";
 import { AvatarWithProfile } from "./AvatarWithProfile";
 import { VendorExportPills } from "./VendorExportPills";
 import { useToast } from "./Toast";
+import { EstimateChip } from "./EstimateChip";
 
 /**
  * Sortable, dense, brand-styled table view of orders. Used on each stage
@@ -59,6 +60,11 @@ interface OrderTableProps {
   selectMode?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
+  /**
+   * The Custom Jobs list's Estimate column (2026-12-19, item 18 part 1c): each
+   * job's estimate as a colour-coded chip with its number (components/EstimateChip).
+   */
+  estimateColumn?: boolean;
 }
 
 // ⚠ ONE COPY, NOT A SECOND ONE.
@@ -86,7 +92,7 @@ const PAYMENT_PILL: Record<string, { bg: string; color: string; border: string; 
 };
 
 export function OrderTable({
-  orders, stage, onSelect, selectMode = false, selectedIds, onToggleSelect,
+  orders, stage, onSelect, selectMode = false, selectedIds, onToggleSelect, estimateColumn = false,
 }: OrderTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -159,6 +165,7 @@ export function OrderTable({
                 <SortableHeader label="Stage" col="stage" current={sortKey} dir={sortDir} onClick={setSort} width="w-[130px]" />
               )}
               <th className="text-left px-3 py-2.5 text-[10px] uppercase tracking-[0.13em] text-cream/55 font-medium">Status</th>
+              {estimateColumn && <th className="text-left px-3 py-2.5 text-[10px] uppercase tracking-[0.13em] text-cream/55 font-medium">Estimate</th>}
               {/* Always: the archive has its own section since 2026-09-16. */}
               <th className="text-left px-3 py-2.5 text-[10px] uppercase tracking-[0.13em] text-cream/55 font-medium w-[180px]">Update Status</th>
               <th className="text-left px-3 py-2.5 text-[10px] uppercase tracking-[0.13em] text-cream/55 font-medium w-[140px]">PDF</th>
@@ -177,6 +184,7 @@ export function OrderTable({
                 selected={selectedIds?.has(order.id) ?? false}
                 onToggleSelect={onToggleSelect}
                 rowIdx={i}
+                estimateColumn={estimateColumn}
               />
             ))}
             {sorted.length === 0 && (
@@ -186,6 +194,7 @@ export function OrderTable({
                     (selectMode ? 8 : 7)
                     + (stage !== "New" ? 1 : 0)
                     + 1
+                    + (estimateColumn ? 1 : 0)
                   }
                   className="px-3 py-10 text-center text-cream/45 text-[12px]"
                 >
@@ -211,6 +220,7 @@ export function OrderTable({
             selectMode={selectMode}
             selected={selectedIds?.has(order.id) ?? false}
             onToggleSelect={onToggleSelect}
+            estimateColumn={estimateColumn}
           />
         ))}
       </div>
@@ -245,12 +255,12 @@ function SortableHeader({
 /* ─── Desktop row ─────────────────────────────────────────────────── */
 
 function OrderRow({
-  order, stage, onSelect, selectMode, selected, onToggleSelect, rowIdx,
+  order, stage, onSelect, selectMode, selected, onToggleSelect, rowIdx, estimateColumn,
 }: {
   order: Order; stage: string | null;
   onSelect: (o: Order, reason?: "needs-attachment" | "needs-tracking") => void;
   selectMode: boolean; selected: boolean; onToggleSelect?: (id: string) => void;
-  rowIdx: number;
+  rowIdx: number; estimateColumn: boolean;
 }) {
   const { team, projects } = useStore();
 
@@ -323,6 +333,11 @@ function OrderRow({
       <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
         <StatusCell order={order} stage={stage} onOpenModal={onSelect} />
       </td>
+      {estimateColumn && (
+        <td className="px-3 py-2.5">
+          <EstimateChip order={order} empty="No estimate" />
+        </td>
+      )}
       <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
         <UpdateStatusActions order={order} stage={stage} onOpenModal={onSelect} />
       </td>
@@ -358,11 +373,12 @@ function OrderRow({
 /* ─── Mobile row (compact card) ──────────────────────────────────── */
 
 function MobileRow({
-  order, stage, onSelect, selectMode, selected, onToggleSelect,
+  order, stage, onSelect, selectMode, selected, onToggleSelect, estimateColumn = false,
 }: {
   order: Order; stage: string | null;
   onSelect: (o: Order, reason?: "needs-attachment" | "needs-tracking") => void;
   selectMode: boolean; selected: boolean; onToggleSelect?: (id: string) => void;
+  estimateColumn?: boolean;
 }) {
   function handleClick() {
     if (selectMode) onToggleSelect?.(order.id);
@@ -395,6 +411,7 @@ function MobileRow({
         </div>
         <div className="font-display text-[15px] leading-tight text-cream truncate">{order.name}</div>
         <div className="text-[10px] text-cream/45 truncate">{orderDate(order)}</div>
+        {estimateColumn && <div className="mt-1"><EstimateChip order={order} empty="No estimate" /></div>}
       </div>
       <div onClick={(e) => e.stopPropagation()} className="flex-shrink-0">
         <StatusCell order={order} stage={stage} mobile onOpenModal={onSelect} />

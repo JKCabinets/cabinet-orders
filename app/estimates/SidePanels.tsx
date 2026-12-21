@@ -2,19 +2,19 @@
 
 /**
  * The builder's right-hand column (2026-12-17, item 18; part 1a, reworked for
- * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28 points 4-7 and 9; the mockup's
- * pages 1, 6 and 7), kept in view while scrolling:
+ * part 1b, and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 points 4-7 and 9, §6.33
+ * points 2 and 4; the mockup's pages 1, 6 and 7), kept in view while scrolling:
  *   - the summary -- the totals, live (lib/estimateMath, the same function the
  *     server and the PDF use); "Total before delivery" while delivery is pending;
  *   - Discount, Delivery, Measuring, Est. tax -- folded, each showing its value;
- *   - Before sending -- the same checklist the server holds Mark as sent to
- *     (lib/estimateChecklist); each item opens its field.
+ *   - Before sending -- the same checklist the server holds Send and Mark as
+ *     sent to (lib/estimateChecklist); each item opens its field.
  */
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Calculator, CheckCircle2, ChevronRight, Info, Ruler, Tag, Truck } from "lucide-react";
 import { promotionTerms, type EstimateContext, type EstimateDoc, type Promotion } from "@/lib/estimateDoc";
 import {
-  eligibleLinesText, longDate, minus, money, percentText, rateText, shortDate, taxTreatmentWords, type EstimateTotals,
+  eligibleMakersText, longDate, minus, money, percentText, rateText, shortDate, taxTreatmentWords, type EstimateTotals,
 } from "@/lib/estimateMath";
 import { CATEGORY_KINDS, CATEGORY_LABELS } from "@/lib/estimateDoc";
 import type { CheckItem } from "@/lib/estimateChecklist";
@@ -138,7 +138,7 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
               <span className="text-[13.5px] font-medium text-cream flex-1">{p.label || p.name} · {p.tier ? (o?.percent_bp ? percentText(o.percent_bp) : "trade tier") : percentText(p.percent_bp)}</span>
               {!readOnly && <button type="button" className="text-[11.5px] text-cream/55 hover:text-cream" onClick={() => edit((x) => { x.discounts.promotions = x.discounts.promotions.filter((c) => c.promotion_id !== p.promotion_id); })}>Remove</button>}
             </div>
-            <span>{WHO[p.customers]} · {p.counts === "cabinets" ? "cabinetry" : "every category"} of {eligibleLinesText(p.eligible_lines)}{p.minimum_cents ? ` · ${money(p.minimum_cents)} or more` : ""}
+            <span>{WHO[p.customers]} · {p.counts === "cabinets" ? "cabinetry" : "every category"} of {eligibleMakersText(p.eligible_makers)}{p.minimum_cents ? ` · ${money(p.minimum_cents)} or more` : ""}
               {p.starts_on ? ` · from ${shortDate(p.starts_on)}` : ""}{p.ends_on ? ` · to ${shortDate(p.ends_on)}` : ""}</span>
             {o && (o.applies
               ? <span style={{ color: GREEN }} data-saves>Saves {money(o.cents)} — {percentText(o.percent_bp)} of {money(o.qualifying)} qualifying {p.counts === "cabinets" ? "cabinetry" : "products"}</span>
@@ -291,7 +291,7 @@ export function ChecklistCard({ items, onJump }: { items: CheckItem[]; onJump: (
           </li>
         ))}
       </ul>
-      <p className="text-[11px] text-cream/45 mt-1.5">Marked ⚠ hold Mark as sent; ⓘ is for your information.</p>
+      <p className="text-[11px] text-cream/45 mt-1.5">Marked ⚠ hold Send and Mark as sent; ⓘ is for your information.</p>
     </section>
   );
 }

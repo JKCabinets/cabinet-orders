@@ -1,6 +1,7 @@
 /**
  * ⚠ AN ESTIMATE'S MONEY, IN ONE PLACE (2026-12-17, item 18; part 1a, revised for
- * part 1b -- SESSION-HANDOFF-2026-11-06.md §6.24 point 6 and §6.28 points 4, 5, 7).
+ * parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.24 point 6, §6.28 points
+ * 4, 5, 7 and §6.33 point 2).
  *
  * Whole cents, integers only, rounded half up exactly once where a rate meets an
  * amount. ONE function, `estimateTotals`, used by the builder (live, as you
@@ -10,7 +11,8 @@
  *   rooms subtotal
  *   − the offers       each promotion chosen: its percent of ITS qualifying
  *                      amount -- the categories it counts (the Cabinets, unless
- *                      set to every category) of the brands it counts; a trade
+ *                      set to every category) of the MANUFACTURERS it counts,
+ *                      together toward one minimum, each item once; a trade
  *                      promotion's percent is the customer's tier; or a
  *                      Manager's own discount: its percent of the subtotal
  *   + delivery         when priced
@@ -26,7 +28,7 @@
 import type {
   CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom, AppliedPromotion,
 } from "@/lib/estimateDoc";
-import { brandOfMaker, type BrandGroup } from "@/lib/estimateMakers";
+import { MAKER_KEYS, MAKER_SHORT, type Maker } from "@/lib/estimateMakers";
 
 /** a × b / d, rounded half up -- exact (BigInt), for a, b ≥ 0 and d > 0. */
 export function mulDivHalfUp(a: number, b: number, d: number): number {
@@ -66,38 +68,41 @@ export function finishFor(r: EstimateRoom, finishId: string | null) {
   if (finishId) { const f = r.finishes.find((x) => x.id === finishId); if (f) return f; }
   return r.finishes.length === 1 ? r.finishes[0] : null;
 }
-function brandFor(r: EstimateRoom, finishId: string | null): BrandGroup | null {
+function makerFor(r: EstimateRoom, finishId: string | null): Maker | null {
   const f = finishFor(r, finishId);
-  return f && f.maker ? brandOfMaker(f.maker) : null;
+  return f && f.maker ? f.maker : null;
 }
 
-/** Does this line count toward an offer of these brands? Its own yes/no, else its finish's brand. */
-export function lineEligible(l: EstimateLine, r: EstimateRoom, brands: readonly BrandGroup[]): boolean {
+/** Does this line count toward an offer of these manufacturers? Its own yes/no, else its finish's manufacturer. */
+export function lineEligible(l: EstimateLine, r: EstimateRoom, makers: readonly Maker[]): boolean {
   if (l.eligible !== null) return l.eligible;
-  const b = brandFor(r, l.finish_id);
-  return b !== null && brands.includes(b);
+  const m = makerFor(r, l.finish_id);
+  return m !== null && makers.includes(m);
 }
 
-/** A one-amount category's eligible part: as set, else the whole when its finish's brand counts, else nothing. */
-export function amountEligibleCents(c: EstimateCategory, r: EstimateRoom, brands: readonly BrandGroup[]): number {
+/** A one-amount category's eligible part: as set, else the whole when its finish's manufacturer counts, else nothing. */
+export function amountEligibleCents(c: EstimateCategory, r: EstimateRoom, makers: readonly Maker[]): number {
   if (c.eligible_cents !== null) return Math.min(c.eligible_cents, c.amount_cents);
-  const b = brandFor(r, c.finish_id);
-  return b !== null && brands.includes(b) ? c.amount_cents : 0;
+  const m = makerFor(r, c.finish_id);
+  return m !== null && makers.includes(m) ? c.amount_cents : 0;
 }
 
-export function categoryEligibleCents(c: EstimateCategory, r: EstimateRoom, brands: readonly BrandGroup[]): number {
-  if (c.method === "amount") return amountEligibleCents(c, r, brands);
-  return counted(c).filter((l) => lineEligible(l, r, brands)).reduce((s, l) => s + lineCents(l), 0);
+export function categoryEligibleCents(c: EstimateCategory, r: EstimateRoom, makers: readonly Maker[]): number {
+  if (c.method === "amount") return amountEligibleCents(c, r, makers);
+  return counted(c).filter((l) => lineEligible(l, r, makers)).reduce((s, l) => s + lineCents(l), 0);
 }
 
 /** Does a promotion that counts `counts` count this category? */
 export const countsCategory = (counts: "cabinets" | "all", kind: CategoryKind): boolean => counts === "all" || kind === "cabinets";
 
-/** The qualifying amount of one promotion: its categories, its brands. */
-export function qualifyingFor(doc: EstimateDoc, p: Pick<AppliedPromotion, "counts" | "eligible_lines">, onlyKinds?: Set<CategoryKind>): number {
+/**
+ * The qualifying amount of one promotion: its categories, its manufacturers --
+ * every line or amount counted once, whichever of them it is under.
+ */
+export function qualifyingFor(doc: EstimateDoc, p: Pick<AppliedPromotion, "counts" | "eligible_makers">, onlyKinds?: Set<CategoryKind>): number {
   return doc.rooms.reduce((s, r) => s + r.categories
     .filter((c) => countsCategory(p.counts, c.kind) && (!onlyKinds || onlyKinds.has(c.kind)))
-    .reduce((t, c) => t + categoryEligibleCents(c, r, p.eligible_lines), 0), 0);
+    .reduce((t, c) => t + categoryEligibleCents(c, r, p.eligible_makers), 0), 0);
 }
 
 export type OfferStatus = {
@@ -129,13 +134,14 @@ export type StoredTotals = { subtotal: number; discount: number; delivery: numbe
 export const storedTotals = (t: EstimateTotals): StoredTotals =>
   ({ subtotal: t.subtotal, discount: t.discount, delivery: t.delivery, tax: t.tax, credit: t.credit, total: t.total });
 
-const BRAND_NAMES: Record<BrandGroup, string> = { select: "Select / Waypoint", jk: "J&K", hci: "HCI", other: "other" };
-export function eligibleLinesText(lines: readonly BrandGroup[]): string {
-  const names = lines.map((l) => BRAND_NAMES[l]);
+/** "Select, J&K, HCI or Waypoint"; all eight -- "every manufacturer's". In the list's order. */
+export function eligibleMakersText(makers: readonly Maker[]): string {
+  if (MAKER_KEYS.every((k) => makers.includes(k))) return "every manufacturer's";
+  const names = MAKER_KEYS.filter((k) => makers.includes(k)).map((k) => MAKER_SHORT[k]);
   return names.length <= 1 ? (names[0] ?? "no") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
-const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_lines">) =>
-  `${eligibleLinesText(p.eligible_lines)} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
+const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_makers">) =>
+  `${eligibleMakersText(p.eligible_makers)} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
 
 /** The percent a promotion takes: its own, or -- a trade promotion -- the customer's tier. */
 export function percentOf(doc: EstimateDoc, p: AppliedPromotion): number | null {

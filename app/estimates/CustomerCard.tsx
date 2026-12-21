@@ -16,9 +16,12 @@
  *     Manager's setting with its reason.
  *   - chosen, the card folds to one line: name, city · email, Valid through,
  *     Prepared by.
+ *   - (1c, §6.33 point 4) no custom quote linked: "Create custom quote" makes
+ *     one from the estimate -- its customer, and its rooms and finishes as the
+ *     job's specs -- claimed by you and linked. Send and Mark as sent need one.
  */
 import { useEffect, useRef, useState } from "react";
-import { Briefcase, ChevronDown, FolderOpen, Pencil, RefreshCw, Search, User, X } from "lucide-react";
+import { Briefcase, ChevronDown, FolderOpen, FolderPlus, Pencil, RefreshCw, Search, User, X } from "lucide-react";
 import type { EstimateDoc, CustomerKind } from "@/lib/estimateDoc";
 import { addDays, longDate, shortDate } from "@/lib/estimateMath";
 import { PILL, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
@@ -48,11 +51,13 @@ export function kindWords(k: CustomerKind): { text: string; tone: "ok" | "warn" 
   return { text: k.reason ? `Retail or trade not known: ${k.reason}` : "Retail or trade: asked of Shopify when saved", tone: "warn" };
 }
 
-export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnlink, onRecheck, rechecking }: {
+export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnlink, onRecheck, rechecking, onCreateJob }: {
   doc: EstimateDoc; edit: Edit; readOnly: boolean; team: Member[]; me: { id: string; access: "estimates" | "manager" };
   job: { id: string; name: string } | null;
   onLink: (jobId: string, importIt: boolean, replaceCustomer: boolean) => Promise<boolean>;
   onUnlink: () => void; onRecheck: () => void; rechecking: boolean;
+  /** 1c: make a custom quote from this estimate and link it. */
+  onCreateJob: () => Promise<boolean>;
 }) {
   const c = doc.customer;
   const chosen = !!(c.name.trim() && (c.email.trim() || c.phone.trim()));
@@ -63,7 +68,13 @@ export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnl
   const [searching, setSearching] = useState(false);
   const [ask, setAsk] = useState<FoundJob | null>(null);
   const [kindForm, setKindForm] = useState(false);
+  const [creating, setCreating] = useState(false);
   const seq = useRef(0);
+  const createJob = async () => {
+    if (!window.confirm(`Create a custom quote for ${c.name.trim() || "this customer"} from this estimate? Its customer, rooms and finishes become the quote's; it is claimed by you and linked here.`)) return;
+    setCreating(true);
+    try { await onCreateJob(); } finally { setCreating(false); }
+  };
 
   useEffect(() => {
     const term = q.trim();
@@ -108,7 +119,7 @@ export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnl
         <span className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-[13px] text-cream/85 shrink-0">{initials(c.name)}</span>
         <div className="flex-1 min-w-0">
           <p className="text-[16px] text-cream font-medium truncate">{c.name}</p>
-          <p className="text-[12.5px] text-cream/65 truncate">{[cityOf(c.address), c.email || c.phone].filter(Boolean).join("  ·  ")}{job ? `  ·  ${job.id}` : ""}</p>
+          <p className="text-[12.5px] text-cream/65 truncate">{[cityOf(c.address), c.email || c.phone].filter(Boolean).join("  ·  ")}{job ? `  ·  ${job.id}` : "  ·  no custom quote linked"}</p>
         </div>
         <div className="text-right">
           <p className="text-[13px] text-cream font-medium">Valid through {shortDate(doc.valid_until)}</p>
@@ -224,10 +235,20 @@ export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnl
       </div>
       {doc.valid_note && <p className="text-[12px] text-cream/60 mt-2" data-valid-note>{doc.valid_note}</p>}
       {job && (
-        <div className="mt-3 text-[12.5px] text-cream/75 flex flex-wrap items-center gap-2" data-job={job.id}>
+        <div className="mt-3 text-[12.5px] text-cream/75 flex flex-wrap items-center gap-2" data-job={job.id} data-field="job">
           <FolderOpen className="w-3.5 h-3.5 text-cream/55" />
-          <span>Linked to custom job <span className="font-mono text-cream">{job.id}</span> — {job.name}</span>
+          <span>Linked to custom quote <span className="font-mono text-cream">{job.id}</span> — {job.name}</span>
           {!readOnly && <button type="button" className={PILL_SMALL} onClick={onUnlink}>Unlink</button>}
+        </div>
+      )}
+      {!job && (manual || chosen) && (
+        <div className="mt-3 rounded-xl border border-white/12 bg-white/3 px-4 py-3 flex flex-wrap items-center gap-3" data-field="job" data-no-job>
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-[14px] text-cream font-medium">No custom quote linked</p>
+            <p className="text-[12.5px] text-cream/65">An estimate is sent from its custom quote. Find one above to Link &amp; import, or create one from this estimate.</p>
+          </div>
+          <button type="button" className={PILL_MAIN} disabled={creating || !c.name.trim()} title={!c.name.trim() ? "Add the customer's name first" : undefined}
+            onClick={() => void createJob()}><FolderPlus className="w-3.5 h-3.5" />{creating ? "Creating…" : "Create custom quote"}</button>
         </div>
       )}
 

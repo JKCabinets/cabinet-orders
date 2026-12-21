@@ -1,5 +1,6 @@
-import { withAuth } from "next-auth/middleware";
-import { NextResponse } from "next/server";
+import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { CUSTOMER_FILES, isCustomerPath, onCustomerHost } from "@/lib/customerHost";
 
 /**
  * Authentication + admin-route guard.
@@ -122,7 +123,23 @@ function isAdminPath(pathname: string): boolean {
   );
 }
 
-export default withAuth(
+/**
+ * ⚠ TWO HOSTS, KEPT APART (2026-12-19, item 18 part 1c; §6.33 point 3; Garrett:
+ * "I don't want orders to be too public"). lib/customerHost says what is whose.
+ *
+ *   estimates.jkcabinets2you.com   the customer's estimate page (/e/<link>), its
+ *                                  answers and its PDF (/api/public/estimate/...)
+ *                                  and the icons it loads -- ANYTHING ELSE IS NOT
+ *                                  FOUND, the sign-in page included;
+ *   every other host               the OMS as before -- and the customer's paths
+ *                                  are NOT FOUND there.
+ *
+ * The customer's routes check their own link (lib/estimateLinks) and rate
+ * limits; nothing here signs anyone in.
+ */
+const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" } });
+
+const authProxy = withAuth(
   function proxy(req) {
     const { pathname } = req.nextUrl;
     const token = req.nextauth.token;
@@ -151,6 +168,16 @@ export default withAuth(
     },
   }
 );
+
+export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  const path = req.nextUrl.pathname;
+  if (onCustomerHost(req.headers.get("host"))) {
+    if (isCustomerPath(path) || CUSTOMER_FILES.includes(path)) return NextResponse.next();
+    return notFound();
+  }
+  if (isCustomerPath(path)) return notFound();
+  return authProxy(req as NextRequestWithAuth, event);
+}
 
 export const config = {
   matcher: [

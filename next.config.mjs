@@ -48,7 +48,9 @@ const securityHeaders = [
       // unsafe-inline kept for framework scripts; unsafe-eval REMOVED.
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.supabase.co",
+      // cdn.shopify.com (2026-12-19, item 18 part 1c): the estimate email's logo
+      // and photo, shown in Send's review as the customer will see them.
+      "img-src 'self' data: blob: https://*.supabase.co https://cdn.shopify.com",
       "font-src 'self'",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.upstash.io",
       "object-src 'none'",
@@ -99,6 +101,26 @@ const nextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      // ⚠ THE CUSTOMER'S ESTIMATE PAGE, ITS ANSWERS AND ITS PDF (2026-12-19, item
+      // 18 part 1c; §6.33 point 6) -- on estimates.jkcabinets2you.com only
+      // (proxy.ts): never indexed, never cached, and the link -- the customer's
+      // key to it -- never sent on as a referrer. Later entries override the
+      // same key above.
+      {
+        source: "/e/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+      {
+        source: "/api/public/estimate/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        ],
       },
     ];
   },

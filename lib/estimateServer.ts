@@ -1,9 +1,10 @@
 /**
  * ⚠ AN ESTIMATE'S SAVE, ON THE SERVER, IN ONE PLACE (2026-12-17, item 18; part
- * 1a, revised for part 1b -- SESSION-HANDOFF-2026-11-06.md §6.28). The routes
+ * 1a, revised for parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 and
+ * §6.33). The routes
  * that create, save, duplicate and revise an estimate all go through
  * prepareDoc, so the rules hold the same way everywhere:
- *   1. the document read strictly (lib/estimateDoc readDoc; 1a's shape upgraded);
+ *   1. the document read strictly (lib/estimateDoc readDoc; 1a's and 1b's shapes upgraded);
  *   2. retail or trade: a Manager's setting kept (a Manager's change only), else
  *      Shopify's answer for the email or phone -- asked again when they change,
  *      after a day, or when the builder asks (lib/estimateShopify);
@@ -18,6 +19,7 @@
  * Then the database's own function writes it, holding the version, the lease
  * and the credit's one use.
  */
+import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { shopifyGraphql } from "@/lib/shopify";
@@ -25,8 +27,8 @@ import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
   readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, estimateRef, storedDoc, importFromJob,
-  type BookingSnapshot, type BrandGroup, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
-  type Promotion, type TaxRate,
+  type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
+  type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
 import { addDays, arizonaDateOf, arizonaToday, estimateTotals, longDate, storedTotals, type EstimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { kindIsCurrent, lookUpCustomerKind } from "@/lib/estimateShopify";
@@ -40,11 +42,12 @@ const fail = (status: number, error: string, message: string, extra: Record<stri
 // ── The settings ───────────────────────────────────────────────────────────
 // ⚠ The accountant's columns are no longer read (1b): Garrett removed the switch.
 export const SETTINGS_COLUMNS = "taxable_categories, delivery_taxed, discount_before_tax, credit_before_tax, default_tax_rate_id, next_step_default, valid_days_default, measuring_credit_cents, measuring_credit_min_cents, measuring_credit_days";
-export const PROMOTION_COLUMNS = "id, name, label, percent_bp, tier, minimum_cents, eligible_lines, counts, customers, first_time_only, combinable, starts_on, ends_at, active";
+// ⚠ The manufacturers (1c); 1b's `eligible_lines` is left in the table and no longer read.
+export const PROMOTION_COLUMNS = "id, name, label, percent_bp, tier, minimum_cents, eligible_makers, counts, customers, first_time_only, combinable, starts_on, ends_at, active";
 
 export function readPromotion(x: Record<string, unknown>): Promotion {
   return { id: Number(x.id), name: String(x.name), label: String(x.label ?? ""), percent_bp: Number(x.percent_bp), tier: !!x.tier,
-    minimum_cents: Number(x.minimum_cents), eligible_lines: (x.eligible_lines as BrandGroup[]) ?? [],
+    minimum_cents: Number(x.minimum_cents), eligible_makers: (x.eligible_makers as Maker[]) ?? [],
     counts: x.counts === "all" ? "all" : "cabinets", customers: x.customers === "retail" ? "retail" : x.customers === "trade" ? "trade" : "all",
     first_time_only: !!x.first_time_only, combinable: !!x.combinable,
     starts_on: (x.starts_on as string | null) ?? null, ends_at: (x.ends_at as string | null) ?? null, active: !!x.active };
@@ -94,18 +97,20 @@ export type EstimateRow = {
 };
 
 /**
- * The estimate and its revision (`revision` null: the latest). ⚠ A 1a document
- * comes back in the new shape (storedDoc): every reader works with version 2.
+ * The estimate and its revision (`revision` null: the latest). ⚠ An older
+ * document comes back in the new shape (storedDoc): every reader works with
+ * version 3.
  */
 export async function loadEstimate(number: number, revision: number | null):
-    Promise<{ estimate: EstimateRow; rev: RevisionRow | null; revisions: { revision: number; status: string; total_cents: number; saved_at: string }[] } | null | { error: string }> {
+    Promise<{ estimate: EstimateRow; rev: RevisionRow | null; revisions: { revision: number; status: string; total_cents: number; saved_at: string; valid_until: string | null }[] } | null | { error: string }> {
   const e = await supabase.from("estimates").select("number, job_id, booking_id, archived_at, order_id, created_by, created_by_name, created_at, deleted_at, deleted_by_name")
     .eq("number", number).maybeSingle();
   if (e.error) return { error: e.error.message };
   if (!e.data) return null;
-  const list = await supabase.from("estimate_revisions").select("revision, status, total_cents, saved_at").eq("number", number).order("revision", { ascending: true });
+  const list = await supabase.from("estimate_revisions").select("revision, status, total_cents, saved_at, valid_until").eq("number", number).order("revision", { ascending: true });
   if (list.error) return { error: list.error.message };
-  const revisions = (list.data ?? []).map((r) => ({ revision: Number(r.revision), status: String(r.status), total_cents: Number(r.total_cents), saved_at: String(r.saved_at) }));
+  const revisions = (list.data ?? []).map((r) => ({ revision: Number(r.revision), status: String(r.status), total_cents: Number(r.total_cents),
+    saved_at: String(r.saved_at), valid_until: (r.valid_until as string | null) ?? null }));
   const want = revision ?? (revisions.length ? revisions[revisions.length - 1].revision : null);
   let rev: RevisionRow | null = null;
   if (want !== null) {
@@ -114,6 +119,34 @@ export async function loadEstimate(number: number, revision: number | null):
     rev = r.data ? { ...(r.data as RevisionRow), doc: storedDoc((r.data as { doc: unknown }).doc) } : null;
   }
   return { estimate: e.data as EstimateRow, rev, revisions };
+}
+
+// ── What the customer did (1c) ─────────────────────────────────────────────
+/**
+ * The customer's views and change requests of these estimates (all, when
+ * null), by "number:revision": the first counted view, and whether changes were
+ * asked. What turns Sent into Viewed or Changes requested (lib/estimateStanding).
+ */
+export async function customerSignals(numbers: number[] | null): Promise<{ viewed: Map<string, string>; changes: Set<string> } | { error: string }> {
+  const viewed = new Map<string, string>(), changes = new Set<string>();
+  if (numbers !== null && numbers.length === 0) return { viewed, changes };
+  for (let page = 0; page < 50; page++) {
+    let q = supabase.from("estimate_views").select("number, revision, at").eq("counted", true).order("at", { ascending: true }).range(page * 1000, page * 1000 + 999);
+    if (numbers) q = q.in("number", numbers);
+    const { data, error } = await q;
+    if (error) return { error: error.message };
+    for (const v of data ?? []) { const k = `${v.number}:${v.revision}`; if (!viewed.has(k)) viewed.set(k, String(v.at)); }
+    if (!data || data.length < 1000) break;
+  }
+  for (let page = 0; page < 50; page++) {
+    let q = supabase.from("estimate_responses").select("number, revision").eq("kind", "changes").order("id", { ascending: true }).range(page * 1000, page * 1000 + 999);
+    if (numbers) q = q.in("number", numbers);
+    const { data, error } = await q;
+    if (error) return { error: error.message };
+    for (const r of data ?? []) changes.add(`${r.number}:${r.revision}`);
+    if (!data || data.length < 1000) break;
+  }
+  return { viewed, changes };
 }
 
 // ── The measuring credit ───────────────────────────────────────────────────
@@ -393,6 +426,35 @@ export const PDF_BUCKET = "estimate-pdfs";
 export const pdfFileName = (number: number, revision: number): string => `${estimateRef(number, revision)}.pdf`;
 /** Where a sent revision's PDF is kept: by number, the revision and its hash (a retried send never collides). */
 export const pdfPath = (number: number, revision: number, sha256: string): string => `${number}/${estimateRef(number, revision)}-${sha256.slice(0, 16)}.pdf`;
+
+/**
+ * ⚠ THE PDF A REVISION IS SENT WITH, MADE AND KEPT (1b's Mark as sent; 1c's
+ * Send too): made from the saved document, kept by number, revision and hash,
+ * never overwritten. The caller records it with the revision -- and removes it
+ * again (`dropPdf`) if the database refuses.
+ */
+export async function keepPdf(number: number, revision: number, doc: EstimateDoc): Promise<{ path: string; sha256: string; bytes: Buffer } | NextResponse> {
+  let bytes: Buffer;
+  try {
+    // Loaded here, not at the top: the PDF renderer is heavy and most callers of this file never make one.
+    const { renderEstimatePdf } = await import("@/lib/estimatePdf");
+    bytes = await renderEstimatePdf({ doc, number, revision });
+  } catch (e) {
+    return fail(500, "pdf_failed", "The PDF could not be made, so nothing changed. Try again.", { detail: e instanceof Error ? e.message.slice(0, 200) : "" });
+  }
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const path = pdfPath(number, revision, sha256);
+  const up = await supabase.storage.from(PDF_BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: false });
+  if (up.error) return fail(500, "pdf_unkept", "The PDF could not be kept, so nothing changed. Try again.");
+  return { path, sha256, bytes };
+}
+/** How many pages a PDF has: its page objects counted (React PDF writes one "/Type /Page" each). */
+export function pdfPageCount(bytes: Buffer): number {
+  return (bytes.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+}
+export async function dropPdf(path: string): Promise<void> {
+  await supabase.storage.from(PDF_BUCKET).remove([path]).then(() => {}, () => {});
+}
 
 /** A line on the job's trail (made, sent, approved, declined). Never fails the request. */
 export async function jobTrail(jobId: string | null, text: string): Promise<void> {

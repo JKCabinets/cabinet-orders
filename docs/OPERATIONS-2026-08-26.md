@@ -1,6 +1,14 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-18 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-19 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-19 (item 18, estimates part 1c).** §1: Send estimate, the
+customer's page, a custom job's estimate status. §4: the name
+`estimates.jkcabinets2you.com` (an A record to the box) and why it is its own.
+§5: ⚠ rotating `NEXTAUTH_SECRET` now also ends every estimate link ever
+emailed; `ESTIMATES_URL`. §6, §7: `helpscout-sync` also sends estimate emails,
+the customers' answers and the hides of earlier emails. §10: estimates decided
+for 1c (Waypoint printed as chosen; offers by manufacturer).
 
 ⚠ **AMENDED 2026-12-18 (item 18, estimates part 1b).** §8: the app holds
 `read_markets` too since 2026-12-17 (the Dev Dashboard's version 8): an
@@ -323,6 +331,33 @@ catalogue price, and keeps Settings: the offer, tax rates (Queen Creek, AZ,
 confirms it — the switch is off, and every builder says so), the defaults.
 Printing, sending and revisions come next (parts 1b and 1c).
 
+**Sending an estimate** (2026-12-19, item 18 part 1c). An estimate is sent
+from a **custom quote**: link one (the search's Link & import) or press
+**Create custom quote** on the customer card — a CST- job made from the
+estimate, its rooms and finishes as the job's specs, claimed by you. Then
+**Send estimate** shows the review: where it goes (the custom quote's Help
+Scout conversation, its customer and subject kept; else a new conversation,
+"Your Cabinet Estimate | JK-EST-1042", saved on the job), Cc, **From** — your
+Help Scout user, found by your OMS email (none found: choose one before
+sending; so keep each member's OMS email their Help Scout email), the
+greeting, the email as the customer reads it, the PDF and the sending
+details. **Send** locks the revision exactly as Mark as sent, keeps its PDF,
+and emails it as you, the conversation assigned to you and Pending. If Help
+Scout does not take it, the estimate says **Not emailed** with **Retry**; it
+is tried again every 15 minutes, never twice. **Send again** re-sends the same
+PDF. A later revision's email hides the earlier ones of that estimate from the
+history the customer sees quoted. **The customer** opens their own link on
+`estimates.jkcabinets2you.com` (§4): Download PDF, **Accept** (their name and
+a tick), or a question or change request — which lands in the conversation as
+their message. On acceptance the job's owner (the sender, when the job was
+unclaimed — it is claimed for them) gets a follow-up — on the job ("…
+accepted: review the project and move it to its next stage", **Done**), in
+My work, in Help Scout (a note) and in Teams; moving the job to any stage
+closes it too. The Custom Jobs list shows each job's estimate as a coloured
+chip with its number, and filters by it (for those with Estimates access).
+Stages are never moved by estimates. Mark as sent remains for an estimate sent
+some other way.
+
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
 deleted in the OMS: only custom jobs are deleted there, and claims are closed.
@@ -580,6 +615,15 @@ one office IP shares one allowance on every rate-limited route. See §12.
 | `jkcabinets2you.com` | **25 Jan 2027** | Storefront |
 | `ordersjkcabinets2you.com` | **21 Apr 2027** | OMS |
 
+**`estimates.jkcabinets2you.com`** (2026-12-19, item 18 part 1c): an A record
+to the box (`5.78.220.153`), kept where `jkcabinets2you.com`'s DNS is kept;
+Kamal's proxy holds its own certificate for it (`config/deploy.yml`'s
+`proxy.hosts`). It serves the customer's estimate page and nothing else — the
+OMS on it answers "not found" (Garrett: *"I don't want orders to be too
+public"*). The OMS's own address answers none of the customer's paths.
+⚠ Removing the record ends every estimate link; the deploy chain checks the
+name resolves to the box before a deploy.
+
 Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 `jkoutdoorliving.com`, `kitchencabinets2you.com`.
 
@@ -597,12 +641,13 @@ Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 | **`AVIS_API_TOKEN`** | `.env.kamal` | No expiry; never rotated | Nightly catalogue sync fails; healthchecks alarms |
 | **`ADMIN_BACKWARD_PIN`** | `.env.kamal` | Rotated 2026-07-28 | Backward moves fail closed (correct) |
 | **`SUPABASE_SERVICE_ROLE_KEY` / `_JWT_SECRET` / `NEXT_PUBLIC_*`** | `.env.kamal` | — | Everything stops / Realtime fails |
-| **`NEXTAUTH_SECRET`** | `.env.kamal` | — | All sessions invalidated |
+| **`NEXTAUTH_SECRET`** | `.env.kamal` | — | All sessions invalidated — ⚠ **and, since 2026-12-19, every estimate link ever emailed** (each is the email's id and a MAC under this secret, `lib/estimateLinks`; nothing else is stored): the customer's page answers "not available". After a rotation, **Send again** gives a customer a working link |
+| `ESTIMATES_URL` (2026-12-19) | `config/deploy.yml` — not secret: `https://estimates.jkcabinets2you.com` | — | The links in estimate emails, and which Host the proxy treats as the customer's |
 | **`CRON_SECRET`** | `~/.cron-secret` | — | Every cron route 401s — five today (§7), six once the fulfilment run ships; healthchecks alarms |
 | **`QUOTE_WEBHOOK_SECRET`** | `.env.kamal` | Set 2026-09-24 | A speed bump, not a control (below). Empty, the check is skipped and Turnstile still guards |
 | **`TURNSTILE_SECRET_KEY`** | `.env.kamal` | No expiry | The quote form answers 503; the page offers the phone number |
 | **`TURNSTILE_CLAIMS_SECRET_KEY`** (2026-10-01) | `.env.kamal` | No expiry | The claims form answers 503; the page offers the email route |
-| **`HELPSCOUT_APP_ID`**, **`HELPSCOUT_APP_SECRET`** (2026-10-05) | `.env.kamal` | No expiry. The app acts as the Help Scout user who created it, who must stay active | Claims — and, since 2026-11-24, quote requests — stay `pending` in the OMS; `helpscout-sync` alarms within the hour; and once phase 2 ships, customer notifications cannot be sent |
+| **`HELPSCOUT_APP_ID`**, **`HELPSCOUT_APP_SECRET`** (2026-10-05) | `.env.kamal` | No expiry. The app acts as the Help Scout user who created it, who must stay active — ⚠ and, since 2026-12-19, an administrator (or the account's thread editing on): hiding an earlier estimate email needs it | Claims — and, since 2026-11-24, quote requests; since 2026-12-19 estimate emails and the customers' answers — stay `pending` in the OMS (an estimate shows "Not emailed" with Retry); `helpscout-sync` alarms within the hour; and once phase 2 ships, customer notifications cannot be sent |
 | `HELPSCOUT_MAILBOX_ID` (2026-10-05) | `config/deploy.yml` — not secret: `373175`, info@ | — | As above |
 | **`UPSTASH_REDIS_REST_URL` / `_TOKEN`** | `.env.kamal` | — | Rate-limit behaviour unverified |
 
@@ -846,7 +891,7 @@ list lacked it), Claims to Help Scout ("Claims and quotes to Help Scout" since
 | `production-complete` | In production → At cross dock |
 | `teams-digest` | Posts the morning briefing card to Teams — enabled 2026-10-21 |
 | **`jk-webhook-health`** | **Shopify ingestion** — added 2026-08-20; skips cancelled orders since 2026-10-13; a refused Shopify answer is red since 2026-11-05 (item 5 part 4 — it read as "no orders", green); since 2026-11-30 also asks Shopify for every fraud verdict still waiting, and is red on a purchase with none two hours after it arrived — it stays held — until someone acknowledges the hold on the order (still asked, no longer red) |
-| **`helpscout-sync`** | **Website claims reaching Help Scout**, every 15 minutes; fails when a claim is unsent after four attempts; since 2026-10-07 also sends a claim's progress notes, and fails when one is unsent after four attempts; since 2026-11-24 also website quote requests, and fails when one is unsent after four attempts or the pending ones cannot be read — added 2026-10-05 |
+| **`helpscout-sync`** | **Website claims reaching Help Scout**, every 15 minutes; fails when a claim is unsent after four attempts; since 2026-10-07 also sends a claim's progress notes, and fails when one is unsent after four attempts; since 2026-11-24 also website quote requests, and fails when one is unsent after four attempts or the pending ones cannot be read; since 2026-12-19 also estimate emails, the customers' answers from the estimate page and the hiding of earlier estimate emails, each failing it after four attempts — added 2026-10-05. The dashboard's row: "Claims, quotes and estimates to Help Scout" |
 | **`registry-token`** | **The GHCR registry token** — Mondays 15:00 UTC, `check-registry-token.sh`; fails 14 days before it expires |
 | **`cabinet-fulfilment`** | **Cabinet lines marked shipped in Shopify** (feature 9 phase 1, from its deploy) — daily 15:00 UTC; fails when Shopify refuses or cannot be read, a line cannot be found, a skip cannot be recorded, or the run runs out of time |
 
@@ -910,7 +955,7 @@ the reason — previously `curl -f` discarded it and logged only `error: 500`.
 | 10:00 daily | 3:00am | `sync-shopify-catalog` | Item 5 part 2 (2026-11-04, from its deploy): every variant Shopify has, read whole over GraphQL before anything is written; the rest marked removed, the colours judged — what the admin page's "Sync SKUs" runs. Catches a product deleted in Shopify: no deletion webhook is subscribed. Before cabinet-fulfilment, whose vendor lookups read the catalogue. |
 | 14:00 weekdays | 7:00am | `teams-digest` | Posts the morning briefing card to Teams — see below |
 | **hourly at :20** | | **`webhook-health`** | **Reconciles Shopify's orders against the OMS, both ways** — since 2026-10-19 also every held purchase against Shopify; since 2026-11-30 Shopify's fraud verdict for every purchase still waiting on one |
-| every 15 min | | `helpscout-sync` | Website claims, and each claim's progress notes, to Help Scout (§6); website quote requests too, since 2026-11-24 |
+| every 15 min | | `helpscout-sync` | Website claims, and each claim's progress notes, to Help Scout (§6); website quote requests too, since 2026-11-24; estimate emails, the customers' answers and the hides, since 2026-12-19 |
 | 15:00 Mondays | 8:00am | `check-registry-token.sh` | The registry token: alarms 14 days before it expires (§6). A script, not a route |
 | 15:00 daily | 8:00am | `cabinet-fulfilment` | Feature 9 phase 1 (built 2026-11-02, from its deploy): marks each vendor's cabinet lines fulfilled in Shopify on their ship date, and each backordered line on its own, so Shopify emails the customer. After production-complete. |
 
@@ -1523,6 +1568,13 @@ handoff §6.28): Waypoint is printed as **Select Cabinets** on everything a
 customer sees; the measuring credit stacks with the offers; trade accounts
 come from Shopify, and the first-order offer is retail only; offers count
 the cabinets only; no accountant's switch; a live preview of the one PDF.
+⚠ **Decided again 2026-12-18 for 1c** (handoff §6.33): **Waypoint is printed
+as chosen** — "Waypoint Cabinetry" — no rule (Garrett: *"What's selected on
+the manufacturer list should show, no rules are needed"*); each manufacturer
+is its own choice in an offer, Waypoint ticked on both; an estimate is sent
+only from a custom quote; it is emailed through Help Scout as the sender's own
+user, and the customer answers on `estimates.jkcabinets2you.com`; the job's
+stages stay manual, its estimate's status shown beside them.
 
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is

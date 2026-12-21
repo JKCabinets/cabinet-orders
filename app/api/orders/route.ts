@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, cleanInput, rateLimitOr429 } from "@/lib/auth";
+import { requireAuth, rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { ORDER_TYPES, MANUAL_CREATABLE_TYPES, ID_PREFIX_BY_TYPE, parseMoney, shapeStageEvents, type OrderType } from "@/lib/data";
+import { ORDER_TYPES, MANUAL_CREATABLE_TYPES, parseMoney, shapeStageEvents, type OrderType } from "@/lib/data";
 import { createWarranty } from "@/lib/createWarranty";
+import { createCustomJob } from "@/lib/createCustomJob";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth();
@@ -101,8 +102,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
-
   // ── Warranty claims are built elsewhere ──────────────────────────────────
   //
   // ⚠ ONE CREATE PATH, SHARED WITH PROMOTION. A claim raised by hand and a
@@ -156,56 +155,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ data: created.order }, { status: 201 });
   }
 
-  const id = `${ID_PREFIX_BY_TYPE[type]}-${Date.now()}`;
-
-  const newOrder = {
-    id,
-    type,
-    name:       cleanInput(body.name as string),
-    source:     body.source  ?? "Manual",
-    detail:     cleanInput((body.detail as string) ?? ""),
-    // Warranty is handled above and returns before reaching here, so the only
-    // type left that this route creates is `custom`, which starts at "New".
-    stage:      "New",
-    member:     body.member  ?? "AX",
-    date:       today,
-    sku:        cleanInput((body.sku as string) ?? ""),
-    notes:      cleanInput((body.notes as string) ?? ""),
-    internal_notes: cleanInput((body.internal_notes as string) ?? ""),
-    archived:   false,
-    door_style: cleanInput((body.door_style as string) ?? ""),
-    color:      cleanInput((body.color as string) ?? ""),
-    // sku_items is a complex JSON value — frontend already passes structured
-    // objects. The export route HTML-escapes everything before rendering and
-    // React handles the rest, so we don't need to encode at write time.
-    sku_items:  body.sku_items ?? [],
-    vendor:          cleanInput((body.vendor as string) ?? ""),
-    ship_to:         cleanInput((body.ship_to as string) ?? ""),
-    customer_phone:  cleanInput((body.customer_phone as string) ?? ""),
-    customer_email:  cleanInput((body.customer_email as string) ?? ""),
-    delivery_method: cleanInput((body.delivery_method as string) ?? ""),
-    // Track who created the order — useful for audit and for the authorization
-    // checks in /api/orders/[id] DELETE.
-    created_by:      auth.session.user.username,
-    // Hand-entered job total, for custom work. Every row this route creates
-    // is standalone -- projects come from Shopify ingest -- so the
-    // orders_total_price_standalone_only CHECK is satisfied by construction.
-    total_price:     totalPrice,
-  };
-
-  const { data: inserted, error } = await supabase
-    .from("orders")
-    .insert(newOrder)
-    .select()
-    .single();
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await supabase.from("order_activity").insert({
-    order_id: id,
-    text: `Order logged by ${auth.session.user.name}`,
-    time: today,
-  });
-
-  return NextResponse.json({ data: { ...inserted, activity: [{ text: `Order logged by ${auth.session.user.name}`, time: today, at: inserted.created_at ?? new Date().toISOString() }] } }, { status: 201 });
+  // ⚠ ONE CREATE PATH, SHARED WITH AN ESTIMATE'S "Create custom quote"
+  // (2026-12-19, item 18 part 1c): lib/createCustomJob, so the two cannot drift.
+  // Warranty is handled above and returns before reaching here, so the only
+  // type left that this route creates is `custom`.
+  const created = await createCustomJob({
+    name: body.name as string,
+    source: (body.source as string) ?? "Manual",
+    detail: (body.detail as string) ?? "",
+    member: (body.member as string) ?? "AX",
+    sku: (body.sku as string) ?? "",
+    notes: (body.notes as string) ?? "",
+    internal_notes: (body.internal_notes as string) ?? "",
+    door_style: (body.door_style as string) ?? "",
+    color: (body.color as string) ?? "",
+    sku_items: body.sku_items ?? [],
+    vendor: (body.vendor as string) ?? "",
+    ship_to: (body.ship_to as string) ?? "",
+    customer_phone: (body.customer_phone as string) ?? "",
+    customer_email: (body.customer_email as string) ?? "",
+    delivery_method: (body.delivery_method as string) ?? "",
+    total_price: totalPrice,
+  }, { createdBy: auth.session.user.username, activityText: `Order logged by ${auth.session.user.name}` });
+  if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
+  return NextResponse.json({ data: { ...created.order, activity: created.activity } }, { status: 201 });
 }

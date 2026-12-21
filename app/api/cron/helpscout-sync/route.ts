@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { helpScoutConfigured } from "@/lib/helpscout";
 import { pushClaims, pushClaimNotes } from "@/lib/claimHelpScout";
 import { pushQuotes } from "@/lib/quoteHelpScout";
+import { deliverResponses, deliverSends, hideEarlier, stuckEstimates } from "@/lib/estimateSend";
 
 /**
  * GET /api/cron/helpscout-sync -- every 15 minutes, from the box's crontab
@@ -23,6 +24,12 @@ import { pushQuotes } from "@/lib/quoteHelpScout";
  * (2026-11-24, item 7a) Website quote requests too, after the claims and their
  * notes: the quote route sends each once its files are stored; this sends any
  * it did not, and names one still unsent after four attempts, the same way.
+ *
+ * (2026-12-19, item 18 part 1c) Estimates last: each email Send could not get
+ * into Help Scout, each customer's answer from the estimate page, each earlier
+ * email of an estimate to hide -- retried here, named after four attempts the
+ * same way (lib/estimateSend). An email tried again is LOOKED FOR first, so it
+ * is never sent twice.
  */
 
 const ALARM_AFTER_ATTEMPTS = 4;
@@ -84,6 +91,12 @@ export async function GET(req: NextRequest) {
     .eq("helpscout_state", "pending")
     .gte("helpscout_attempts", ALARM_AFTER_ATTEMPTS);
 
+  // Estimates (2026-12-19, item 18 part 1c): the emails, the answers, the hides.
+  const estimateSends = await deliverSends({ limit: 20 });
+  const estimateAnswers = await deliverResponses({ limit: 20 });
+  const estimateHides = await hideEarlier({ limit: 20 });
+  const stuckEstimateWork = await stuckEstimates();
+
   const detail = {
     sent: results.filter((r) => r.sent).map((r) => r.ref),
     retrying: results.filter((r) => !r.sent).map((r) => ({ ref: r.ref, error: r.error })),
@@ -91,6 +104,12 @@ export async function GET(req: NextRequest) {
     notes_retrying: notes.filter((n) => n.outcome === "failed").map((n) => ({ claim: n.order_id, error: n.error })),
     quotes_sent: quotes.filter((q) => q.sent).map((q) => q.ref),
     quotes_retrying: quotes.filter((q) => !q.sent).map((q) => ({ ref: q.ref, error: q.error })),
+    estimate_emails_sent: estimateSends.filter((x) => x.state === "sent").map((x) => x.id),
+    estimate_emails_retrying: estimateSends.filter((x) => x.state !== "sent").map((x) => ({ email: x.id, error: x.error })),
+    estimate_answers_sent: estimateAnswers.filter((x) => x.ok).map((x) => x.id),
+    estimate_answers_retrying: estimateAnswers.filter((x) => !x.ok).map((x) => ({ answer: x.id, error: x.error })),
+    estimate_hides_done: estimateHides.filter((x) => x.ok).map((x) => x.id),
+    estimate_hides_retrying: estimateHides.filter((x) => !x.ok).map((x) => ({ email: x.id, error: x.error })),
   };
   const problems = [
     ...(stuck ?? []).map((s) => `${s.ref}: not in Help Scout after ${s.helpscout_attempts} attempts. Last: ${s.helpscout_last_error ?? "no reason recorded"}`),
@@ -98,6 +117,7 @@ export async function GET(req: NextRequest) {
     ...(notesErr ? [`Could not read the Help Scout note queue, so stuck notes could not be checked: ${notesErr.message}`] : []),
     ...(stuckQuotes ?? []).map((s) => `${s.id}: not in Help Scout after ${s.helpscout_attempts} attempts. Last: ${s.helpscout_last_error ?? "no reason recorded"}`),
     ...(quotesErr ? [`Could not read the pending quote requests, so stuck ones could not be checked: ${quotesErr.message}`] : []),
+    ...stuckEstimateWork,
   ];
   if (problems.length > 0) {
     return NextResponse.json(

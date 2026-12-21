@@ -3,20 +3,24 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
 } from "@/lib/estimateServer";
-import { blankDoc, duplicateDoc, estimateRef, parseEstimateRef, shownStatus, type EstimateDoc } from "@/lib/estimateDoc";
+import { blankDoc, duplicateDoc, estimateRef, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaToday } from "@/lib/estimateMath";
+import { shownStatusOf } from "@/lib/estimateStanding";
 
 /**
- * /api/estimates (2026-12-17, item 18; part 1a, revised for part 1b --
- * SESSION-HANDOFF-2026-11-06.md §6.28 point 1).
+ * /api/estimates (2026-12-17, item 18; part 1a, revised for parts 1b and 1c --
+ * SESSION-HANDOFF-2026-11-06.md §6.28 point 1 and §6.33 point 7).
  *
  * GET  the list -- each estimate's latest revision: number, customer, date,
- *      Valid through, total, prepared by, status (Expired read from the date,
- *      never stored), last edited, sent; archived ones flagged, deleted and
+ *      Valid through, total, prepared by, status (Viewed, Changes requested and
+ *      Expired read from the customer's views and answers and the date, never
+ *      stored), last edited, sent; archived ones flagged, deleted and
  *      discarded ones left out.
- *      `?job=CUS-1001`: that job's estimates with EVERY revision.
+ *      `?job=CUS-1001`: that job's estimates with EVERY revision -- its amount,
+ *      status, when and to whom it was emailed, first viewed, and who accepted
+ *      or declined it and when.
  * POST a new estimate, MADE AT ONCE (§6.28 point 1: "its number, today's date,
  *      Valid through the default 30 days; everything else blank"):
  *        { blank: true }          -- blank;
@@ -64,14 +68,30 @@ export async function GET(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     const numbers = (es ?? []).map((e) => Number(e.number));
     if (numbers.length === 0) return NextResponse.json({ estimates: [] });
-    const { data: revs, error: rErr } = await supabase.from("estimate_revisions").select(LIST_COLUMNS).in("number", numbers)
-      .order("number", { ascending: false }).order("revision", { ascending: true });
-    if (rErr) return NextResponse.json({ error: rErr.message }, { status: 500 });
-    const by = new Map<number, ListRow[]>();
-    for (const r of (revs ?? []) as ListRow[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
-    return NextResponse.json({ estimates: numbers.map((n) => ({ number: n, ref: estimateRef(n),
-      revisions: (by.get(n) ?? []).map((r) => ({ revision: r.revision, ref: estimateRef(n, r.revision), status: shownStatus(r.status, r.valid_until, today),
-        total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at })) })) });
+    const [{ data: revs, error: rErr }, sends, signals] = await Promise.all([
+      supabase.from("estimate_revisions").select(`${LIST_COLUMNS}, decided_at, decided_by_name`).in("number", numbers)
+        .order("number", { ascending: false }).order("revision", { ascending: true }),
+      supabase.from("estimate_sends").select("number, revision, to_email, sent_at").in("number", numbers).eq("state", "sent").order("id", { ascending: true }),
+      customerSignals(numbers),
+    ]);
+    if (rErr || sends.error) return NextResponse.json({ error: (rErr ?? sends.error)!.message }, { status: 500 });
+    if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
+    const emailed = new Map<string, { to: string; at: string }>();
+    for (const x of sends.data ?? []) emailed.set(`${x.number}:${x.revision}`, { to: String(x.to_email), at: String(x.sent_at) });
+    const by = new Map<number, (ListRow & { decided_at: string | null; decided_by_name: string | null })[]>();
+    for (const r of (revs ?? []) as (ListRow & { decided_at: string | null; decided_by_name: string | null })[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
+    return NextResponse.json({ estimates: numbers.map((n) => {
+      const list = by.get(n) ?? [];
+      const lastIssued = Math.max(-1, ...list.filter((r) => r.status !== "draft").map((r) => r.revision));
+      return { number: n, ref: estimateRef(n), revisions: list.map((r) => {
+        const k = `${n}:${r.revision}`;
+        return { revision: r.revision, ref: estimateRef(n, r.revision),
+          status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k), later: r.revision < lastIssued }, today),
+          total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at,
+          sent_at: r.sent_at, emailed_to: emailed.get(k)?.to ?? null, emailed_at: emailed.get(k)?.at ?? null, viewed_at: signals.viewed.get(k) ?? null,
+          decided_at: r.decided_at, decided_by_name: r.decided_by_name };
+      }) };
+    }) });
   }
 
   const revs = await all<ListRow>((a, b) => supabase.from("estimate_revisions").select(LIST_COLUMNS).order("number", { ascending: false }).order("revision", { ascending: false }).range(a, b));
@@ -80,6 +100,8 @@ export async function GET(req: NextRequest) {
     (a, b) => supabase.from("estimates").select("number, job_id, archived_at, deleted_at").order("number", { ascending: false }).range(a, b));
   if ("error" in ests) return NextResponse.json({ error: ests.error }, { status: 500 });
   const meta = new Map(ests.map((e) => [Number(e.number), e]));
+  const signals = await customerSignals(null);
+  if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
   const seen = new Set<number>();
   const rows = [];
   for (const r of revs) {
@@ -87,7 +109,9 @@ export async function GET(req: NextRequest) {
     seen.add(r.number);
     const e = meta.get(r.number);
     if (!e || e.deleted_at) continue;
-    rows.push({ number: r.number, ref: estimateRef(r.number, r.revision), revision: r.revision, status: shownStatus(r.status, r.valid_until, today),
+    const k = `${r.number}:${r.revision}`;
+    rows.push({ number: r.number, ref: estimateRef(r.number, r.revision), revision: r.revision,
+      status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k) }, today),
       customer_name: r.customer_name, customer_email: r.customer_email, customer_phone: r.customer_phone, estimate_date: r.estimate_date,
       valid_until: r.valid_until, total_cents: Number(r.total_cents), prepared_by: r.prepared_by, saved_at: r.saved_at, saved_by_name: r.saved_by_name,
       sent_at: r.sent_at, job_id: e.job_id, archived: !!e.archived_at });

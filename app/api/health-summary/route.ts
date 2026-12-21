@@ -74,10 +74,12 @@ const HEALTH_GROUPS: { key: string; label: string; detail: string; checks: strin
   {
     // 2026-10-05: the retry job that sends website claims on to Help Scout.
     // It fails only when a claim has been stuck for about an hour. And quote
-    // requests, from 2026-11-24 (item 7a): the same job, the same rule.
+    // requests, from 2026-11-24 (item 7a): the same job, the same rule. And
+    // estimates, from 2026-12-19 (item 18 part 1c): each email, each customer's
+    // answer, each earlier email to hide -- the same job, the same rule.
     key: "helpscout",
-    label: "Claims and quotes to Help Scout",
-    detail: "Website claims and quote requests reaching the Help Scout inbox",
+    label: "Claims, quotes and estimates to Help Scout",
+    detail: "Website claims, quote requests, estimate emails and customers' answers reaching the Help Scout inbox",
     checks: ["helpscout-sync"],
   },
   {

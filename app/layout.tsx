@@ -5,6 +5,7 @@ import "./globals.css";
 import { StoreProvider } from "@/lib/store";
 import { AuthProvider } from "@/components/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
+import { onCustomerHost } from "@/lib/customerHost";
 
 // Brand fonts per the JK Cabinets brand guide, SERVED FROM THE REPO (2026-10-01):
 // app/fonts/. The CSS variables --font-sans and --font-serif are consumed by
@@ -87,7 +88,19 @@ export default async function RootLayout({
   //
   // We don't currently render any inline scripts of our own, so we don't
   // need to pass nonce anywhere. Just reading it is sufficient.
-  await headers();
+  const h = await headers();
+
+  // ⚠ THE CUSTOMER'S ESTIMATE PAGE IS DRAWN BARE (2026-12-19, item 18 part 1c):
+  // on estimates.jkcabinets2you.com nothing of the OMS -- no sign-in session, no
+  // order store, no toasts -- only the page. proxy.ts lets nothing else through
+  // on that host. Its own light colours: globals.css, `html.customer`.
+  if (onCustomerHost(h.get("host"))) {
+    return (
+      <html lang="en" className={`customer ${dmSans.variable} ${cormorant.variable}`}>
+        <body className="antialiased">{children}</body>
+      </html>
+    );
+  }
 
   return (
     <html lang="en" className={`${dmSans.variable} ${cormorant.variable}`}>

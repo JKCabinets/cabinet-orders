@@ -1,0 +1,131 @@
+/**
+ * ⚠ THE ESTIMATE EMAIL (2026-12-19, item 18 part 1c; SESSION-HANDOFF-2026-11-06.md
+ * §6.33 point 5). Sent through Help Scout as the sender's reply, the kept PDF
+ * attached. Branded as the order confirmation is (its logo and photo from
+ * Shopify's CDN, its colours and type) -- the draft test's version 2, which
+ * Garrett saw delivered (2026-12-18).
+ *
+ * ⚠ INLINE STYLES ONLY CARRY THE LAYOUT. Help Scout strips layout attributes
+ * (align, valign, width, height, bgcolor) from what it sends: version 1 of the
+ * draft test arrived in Yahoo with its card left and its figures unaligned. Each
+ * attribute here has its style twin (margin:0 auto, text-align, vertical-align,
+ * width); the attributes stay for mail apps that read only them.
+ *
+ * ⚠ NO PERSONAL PHONE NUMBER (Garrett, 2026-12-18): the card signs with the
+ * sender's name and title; Help Scout's inbox signature, added below every
+ * reply, gives the company's phone and hours. The From name is the inbox's
+ * ("JK Cabinets 2 You").
+ *
+ * Pure: no clock, no network -- the proof renders it as Help Scout would deliver it.
+ */
+import { escapeHtml as esc } from "@/lib/helpscout";
+import { estimateTotals, longDate, money, roomCents } from "@/lib/estimateMath";
+import { estimateRef, type EstimateDoc } from "@/lib/estimateDoc";
+
+const LOGO = "https://cdn.shopify.com/s/files/1/0943/8615/9916/files/jk-logo-email.png?v=20261013";
+const HERO = "https://cdn.shopify.com/s/files/1/0943/8615/9916/files/select-kitchen-cabinets-arizona-jk-cabinets.jpg?v=1779828215&width=1200&height=400&crop=center";
+const STORE = "https://www.jkcabinets2you.com";
+
+export interface EstimateEmail {
+  ref: string;
+  firstName: string;
+  /** "kitchen and bathroom"; "" -- "cabinet". */
+  rooms: string;
+  /** True when delivery is not priced yet: "before delivery". */
+  beforeDelivery: boolean;
+  total: string;
+  validThrough: string;
+  revision: number;
+  link: string;
+  pdfName: string;
+  sender: { name: string; title: string };
+}
+
+/** The default subject of a new conversation: "Your Cabinet Estimate | JK-EST-1042-R1". */
+export const estimateSubject = (number: number, revision: number): string => `Your Cabinet Estimate | ${estimateRef(number, revision)}`;
+
+/** The rooms in words: the priced rooms' names, lower case, up to three; else "". */
+export function roomsWords(doc: EstimateDoc): string {
+  const names = doc.rooms.filter((r) => roomCents(r) > 0).map((r) => r.name.trim().toLowerCase()).filter(Boolean);
+  const unique = Array.from(new Set(names));
+  if (unique.length === 0 || unique.length > 3) return "";
+  return unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique[unique.length - 1]}`;
+}
+
+/** What the email says, from the revision as it was sent. */
+export function emailFacts(doc: EstimateDoc, number: number, revision: number):
+    Pick<EstimateEmail, "ref" | "rooms" | "beforeDelivery" | "total" | "validThrough" | "revision"> {
+  const t = estimateTotals(doc);
+  return { ref: estimateRef(number, revision), rooms: roomsWords(doc), beforeDelivery: doc.delivery.mode === "pending",
+    total: money(t.total), validThrough: longDate(doc.valid_until), revision };
+}
+
+// ── The parts ──────────────────────────────────────────────────────────────
+const F = "font-family:'DM Sans',Arial,Helvetica,sans-serif;";
+const SERIF = "font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;";
+const T = `role="presentation" cellpadding="0" cellspacing="0" border="0"`;
+// ⚠ The kicker's words may wrap (no nowrap): "ESTIMATE JK-EST-1042-R1" and its 90 px rule are wider than a phone's
+// card less its padding, and held on one line they pushed the whole email sideways at 390 px (measured, 2026-12-19).
+const kicker = (t: string) => `<table ${T} style="border-collapse:collapse;"><tr><td style="${F}font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#3A4239;padding:0 14px 0 0;vertical-align:middle;">${t}</td><td valign="middle" style="width:90px;vertical-align:middle;"><div style="height:1px;line-height:1px;font-size:1px;border-top:1px solid #A7AFA6;width:90px;">&nbsp;</div></td></tr></table>`;
+const rule = `<tr><td style="padding:0 24px;"><div style="border-top:1px solid #DDD6CC;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>`;
+const step = (n: number, title: string, text: string) => `<tr><td valign="top" width="48" style="width:48px;padding:14px 0 0;vertical-align:top;"><div style="width:34px;height:34px;line-height:34px;border:1px solid #576257;border-radius:18px;background-color:#E6EAE2;text-align:center;${SERIF}font-size:18px;color:#3A4239;">${n}</div></td><td valign="top" style="padding:14px 0 4px 0;vertical-align:top;${F}font-size:13px;line-height:1.6;color:#4A4F48;text-align:left;"><div style="margin:8px 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:bold;color:#3A4239;">${title}</div><div>${text}</div></td></tr>`;
+const row = (label: string, value: string, big = false) => `<tr><td style="padding:6px 0;${F}font-size:14px;color:#4A4F48;text-align:left;vertical-align:middle;">${label}</td><td align="right" style="padding:6px 0;${F}font-size:${big ? 22 : 14}px;color:#1A1A18;text-align:right;vertical-align:middle;${big ? "font-weight:600;" : ""}">${value}</td></tr>`;
+const pill = (href: string, label: string) => `<table ${T} style="border-collapse:separate;"><tr><td align="center" bgcolor="#576257" style="background-color:#576257;border-radius:30px;text-align:center;"><a href="${href}" style="display:inline-block;padding:16px 36px;white-space:nowrap;${F}font-size:13px;line-height:1.2;letter-spacing:3px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">${label}</a></td></tr></table>`;
+
+/** The email's HTML, as Help Scout is given it. */
+export function estimateEmailHtml(e: EstimateEmail): string {
+  const ref = esc(e.ref), link = esc(e.link), title = e.sender.title.trim();
+  const what = e.rooms ? `${esc(e.rooms)} estimate` : "cabinet estimate";
+  const totalSentence = `The estimated total${e.beforeDelivery ? " before delivery" : ""} is ${esc(e.total)}. Pricing is valid through ${esc(e.validThrough)}.`;
+  const replaces = e.revision > 0 ? `<p style="margin:0 0 12px;">This updated estimate replaces the one we sent you earlier.</p>` : "";
+  return `<table ${T} width="100%" bgcolor="#F0ECE4" style="width:100%;background-color:#F0ECE4;border-collapse:collapse;"><tr><td align="center" style="padding:24px 12px;text-align:center;">
+<table ${T} width="600" bgcolor="#FBFAF7" style="width:100%;max-width:600px;margin:0 auto;background-color:#FBFAF7;border-radius:8px;border-collapse:separate;text-align:left;">
+<tr><td style="padding:20px 40px;"><table ${T} width="100%" style="width:100%;border-collapse:collapse;"><tr>
+  <td valign="middle" style="vertical-align:middle;text-align:left;"><a href="${STORE}" style="text-decoration:none;"><img src="${LOGO}" width="64" height="76" alt="JK Cabinets 2 You" style="display:block;border:0;width:64px;height:76px;"></a></td>
+  <td valign="middle" align="right" style="vertical-align:middle;text-align:right;${F}font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#3A4239;white-space:nowrap;">${ref}</td>
+</tr></table></td></tr>
+<tr><td style="padding:0;line-height:0;font-size:0;"><img src="${HERO}" width="600" alt="" style="display:block;border:0;width:100%;max-width:600px;height:auto;"></td></tr>
+<tr><td style="padding:34px 40px 8px;text-align:left;">
+  ${kicker(`Estimate <span style="white-space:nowrap;">${ref}</span>`)}
+  <h1 style="margin:16px 0 18px;${SERIF}font-weight:normal;font-size:38px;line-height:1.15;color:#1A1A18;text-align:left;">Your cabinet estimate is ready</h1>
+  <div style="${F}font-size:15px;line-height:1.65;color:#4A4F48;text-align:left;">
+    <p style="margin:0 0 12px;">Hi ${esc(e.firstName.trim() || "there")},</p>
+    <p style="margin:0 0 12px;">Your ${what} is attached. ${totalSentence}</p>
+    ${replaces}<p style="margin:0;">Accept it when you're ready, or ask us anything. We'll confirm the layout and measurements with you before placing the order.</p>
+  </div>
+  <div style="margin:26px 0 0;">${pill(link, "Accept estimate &nbsp;&rarr;")}</div>
+  <div style="margin:16px 0 4px;"><a href="${link}#ask" style="${F}font-size:12px;line-height:1.4;letter-spacing:2px;text-transform:uppercase;font-weight:bold;color:#3A4239;text-decoration:underline;">Ask a question or request changes &rarr;</a></div>
+</td></tr>
+<tr><td style="padding:22px 40px 0;">
+  <table ${T} width="100%" bgcolor="#F3EEE8" style="width:100%;background-color:#F3EEE8;border-radius:10px;border-collapse:separate;"><tr><td style="padding:18px 20px;">
+    <table ${T} width="100%" style="width:100%;border-collapse:collapse;">
+      ${row("Estimate", ref)}${row("Valid through", esc(e.validThrough))}${row("Prepared by", esc(e.sender.name))}
+      <tr><td colspan="2" style="padding:6px 0;"><div style="border-top:1px solid #CFC7BB;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>
+      ${row(e.beforeDelivery ? "Total before delivery" : "Estimate total", esc(e.total), true)}
+    </table>
+    <div style="margin-top:8px;${F}font-size:12px;color:#6B6F69;text-align:left;">Attached: ${esc(e.pdfName)}</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:26px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+${rule}
+<tr><td style="padding:24px 40px 0;">${kicker("What happens next")}</td></tr>
+<tr><td style="padding:6px 40px 28px;"><table ${T} width="100%" style="width:100%;border-collapse:collapse;">
+  ${step(1, "Review your estimate", "The attached PDF lists each room, its cabinet selections and its pricing.")}
+  ${step(2, "Accept or ask", "Accept it online, or ask a question or request changes. You can also reply to this email.")}
+  ${step(3, "We confirm the details", "We'll confirm the final layout and measurements with you before placing the order. Contract details and payment are handled separately.")}
+</table></td></tr>
+${rule}
+<tr><td style="padding:22px 40px 28px;${F}font-size:14px;line-height:1.6;color:#4A4F48;text-align:left;">
+  <div style="margin:0 0 4px;">Thank you,</div>
+  <div style="${SERIF}font-size:22px;line-height:1.2;color:#1A1A18;">${esc(e.sender.name)}</div>
+  <div style="font-size:13px;color:#6B6F69;">${title ? `${esc(title)}, ` : ""}JK Cabinets 2 You</div>
+</td></tr>
+<tr><td bgcolor="#3A4239" style="background-color:#3A4239;border-radius:0 0 8px 8px;padding:26px 40px 28px;text-align:left;">
+  <div style="${F}font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#FFFFFF;margin:0 0 8px;">Have a question?</div>
+  <div style="${F}font-size:13px;line-height:1.6;color:#E6EAE2;margin:0 0 18px;">If you have any questions, reply to this email or contact us at <a href="mailto:info@jkcabinets2you.com" style="color:#FFFFFF;text-decoration:underline;">Info@jkcabinets2you.com</a></div>
+  <table ${T} style="border-collapse:separate;"><tr><td align="center" style="border:1px solid #FFFFFF;border-radius:30px;text-align:center;"><a href="${STORE}/pages/faqs" style="display:inline-block;padding:13px 26px;white-space:nowrap;${F}font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Read our FAQs &nbsp;&rarr;</a></td></tr></table>
+</td></tr>
+</table>
+<div style="${F}font-size:11px;line-height:1.5;color:#6B6F69;padding:14px 12px 0;max-width:600px;margin:0 auto;text-align:center;">This is an estimate, not a contract or purchase order.</div>
+</td></tr></table>`;
+}

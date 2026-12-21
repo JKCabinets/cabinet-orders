@@ -17,6 +17,8 @@ import type { AttentionKind } from "@/lib/attention";
 const REASONS: readonly AttentionKind[] = [
   "sla_breached", "sla_due_soon", "blocked_missing_data",
   "unclaimed", "payment_hold", "risk_hold", "ack_missing", "receipt_missing", "ship_check",
+  // 2026-12-19 (item 18 part 1c): a custom job's accepted estimate to review.
+  "estimate_accepted",
 ];
 
 export default async function WorkPage({

@@ -1,34 +1,36 @@
-import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  PDF_BUCKET, databaseRefusal, jobTrail, loadContext, loadEstimate, pdfPath, prepareDoc, recordKindChange,
+  databaseRefusal, dropPdf, jobTrail, keepPdf, loadContext, loadEstimate, prepareDoc, recordKindChange,
 } from "@/lib/estimateServer";
 import { estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
 import { addDays, arizonaToday, estimateTotals } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
-import { renderEstimatePdf } from "@/lib/estimatePdf";
+import { notifyAccepted } from "@/lib/estimateSend";
 
 /**
  * POST /api/estimates/JK-EST-1042/status (2026-12-17, item 18 part 1b;
- * SESSION-HANDOFF-2026-11-06.md §6.28 point 9) -- an estimate's status, by hand:
+ * SESSION-HANDOFF-2026-11-06.md §6.28 point 9; revised for 1c, §6.33) -- an
+ * estimate's status, by hand:
  *
  *   { action: "mark_sent", base_version }  the draft is SENT: its Before-sending
- *        checklist met (the same list the builder shows), its PDF made from the
- *        saved document, kept (bucket estimate-pdfs, by number and hash) and its
- *        sha256 recorded -- then the revision frozen (estimate_mark_sent; the
- *        database's trigger holds it). Refused after the file is kept, the file
- *        is removed again.
+ *        checklist met (the same list the builder shows -- from 1c, a custom
+ *        quote linked), its PDF made from the saved document, kept (bucket
+ *        estimate-pdfs, by number and hash) and its sha256 recorded -- then the
+ *        revision frozen (estimate_mark_sent; the database's trigger holds it).
+ *        Refused after the file is kept, the file is removed again.
  *   { action: "approve" | "decline" | "undecide" }  the latest sent revision
- *        approved or declined -- or back to sent (a wrong click undone).
+ *        accepted (stored `approved`) or declined -- or back to sent (a wrong
+ *        click undone). Accepted: the database opens the job's follow-up
+ *        (the 1c migration); Teams is told (lib/estimateSend).
  *   { action: "archive" | "restore" }  hidden from the list until asked for.
  *   { action: "revise" }  the next revision, a draft (-R1): the latest sent one's
  *        document, today's date, Valid through from today, the settings as they
  *        are now; its measuring credit kept. The caller holds its lease.
  *
- * Estimates access. Sending by email from the OMS is 1c's.
+ * Estimates access. Sending by email is /api/estimates/[ref]/send (1c).
  */
 type Ctx = { params: Promise<{ ref: string }> };
 const ACTIONS = ["mark_sent", "approve", "decline", "undecide", "archive", "restore", "revise"] as const;
@@ -68,31 +70,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return databaseRefusal("conflict", { version: latest.version, saved_by_name: latest.saved_by_name, saved_at: latest.saved_at });
     }
     const totals = estimateTotals(latest.doc);
-    const items = beforeSending(latest.doc, totals, false);
+    const items = beforeSending(latest.doc, totals, { forSend: false, linked: !!got.estimate.job_id });
     const held = sendingHeld(items);
     if (held) return NextResponse.json({ error: "not_ready", message: `Not marked sent: ${held}.`, checklist: items }, { status: 422 });
-    let bytes: Buffer;
-    try {
-      bytes = await renderEstimatePdf({ doc: latest.doc, number: ref.number, revision: latest.revision });
-    } catch (e) {
-      return NextResponse.json({ error: "pdf_failed", message: "The PDF could not be made, so nothing changed. Try again.", detail: e instanceof Error ? e.message.slice(0, 200) : "" }, { status: 500 });
-    }
-    const sha = createHash("sha256").update(bytes).digest("hex");
-    const path = pdfPath(ref.number, latest.revision, sha);
-    const up = await supabase.storage.from(PDF_BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: false });
-    if (up.error) return NextResponse.json({ error: "pdf_unkept", message: "The PDF could not be kept, so nothing changed. Try again." }, { status: 500 });
+    const kept = await keepPdf(ref.number, latest.revision, latest.doc);
+    if (kept instanceof NextResponse) return kept;
     const { data, error } = await supabase.rpc("estimate_mark_sent", {
       p_number: ref.number, p_revision: latest.revision, p_base_version: body.base_version, p_by: me.id, p_by_name: me.name,
-      p_pdf_path: path, p_pdf_sha256: sha, p_how: "marked",
+      p_pdf_path: kept.path, p_pdf_sha256: kept.sha256, p_how: "marked",
     });
     const r = data as { ok: boolean; reason?: string; sent_at?: string } & Record<string, unknown> | null;
     if (error || !r || !r.ok) {
-      await supabase.storage.from(PDF_BUCKET).remove([path]).then(() => {}, () => {});
+      await dropPdf(kept.path);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       return databaseRefusal(r?.reason ?? "refused", r ?? {});
     }
     await jobTrail(got.estimate.job_id, `Estimate ${refText} marked sent by ${me.name}`);
-    return NextResponse.json({ ok: true, status: "sent", sent_at: r.sent_at, pdf_sha256: sha });
+    return NextResponse.json({ ok: true, status: "sent", sent_at: r.sent_at, pdf_sha256: kept.sha256 });
   }
 
   if (action === "approve" || action === "decline" || action === "undecide") {
@@ -101,7 +95,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     const r = data as { ok: boolean; reason?: string; changed?: boolean };
     if (!r.ok) return databaseRefusal(r.reason ?? "refused");
-    if (r.changed && action !== "undecide") await jobTrail(got.estimate.job_id, `Estimate ${refText} ${status} (${me.name})`);
+    if (r.changed && action !== "undecide") await jobTrail(got.estimate.job_id, `Estimate ${refText} ${status === "approved" ? "accepted" : status} (${me.name})`);
+    // ⚠ ACCEPTED BY HAND: the job's owner hears of it too (§6.33 point 8). The
+    // follow-up itself is the database's, on the job's row.
+    if (r.changed && action === "approve") await notifyAccepted({ number: ref.number, revision: latest.revision, by: "staff", name: me.name });
     return NextResponse.json({ ok: true, status, changed: !!r.changed });
   }
 

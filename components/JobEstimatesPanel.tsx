@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * A custom job's Estimates (2026-12-17, item 18; part 1a, and 1b; §6.24 point 8): on the
- * job's Overview, for those with Estimates access only.
+ * A custom job's Estimates (2026-12-17, item 18; parts 1a, 1b and 1c; §6.24 point
+ * 8, §6.33 point 8): on the job's Overview, for those with Estimates access only.
  *   - the customer's measuring booking (item 19), matched by the job's email or
  *     phone: when, measured or not, the fee and whether paid, where its credit
  *     went;
  *   - the job's estimates with EVERY revision: number, status, total, date --
- *     each opening the estimate;
+ *     and (1c) when and to whom it was emailed, when first viewed, and who
+ *     accepted or declined it and when -- each opening the estimate;
  *   - New estimate: made at once, linked to the job, its customer, rooms,
  *     finishes, booking and SKU lines imported (1b, §6.28 point 1).
  * A standalone estimate is linked to a job from the estimate itself.
@@ -23,7 +24,21 @@ import { PILL_MAIN } from "./pill";
 
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-cream/45 mb-1.5";
 
-type Revision = { revision: number; ref: string; status: string; total_cents: number; estimate_date: string | null; saved_at: string };
+type Revision = { revision: number; ref: string; status: string; total_cents: number; estimate_date: string | null; saved_at: string;
+  sent_at: string | null; emailed_to: string | null; emailed_at: string | null; viewed_at: string | null; decided_at: string | null; decided_by_name: string | null };
+const PHOENIX = "America/Phoenix";
+const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: PHOENIX });
+/** "Emailed Dec 19 to jordan@… · viewed Dec 20 · accepted Dec 21 by Jordan Ellis (customer)" */
+function revisionFacts(r: Revision): string {
+  const out: string[] = [];
+  if (r.emailed_at) out.push(`emailed ${day(r.emailed_at)}${r.emailed_to ? ` to ${r.emailed_to}` : ""}`);
+  else if (r.sent_at) out.push(`sent ${day(r.sent_at)}`);
+  if (r.viewed_at) out.push(`viewed ${day(r.viewed_at)}`);
+  if (r.decided_at && (r.status === "approved" || r.status === "declined")) {
+    out.push(`${r.status === "approved" ? "accepted" : "declined"} ${day(r.decided_at)}${r.decided_by_name ? ` by ${r.decided_by_name}` : ""}`);
+  }
+  return out.join(" · ");
+}
 type JobEstimate = { number: number; ref: string; revisions: Revision[] };
 type Booking = { id: number; order_ref: string; booked_on: string; appointment_label: string; measured: boolean; cancelled: boolean;
   fee_cents: number; paid: boolean; credit_where: string | null; credit_until: string };
@@ -98,14 +113,20 @@ export function JobEstimatesPanel({ order }: { order: Order }) {
           <div className="flex flex-col gap-1.5">
             {estimates.map((e) => (
               <div key={e.number} className="flex flex-col gap-1" data-estimate={e.ref}>
-                {e.revisions.map((r) => (
-                  <Link key={r.ref} href={`/estimates/${r.ref}`} className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
-                    <span className="font-mono text-cream/85 w-[118px]">{r.ref}</span>
-                    <EstimateStatus status={r.status} />
-                    <span className="flex-1 text-cream/55 truncate">{r.estimate_date ? longDate(r.estimate_date) : ""}</span>
-                    <span className="tabular-nums text-cream/85">{money(r.total_cents)}</span>
-                  </Link>
-                ))}
+                {e.revisions.map((r) => {
+                  const facts = revisionFacts(r);
+                  return (
+                    <Link key={r.ref} href={`/estimates/${r.ref}`} className="flex flex-col gap-0.5 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
+                      <span className="flex items-center gap-2">
+                        <span className="font-mono text-cream/85 w-[118px]">{r.ref}</span>
+                        <EstimateStatus status={r.status} />
+                        <span className="flex-1 text-cream/55 truncate">{r.estimate_date ? longDate(r.estimate_date) : ""}</span>
+                        <span className="tabular-nums text-cream/85">{money(r.total_cents)}</span>
+                      </span>
+                      {facts && <span className="pl-[126px] text-[10.5px] text-cream/50 truncate" data-revision-facts>{facts}</span>}
+                    </Link>
+                  );
+                })}
               </div>
             ))}
           </div>

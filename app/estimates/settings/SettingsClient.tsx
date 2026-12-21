@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Estimate settings (2026-12-17, item 18; part 1a, reworked for part 1b --
- * SESSION-HANDOFF-2026-11-06.md §6.28 points 4 and 5; the mockup's pages 10 and
- * 11). Three tabs:
+ * Estimate settings (2026-12-17, item 18; part 1a, reworked for part 1b, and 1c
+ * -- SESSION-HANDOFF-2026-11-06.md §6.28 points 4 and 5, §6.33 point 2; the
+ * mockup's pages 10 and 11). Three tabs:
  *   - Promotions -- each offer: its discount (or the customer's trade tier),
- *     minimum qualifying cabinetry, eligible customers, qualifying brands,
+ *     minimum qualifying cabinetry, eligible customers, qualifying
+ *     manufacturers (each of the eight its own choice, 1c),
  *     dates, first-time customers only, combining, active, and the words it
  *     prints as; a sentence saying it; a Promotion preview of sample dollars;
  *     an Eligibility card written from the settings.
@@ -24,9 +25,9 @@ import { PageHeader } from "@/components/AppShell";
 import { PILL, PILL_MAIN, PILL_NEUTRAL, pillToggle } from "@/components/pill";
 import {
   CATEGORY_KINDS, CATEGORY_LABELS, blankDoc, newCategory, newFinish, newLine, newRoom, promotionTerms, settle,
-  type BrandGroup, type EstimateSettings, type Promotion, type TaxRate,
+  type EstimateSettings, type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
-import { BRAND_GROUPS } from "@/lib/estimateMakers";
+import { MAKERS } from "@/lib/estimateMakers";
 import { arizonaDateOf, arizonaToday, estimateTotals, longDate, minus, money, mulDivHalfUp, percentText, rateText, taxTreatmentWords } from "@/lib/estimateMath";
 import { MoneyInput, PercentInput } from "../inputs";
 import { Card, FIELD, LABEL } from "../ui";
@@ -147,7 +148,9 @@ function PreviewRow({ label, pct, cents, min }: { label: string; pct: number; ce
 function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: boolean; put: Put }) {
   const init = () => ({
     name: p?.name ?? "", label: p?.label ?? "", tier: p?.tier ?? false, percent_bp: p?.percent_bp ?? 500, minimum_cents: p?.minimum_cents ?? 0,
-    counts: p?.counts ?? "cabinets", customers: p?.customers ?? "all", eligible_lines: p?.eligible_lines ?? (["select", "jk", "hci"] as BrandGroup[]),
+    counts: p?.counts ?? "cabinets", customers: p?.customers ?? "all",
+    // A new offer: today's offers' manufacturers (Select, J&K, HCI and Waypoint).
+    eligible_makers: p?.eligible_makers ?? (["select", "jk", "hci", "waypoint"] as Maker[]),
     first_time_only: p?.first_time_only ?? false, combinable: p?.combinable ?? false,
     starts_on: p?.starts_on ?? "", ends_on: p?.ends_at ? arizonaDateOf(p.ends_at) : "", active: p?.active ?? true,
   });
@@ -174,13 +177,14 @@ function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: bool
             {WHO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select></label>
       </div>
-      <p className={LABEL}>Qualifying brands</p>
-      <div className="flex flex-wrap gap-4 mb-3 text-[13px] text-cream/85">
-        {BRAND_GROUPS.map((b) => (
-          <label key={b.key} className="flex items-center gap-1.5"><input type="checkbox" disabled={d} checked={v.eligible_lines.includes(b.key)}
-            onChange={(e) => setV({ ...v, eligible_lines: e.target.checked ? BRAND_GROUPS.map((x) => x.key).filter((k) => k === b.key || v.eligible_lines.includes(k)) : v.eligible_lines.filter((k) => k !== b.key) })} />{b.label}</label>
+      <p className={LABEL}>Qualifying manufacturers</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-1 text-[13px] text-cream/85" data-makers>
+        {MAKERS.map((m) => (
+          <label key={m.key} className="flex items-center gap-1.5"><input type="checkbox" disabled={d} checked={v.eligible_makers.includes(m.key)} aria-label={m.label}
+            onChange={(e) => setV({ ...v, eligible_makers: e.target.checked ? MAKERS.map((x) => x.key).filter((k) => k === m.key || v.eligible_makers.includes(k)) : v.eligible_makers.filter((k) => k !== m.key) })} />{m.label}</label>
         ))}
       </div>
+      <p className="text-[11.5px] text-cream/55 mb-3">Together toward one minimum, each item counted once.</p>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1.3fr] gap-3 mb-3 items-start">
         <label><span className={LABEL}>Start</span><input type="date" className={`${FIELD} w-full`} disabled={d} value={v.starts_on} aria-label="Start" onChange={(e) => setV({ ...v, starts_on: e.target.value })} /></label>
         <label><span className={LABEL}>End</span><input type="date" className={`${FIELD} w-full`} disabled={d} value={v.ends_on} aria-label="End" onChange={(e) => setV({ ...v, ends_on: e.target.value })} /></label>
@@ -200,9 +204,9 @@ function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: bool
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-3">
         <p className="text-[13.5px] font-medium text-cream flex-1" data-sentence>{sentence}</p>
-        {manager && <button type="button" className={PILL_MAIN} disabled={!v.name.trim() || v.eligible_lines.length === 0}
+        {manager && <button type="button" className={PILL_MAIN} disabled={!v.name.trim() || v.eligible_makers.length === 0}
           onClick={() => void put({ promotion: { ...(p ? { id: p.id } : {}), name: v.name.trim(), label: v.label.trim(), tier: v.tier, percent_bp: v.percent_bp,
-            minimum_cents: v.minimum_cents, counts: v.counts, customers: v.tier ? "trade" : v.customers, eligible_lines: v.eligible_lines, first_time_only: v.first_time_only,
+            minimum_cents: v.minimum_cents, counts: v.counts, customers: v.tier ? "trade" : v.customers, eligible_makers: v.eligible_makers, first_time_only: v.first_time_only,
             combinable: v.combinable, starts_on: v.starts_on || null, ends_on: v.ends_on || null, active: v.active } }, `${v.name.trim()} saved.`)}>
           <Check className="w-3.5 h-3.5" />Save promotion</button>}
       </div>
@@ -220,7 +224,7 @@ function sampleTotals(t: Pick<EstimateSettings, "taxable_categories" | "delivery
   const cat = (kind: "cabinets" | "hardware" | "molding", cents: number) => { const c = newCategory(kind); c.lines = [{ ...newLine(f.id), qty_h: 100, unit_cents: cents }]; return c; };
   d.rooms = [{ ...newRoom("Kitchen"), finishes: [f], categories: [cat("cabinets", 1248500), cat("hardware", 60800), cat("molding", 75800)] },
     { ...newRoom("Bathroom"), finishes: [f], categories: [cat("cabinets", 182000), cat("hardware", 7250)] }];
-  const first: Promotion = { id: 1, name: "First order", label: "First order", percent_bp: 500, tier: false, minimum_cents: 0, eligible_lines: ["select", "jk", "hci"], counts: "cabinets",
+  const first: Promotion = { id: 1, name: "First order", label: "First order", percent_bp: 500, tier: false, minimum_cents: 0, eligible_makers: ["select", "jk", "hci", "waypoint"], counts: "cabinets",
     customers: "all", first_time_only: false, combinable: false, starts_on: null, ends_at: null, active: true };
   d.discounts = { promotions: [{ ...promotionTerms(first), first_time_confirmed: true }], manual: null };
   d.delivery = { mode: "priced", cents: 35000 };

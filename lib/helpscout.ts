@@ -4,9 +4,10 @@
  * Every customer reply goes through Help Scout (Garrett, 2026-10-01), so each
  * claim the website sends becomes a conversation there -- after the OMS has
  * recorded it, never instead (lib/claimHelpScout.ts says why the order is that
- * way round) -- and, from 2026-11-24, each quote request (lib/quoteHelpScout.ts).
- * This file is the client: credentials, the calls, their errors, and the
- * format both senders write in.
+ * way round) -- and, from 2026-11-24, each quote request (lib/quoteHelpScout.ts),
+ * and from 2026-12-19 each estimate emailed and each customer's answer to one
+ * (lib/estimateSend.ts). This file is the client: credentials, the calls, their
+ * errors, and the format the senders write in.
  *
  * ⚠ CLIENT CREDENTIALS, from an app under Your Profile > My Apps, acting as the
  * Help Scout user who created it -- who must stay an active user, or every call
@@ -216,6 +217,143 @@ export async function addNote(id: number, text: string): Promise<void> {
 export async function setStatus(id: number, status: "active" | "pending" | "closed"): Promise<void> {
   const res = await call(`/conversations/${id}`, { method: "PATCH", json: { op: "replace", path: "/status", value: status } });
   if (!res.ok) await refused(res, "changing the status");
+}
+
+// ── Estimates (2026-12-19, item 18 part 1c; §6.33 points 5 and 6) ─────────────
+
+/** A Help Scout user: who a reply is from, who a conversation is assigned to. */
+export interface HelpScoutUser { id: number; firstName: string; lastName: string; email: string }
+
+const readUser = (u: { id?: unknown; firstName?: unknown; lastName?: unknown; email?: unknown }): HelpScoutUser =>
+  ({ id: Number(u.id), firstName: String(u.firstName ?? ""), lastName: String(u.lastName ?? ""), email: String(u.email ?? "") });
+
+/** Every user of the account (at most ten pages). */
+export async function listUsers(): Promise<HelpScoutUser[]> {
+  const out: HelpScoutUser[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const res = await call(`/users?page=${page}`);
+    if (!res.ok) await refused(res, "listing the users");
+    const body = (await res.json()) as { _embedded?: { users?: Array<Record<string, unknown>> }; page?: { totalPages?: unknown } };
+    out.push(...(body._embedded?.users ?? []).map(readUser));
+    if (page >= Number(body.page?.totalPages ?? 1)) break;
+  }
+  return out.filter((u) => Number.isInteger(u.id) && u.id > 0);
+}
+
+/** The user with exactly this email (any case), or null -- none, or more than one. */
+export async function userByEmail(email: string): Promise<HelpScoutUser | null> {
+  const want = email.trim().toLowerCase();
+  if (!want) return null;
+  const hits = (await listUsers()).filter((u) => u.email.trim().toLowerCase() === want);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** The conversation as an estimate's send reads it, or null when Help Scout has none. Follows a merge. */
+export interface ConversationDetail {
+  id: number; number: number; mailboxId: number; subject: string; status: string; threads: number; url: string | null;
+  customer: { id: number; email: string; first: string; last: string } | null;
+}
+export async function conversationDetail(id: number): Promise<ConversationDetail | null> {
+  const res = await call(`/conversations/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) await refused(res, "reading the conversation");
+  const b = (await res.json()) as {
+    id?: unknown; number?: unknown; mailboxId?: unknown; subject?: unknown; status?: unknown; threads?: unknown;
+    primaryCustomer?: { id?: unknown; email?: unknown; first?: unknown; last?: unknown } | null; _links?: { web?: { href?: unknown } };
+  };
+  const c = b.primaryCustomer;
+  const href = b._links?.web?.href;
+  return {
+    id: Number(b.id), number: Number(b.number), mailboxId: Number(b.mailboxId), subject: String(b.subject ?? ""), status: String(b.status ?? ""),
+    threads: Number(b.threads ?? 0), url: typeof href === "string" ? href : null,
+    customer: c && Number(c.id) > 0 ? { id: Number(c.id), email: String(c.email ?? ""), first: String(c.first ?? ""), last: String(c.last ?? "") } : null,
+  };
+}
+
+/** A conversation's threads, newest first (at most five pages): id, type, state and body. */
+export interface ThreadInfo { id: number; type: string; state: string; body: string }
+export async function threadsOf(conversationId: number): Promise<ThreadInfo[]> {
+  const out: ThreadInfo[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const res = await call(`/conversations/${conversationId}/threads?page=${page}`);
+    if (!res.ok) await refused(res, "listing the threads");
+    const b = (await res.json()) as { _embedded?: { threads?: Array<{ id?: unknown; type?: unknown; state?: unknown; body?: unknown }> }; page?: { totalPages?: unknown } };
+    out.push(...(b._embedded?.threads ?? []).map((t) => ({ id: Number(t.id), type: String(t.type ?? ""), state: String(t.state ?? ""), body: String(t.body ?? "") })));
+    if (page >= Number(b.page?.totalPages ?? 1)) break;
+  }
+  return out;
+}
+
+/** Every conversation of our inbox, any status, whose subject carries `ref` as a whole reference. */
+export async function findConversationsByRef(ref: string): Promise<Conversation[]> {
+  const query = encodeURIComponent(`(subject:"${ref}")`);
+  const res = await call(`/conversations?mailbox=${mailboxId()}&status=all&query=${query}`);
+  if (!res.ok) await refused(res, "to a search");
+  const body = (await res.json()) as { _embedded?: { conversations?: Array<{ id?: unknown; subject?: unknown; _links?: { web?: { href?: unknown } } }> } };
+  const whole = new RegExp(`(^|[^A-Za-z0-9-])${ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9A-Za-z-])`);
+  return (body._embedded?.conversations ?? [])
+    .filter((c) => typeof c.subject === "string" && whole.test(c.subject))
+    .map((c) => ({ id: Number(c.id), url: typeof c._links?.web?.href === "string" ? c._links.web.href as string : null }));
+}
+
+/** A file for a reply: its name and its bytes. */
+export interface ReplyFile { fileName: string; mimeType: string; bytes: Uint8Array }
+const attachment = (f: ReplyFile) => ({ fileName: f.fileName, mimeType: f.mimeType, data: Buffer.from(f.bytes).toString("base64") });
+
+/**
+ * POST /v2/conversations/{id}/reply -- Help Scout EMAILS it. From `userId`, to
+ * the conversation's customer, the conversation assigned to them and left as
+ * `status`. Returns the new thread's id (Resource-ID).
+ */
+export async function replyToConversation(conversationId: number, r: {
+  customerId: number; html: string; userId: number; cc: string[]; file: ReplyFile; status: "active" | "pending" | "closed";
+}): Promise<number> {
+  const res = await call(`/conversations/${conversationId}/reply`, { method: "POST", json: {
+    customer: { id: r.customerId }, text: r.html, user: r.userId, assignTo: r.userId, status: r.status,
+    ...(r.cc.length ? { cc: r.cc } : {}), attachments: [attachment(r.file)],
+  } });
+  if (res.status !== 201) await refused(res, "to the reply");
+  const id = Number(res.headers.get("Resource-ID"));
+  if (!Number.isInteger(id) || id <= 0) throw new HelpScoutError("Help Scout took the reply but sent no Resource-ID");
+  return id;
+}
+
+/**
+ * POST /v2/conversations with ONE REPLY THREAD -- Help Scout EMAILS it, a new
+ * conversation from `userId` to `to`, assigned to them, `status`.
+ */
+export async function startConversation(r: {
+  subject: string; to: string; name: string; html: string; userId: number; cc: string[]; file: ReplyFile; status: "active" | "pending" | "closed"; tags: string[];
+}): Promise<Conversation> {
+  return createConversation({
+    subject: r.subject, customer: { email: r.to, ...nameParts(r.name) }, mailboxId: mailboxId(), type: "email", status: r.status,
+    user: r.userId, assignTo: r.userId, tags: r.tags,
+    threads: [{ type: "reply", customer: { email: r.to }, text: r.html, ...(r.cc.length ? { cc: r.cc } : {}), attachments: [attachment(r.file)] }],
+  });
+}
+
+/**
+ * PATCH /v2/conversations/{id}/threads/{thread}: hide a thread (2026-12-19). A
+ * hidden thread is left out of the history quoted under later emails; the team
+ * still sees it. Needs an administrator's app, or thread editing allowed.
+ */
+export async function hideThread(conversationId: number, threadId: number): Promise<void> {
+  const res = await call(`/conversations/${conversationId}/threads/${threadId}`, { method: "PATCH", json: { op: "replace", path: "/hidden", value: true } });
+  if (!res.ok) await refused(res, "hiding the thread");
+}
+
+/** POST /v2/conversations/{id}/customer: a thread from the customer -- it reopens the conversation. Returns its id. */
+export async function addCustomerThread(conversationId: number, customerId: number, html: string): Promise<number> {
+  const res = await call(`/conversations/${conversationId}/customer`, { method: "POST", json: { customer: { id: customerId }, text: html } });
+  if (res.status !== 201) await refused(res, "adding the customer's message");
+  const id = Number(res.headers.get("Resource-ID"));
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+/** PATCH /v2/conversations/{id}: assign it to a user. */
+export async function assignConversation(id: number, userId: number): Promise<void> {
+  const res = await call(`/conversations/${id}`, { method: "PATCH", json: { op: "replace", path: "/assignTo", value: userId } });
+  if (!res.ok) await refused(res, "assigning the conversation");
 }
 
 /** For tests: forget the cached token. */

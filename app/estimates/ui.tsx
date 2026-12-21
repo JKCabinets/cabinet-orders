@@ -127,7 +127,8 @@ const PANEL: CSSProperties = {
   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10), 0 24px 60px rgba(0,0,0,0.55)",
 };
 
-export function Modal({ title, kicker, onClose, children, footer }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+/** `wide` (1c): the Send review -- the email beside its details, scrolling within the screen. */
+export function Modal({ title, kicker, onClose, children, footer, wide = false }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", esc);
@@ -137,7 +138,7 @@ export function Modal({ title, kicker, onClose, children, footer }: { title: str
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={OVERLAY} role="dialog" aria-modal="true" aria-label={title}
       data-estimate-dialog={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="rounded-panel w-full max-w-[600px] px-6 py-5" style={PANEL} data-dialog-panel>
+      <div className={`rounded-panel w-full ${wide ? "max-w-[1100px] max-h-[92vh] overflow-y-auto" : "max-w-[600px]"} px-6 py-5`} style={PANEL} data-dialog-panel>
         <div className="flex items-start justify-between mb-4">
           <div>
             {kicker && <p className={`${KICKER} mb-1`}>{kicker}</p>}

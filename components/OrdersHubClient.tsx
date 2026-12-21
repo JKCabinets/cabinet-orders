@@ -14,6 +14,9 @@ import { NewOrderModal } from "@/components/NewOrderModal";
 import { WarrantyClaimModal } from "@/components/WarrantyClaimModal";
 import { ClaimDrafts } from "@/components/ClaimDrafts";
 import { Search, CheckSquare, X, CalendarDays, Plus } from "lucide-react";
+import { arizonaToday } from "@/lib/dates";
+import { CHIP, ESTIMATE_FILTERS, passesEstimateFilter, type EstimateFilter } from "@/lib/estimateStanding";
+import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
 
 /**
  * The hub for a Shopify order type — cabinets, hardware, samples.
@@ -32,6 +35,13 @@ import { Search, CheckSquare, X, CalendarDays, Plus } from "lucide-react";
  * SamplesClient already IS this component written a second time. A
  * cabinets-only hub would have made three copies of one table -- the drift this
  * codebase keeps producing. /samples can adopt this in a one-line change.
+ *
+ * ⚠ CUSTOM JOBS: THE ESTIMATE (2026-12-19, item 18 part 1c; §6.33 point 8).
+ * The stages stay manual; each job shows its estimate as a colour-coded chip
+ * with its number, and a second row of pills filters by it -- No estimate,
+ * Draft, Awaiting reply (sent or viewed), Viewed, Changes requested, Accepted,
+ * Declined or expired -- by the estimate the chip shows (lib/estimateStanding).
+ * Both for those with Estimates access only; anyone else sees the list as before.
  */
 
 const TYPE_COPY: Record<OrderType, { eyebrow: string; title: string; accent: string }> = {
@@ -75,6 +85,11 @@ export function OrdersHubClient({
 }) {
   const { allOrders } = useStore();
   const [activeStage, setActiveStage] = useState<string>(initialStage ?? ALL);
+  const [estimateFilter, setEstimateFilter] = useState<EstimateFilter>("all");
+  // The estimate's chip, column and filter: Estimates access only (§6.33 point 8).
+  const estimatesAccess = useEstimatesAccess();
+  const showEstimates = type === "custom" && !!estimatesAccess;
+  const today = arizonaToday();
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   // ⚠ WIDENS WITH THE MODAL. The hub is the component BETWEEN the table that
@@ -99,9 +114,17 @@ export function OrdersHubClient({
     return c;
   }, [rows, stages]);
 
+  const estimateCounts = useMemo(() => {
+    const c = {} as Record<EstimateFilter, number>;
+    const base = activeStage === ALL ? rows : rows.filter((o) => o.stage === activeStage);
+    for (const f of ESTIMATE_FILTERS) c[f.key] = base.filter((o) => passesEstimateFilter(o.estimate_standing, f.key, today)).length;
+    return c;
+  }, [rows, activeStage, today]);
+
   const filtered = useMemo(() => {
     let list = rows;
     if (activeStage !== ALL) list = list.filter((o) => o.stage === activeStage);
+    if (showEstimates && estimateFilter !== "all") list = list.filter((o) => passesEstimateFilter(o.estimate_standing, estimateFilter, today));
     if (search) {
       const q = search.toLowerCase();
       list = list.filter((o) =>
@@ -110,7 +133,7 @@ export function OrdersHubClient({
         (o.sku ?? "").toLowerCase().includes(q));
     }
     return list;
-  }, [rows, activeStage, search]);
+  }, [rows, activeStage, search, showEstimates, estimateFilter, today]);
 
   function toggleSelectMode() {
     setSelectMode((v) => { if (v) setSelectedIds(new Set()); return !v; });
@@ -214,6 +237,24 @@ export function OrdersHubClient({
         ))}
       </div>
 
+      {showEstimates && (
+        <div className="px-6 lg:px-8 pb-3 flex gap-1.5 flex-wrap items-center" role="group" aria-label="Estimate" data-estimate-filter>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-cream/45 mr-1">Estimate</span>
+          {ESTIMATE_FILTERS.map((f) => {
+            const dot = f.key === "draft" ? CHIP.draft.dot : f.key === "awaiting" ? CHIP.sent.dot : f.key === "viewed" ? CHIP.viewed.dot
+              : f.key === "changes" ? CHIP.changes.dot : f.key === "accepted" ? CHIP.accepted.dot : f.key === "closed" ? CHIP.closed.dot : null;
+            return (
+              <button key={f.key} onClick={() => setEstimateFilter(f.key)} aria-pressed={estimateFilter === f.key} data-filter={f.key}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] tracking-wide transition-all ${
+                  estimateFilter === f.key ? "bg-cream/12 border border-cream/30 text-cream" : "bg-white/4 border border-cream/15 text-cream/65 hover:bg-white/8"}`}>
+                {dot && <span className="w-1.5 h-1.5 rounded-full" style={{ background: dot }} />}
+                {f.label} <span className="opacity-65 ml-0.5">{estimateCounts[f.key] ?? 0}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="px-6 lg:px-8 pb-4">
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cream/40" />
@@ -255,6 +296,7 @@ export function OrdersHubClient({
             selectMode={selectMode}
             selectedIds={selectedIds}
             onToggleSelect={toggleSelection}
+            estimateColumn={showEstimates}
           />
         )}
       </div>

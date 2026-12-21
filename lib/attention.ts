@@ -4,6 +4,7 @@ import { dueShipChecks } from "@/lib/shipDates";
 import { formatMDY } from "@/lib/dates";
 import { slaRuleFor, slaTier, slaAgeHours, hoursInStage, formatStageAge } from "@/lib/sla";
 import { requirementsFor, type RequirementEnrichment } from "@/lib/requirements";
+import { followupOpen, followupText } from "@/lib/estimateStanding";
 
 /**
  * WHY a row needs someone — one derivation, read by everything.
@@ -50,7 +51,10 @@ export type AttentionKind =
   | "ack_missing"
   | "receipt_missing"
   // "Still on schedule?" (2026-11-02, feature 9 phase 1): lib/shipDates.
-  | "ship_check";
+  | "ship_check"
+  // A custom job's estimate was accepted: review it and move it on (2026-12-19,
+  // item 18 part 1c). Its owner's -- the database claims an unclaimed job.
+  | "estimate_accepted";
 
 export interface AttentionReason {
   kind: AttentionKind;
@@ -289,6 +293,21 @@ export function attentionFor(
       detail: c.scope === "vendor"
         ? `${c.vendor} ships ${formatMDY(c.date)}`
         : `${c.sku} (backordered) ready ${formatMDY(c.date)}`,
+    });
+  }
+
+  // ── An accepted estimate to review (2026-12-19, item 18 part 1c) ───────
+  // ⚠ ROW-ONLY: orders.estimate_followup, written by the database when an
+  // estimate of this job is accepted (online or by hand), closed by Done on the
+  // job or by any stage move (§6.33 point 8). The job's owner's -- an unclaimed
+  // job was claimed for the estimate's sender at that moment.
+  if (order.type === "custom" && followupOpen(order.estimate_followup)) {
+    const f = order.estimate_followup;
+    reasons.push({
+      kind: "estimate_accepted",
+      severity: "high",
+      label: followupText(f),
+      detail: `Accepted ${f.by === "customer" ? "online " : ""}by ${f.name}`,
     });
   }
 

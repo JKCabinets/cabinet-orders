@@ -1,23 +1,31 @@
 /**
- * ⚠ BEFORE SENDING (2026-12-17, item 18 part 1b; SESSION-HANDOFF-2026-11-06.md
- * §6.28 point 9). ONE list for the builder's card and the server's refusal:
+ * ⚠ BEFORE SENDING (2026-12-17, item 18 part 1b; revised for part 1c --
+ * SESSION-HANDOFF-2026-11-06.md §6.28 point 9 and §6.33 points 1 and 4). ONE
+ * list for the builder's card and the server's refusal:
  *
  *   required  holds Send and Mark as sent -- the customer's name (and, to Send,
- *             the email); Prepared by; a priced room, every room named; a tax
- *             rate, or tax exempt with its reason; no "Waypoint" in customer
- *             text; a total not below $0.00;
+ *             the email); a custom quote linked (1c: every sent estimate belongs
+ *             to a project); Prepared by; a priced room, every room named; a tax
+ *             rate, or tax exempt with its reason; a total not below $0.00;
  *   info      never holds -- delivery pending; an offer or the credit chosen but
  *             not applying; a room with no finish; a line with no price;
  *   ok        done, said plainly ("Customer details", "Tax rate selected").
  *
  * Each item names the field it is about (`target`), so the builder opens it.
+ *
+ * 1b's "Waypoint" item is gone (§6.33 point 1): what is chosen is what prints.
  */
 import { categoryCents, lineCents, money, roomCents, type EstimateTotals } from "@/lib/estimateMath";
-import { categoryName, waypointTexts, type EstimateDoc } from "@/lib/estimateDoc";
+import { categoryName, type EstimateDoc } from "@/lib/estimateDoc";
 
 export type CheckItem = { key: string; level: "required" | "info" | "ok"; text: string; target: string };
 
-export function beforeSending(doc: EstimateDoc, t: EstimateTotals, forSend: boolean): CheckItem[] {
+/**
+ * `forSend`: emailing (the email is needed too). `linked`: the estimate is on a
+ * custom quote -- the estimate's own, not the document's, so the caller says.
+ */
+export function beforeSending(doc: EstimateDoc, t: EstimateTotals, opts: { forSend: boolean; linked: boolean }): CheckItem[] {
+  const { forSend, linked } = opts;
   const out: CheckItem[] = [];
   const add = (key: string, level: CheckItem["level"], text: string, target: string) => out.push({ key, level, text, target });
   const c = doc.customer;
@@ -25,6 +33,9 @@ export function beforeSending(doc: EstimateDoc, t: EstimateTotals, forSend: bool
   if (!c.name.trim()) add("customer", "required", "Add customer details", "customer");
   else if (forSend && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) add("customer", "required", "Add the customer's email to send", "customer.email");
   else add("customer", "ok", "Customer details", "customer");
+
+  if (!linked) add("job", "required", "Link to a custom quote", "job");
+  else add("job", "ok", "Custom quote linked", "job");
 
   if (!doc.prepared_by.name.trim()) add("prepared_by", "required", "Choose who prepared it", "prepared_by");
   else add("prepared_by", "ok", "Preparer selected", "prepared_by");
@@ -35,11 +46,6 @@ export function beforeSending(doc: EstimateDoc, t: EstimateTotals, forSend: bool
     const unnamed = doc.rooms.findIndex((r) => !r.name.trim() && roomCents(r) > 0);
     if (unnamed >= 0) add("rooms", "required", `Name room ${unnamed + 1}`, `room.${doc.rooms[unnamed].id}`);
     else add("rooms", "ok", "Rooms and prices", "rooms");
-  }
-
-  const waypoint = waypointTexts(doc);
-  if (waypoint.length) {
-    add("waypoint", "required", `"Waypoint" is in ${waypoint[0].where}${waypoint.length > 1 ? ` and ${waypoint.length - 1} more` : ""} — customer documents say Select Cabinets`, waypoint[0].field);
   }
 
   if (doc.tax.exempt) {
