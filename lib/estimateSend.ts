@@ -96,14 +96,23 @@ async function readSend(id: number): Promise<SendRow | null> {
   return (data as SendRow | null) ?? null;
 }
 
-/** The email's thread, if an earlier attempt sent it: its link in a reply of the conversation(s) it could be in. */
+/**
+ * ⚠ A SENT EMAIL IS LISTED AS A "message" (2026-12-21, found live): Help Scout
+ * CREATES a user's email with the thread type "reply" but LISTS it as
+ * "message" (Mailbox API 2.0, List Threads). Reading "reply" here found nothing,
+ * so a new conversation's email was reported "Not emailed" and its retry would
+ * have sent it again. Both names are taken.
+ */
+const isEmailThread = (t: { type: string }) => t.type === "message" || t.type === "reply";
+
+/** The email's thread, if an earlier attempt sent it: its link in an email of the conversation(s) it could be in. */
 async function sentBefore(s: SendRow, token: string): Promise<{ conversation: number; url: string | null; thread: number } | null> {
   const candidates: { id: number; url: string | null }[] = s.conversation_id
     ? [{ id: s.conversation_id, url: s.conversation_url }]
     : await findConversationsByRef(estimateRef(s.number, s.revision));
   for (const c of candidates.slice(0, 5)) {
     const threads = await threadsOf(c.id);
-    const hit = threads.find((t) => t.type === "reply" && t.body.includes(token));
+    const hit = threads.find((t) => isEmailThread(t) && t.body.includes(token));
     if (hit) return { conversation: c.id, url: c.url, thread: hit.id };
   }
   return null;
@@ -161,6 +170,16 @@ async function deliverOne(s: SendRow): Promise<DeliverResult> {
       if (found) return await recordSent(s, found.conversation, found.url, found.thread);
     }
 
+    // ⚠ A CONVERSATION THIS EMAIL STARTED IS NEVER REPLIED INTO (2026-12-21):
+    // Help Scout emailed it when the conversation was made, so a reply there
+    // would be the same email twice. Its one email is recorded; none, or more
+    // than one without this email's link, is left for a person -- nothing sent.
+    if (s.new_conversation && s.conversation_id) {
+      const own = (await threadsOf(s.conversation_id)).filter(isEmailThread);
+      if (own.length === 1) return await recordSent(s, s.conversation_id, s.conversation_url ?? convUrl(s.conversation_id), own[0].id);
+      throw new Error(`conversation ${s.conversation_id} was started by this email, but ${own.length ? `${own.length} emails there and none carries its link` : "no email is there"}; nothing sent again -- check it in Help Scout`);
+    }
+
     if (s.conversation_id) {
       const conv = await conversationDetail(s.conversation_id);
       if (!conv) throw new Error(`Help Scout has no conversation ${s.conversation_id}`);
@@ -173,7 +192,7 @@ async function deliverOne(s: SendRow): Promise<DeliverResult> {
     started = await startConversation({ subject: s.subject, to: s.to_email, name: rev.customer_name ?? "", html, userId: s.hs_user_id,
       cc: s.cc ?? [], file: pdf, status: "pending", tags: [] });
     const threads = await threadsOf(started.id);
-    const reply = threads.find((t) => t.type === "reply" && t.body.includes(token)) ?? threads.find((t) => t.type === "reply");
+    const reply = threads.find((t) => isEmailThread(t) && t.body.includes(token)) ?? threads.find(isEmailThread);
     if (!reply) throw new Error(`conversation ${started.id} was started but its email thread was not found`);
     return await recordSent(s, started.id, started.url ?? convUrl(started.id), reply.id);
   } catch (e) {
