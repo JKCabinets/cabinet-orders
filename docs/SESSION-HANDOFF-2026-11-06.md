@@ -5,7 +5,7 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-12-18** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
+2026-12-21** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
@@ -22,42 +22,51 @@ changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32);
 then 1c — sending, the customer's answer and a custom job's estimate status,
 with Garrett's workflow note and a draft test in Help Scout — designed and
 decided (§6.33). On 2026-12-19: 1c built, migrated, deployed and LIVE, with
-Garrett's DNS record for `estimates.jkcabinets2you.com` (§6.34).
+Garrett's DNS record for `estimates.jkcabinets2you.com` (§6.34). On
+2026-12-21: the live test — sent, viewed, a question, accepted — and one
+fault found in it, held, fixed, deployed and LIVE (§6.35); then Garrett's
+look: part 1d, designed with his adjustments, three calls his before the
+build (§6.36).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo41.tar.gz HEAD && cd ~ && sha256sum repo41.tar.gz > repo41_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo42.tar.gz HEAD && cd ~ && sha256sum repo42.tar.gz > repo42_tar_gz.sha256
    ```
-2. **Upload** `repo41.tar.gz`, `repo41_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-19.tar.gz` with its
-   `harness-2026-12-19_tar_gz.sha256` (handed over together, 2026-12-19) —
+2. **Upload** `repo42.tar.gz`, `repo42_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-21b.tar.gz` with its
+   `harness-2026-12-21b_tar_gz.sha256` (handed over together, 2026-12-21) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
-   1b's, its four changes' and part 1c's files (§6.13, §6.15, §6.17, §6.19,
-   §6.21, §6.26, §6.27, §6.29, §6.30, §6.32, §6.34). Check both hashes — by VALUE: an upload
+   1b's, its four changes', part 1c's and its live-test fix's files (§6.13,
+   §6.15, §6.17, §6.19, §6.21, §6.26, §6.27, §6.29, §6.30, §6.32, §6.34,
+   §6.35). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1c live (2026-12-19)"*, `HEAD~1` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~2` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~3` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~4` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~5` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~6` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~7` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~8` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~9` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~10`
+item 18 part 1c's live test and fix; part 1d designed (2026-12-21)"*,
+`HEAD~1` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~2` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~3` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~4` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~5` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~6` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~7` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~8` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~9` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~10` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~11` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~12`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~11` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~13` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~1`, part 1c** (§6.34); against this docs `HEAD` the
-image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
+running image is `HEAD~1` `e3e57a2`, part 1c with its fix** (§6.35); against
+this docs `HEAD` the image check reads MISMATCH until the next deploy, by
+design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
@@ -293,7 +302,9 @@ being added is how 16.4.0's critical advisories were found.
      Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
      LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
      (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
-     deployed and LIVE 2026-12-19 (§6.34); 19 (measuring
+     deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
+     2026-12-21 (§6.35), 1d designed (§6.36) — Garrett's three calls, then
+     to build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -352,8 +363,17 @@ being added is how 16.4.0's critical advisories were found.
      customer's Accept and questions on `estimates.jkcabinets2you.com`, a
      custom job's estimate status, promotions by manufacturer, Waypoint
      printed as chosen — designed and decided (§6.33); ✅ **built, migrated,
-     deployed and LIVE 2026-12-19 (§6.34)**, after Garrett's DNS record. Next:
-     the live test to his own conversation, with his OK.
+     deployed and LIVE 2026-12-19 (§6.34)**, after Garrett's DNS record. ✅
+     **The live test, 2026-12-21:** sent, viewed, a question, accepted on his
+     phone — and one fault found (an email Help Scout sent, shown "Not
+     emailed"; its retry would have sent it twice), held, fixed, deployed and
+     LIVE (§6.35). **1d** — the estimate shown whole on the customer's page
+     and no longer in the email, acceptance on a confirmation screen with
+     its full record, links that expire and can be revoked, the Estimates
+     page showing what the customer has, revisions and order integrity, the
+     complete timeline — designed with Garrett's adjustments (§6.36). ⚠
+     **Next: his three calls (P — the PDF; T — the acceptance wording; S —
+     the phases), then the build; no code before them.**
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -524,7 +544,8 @@ design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
 18 part 1a as built and live (§6.27), item 18 revised and decided (§6.28),
 Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30),
 Garrett's four changes to it, designed (§6.31), and as built and live
-(§6.32), and part 1c, designed and decided (§6.33).
+(§6.32), part 1c, designed and decided (§6.33) and as built and live
+(§6.34), its live test and fix (§6.35), and part 1d's design (§6.36).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -4077,3 +4098,508 @@ migration pasted in Supabase (Run without RLS) before the deploy chain.
 - **A built server can read the sandbox's database** through a small
   PostgREST stand-in (`hx/postgrest_shim.mjs`), so a server-rendered page is
   proven in Chrome on real rows, not a sandbox-only page.
+
+### 6.35 Item 18, part 1c — the live test, and a sent email found as Help Scout lists it: AS BUILT, deployed, LIVE (2026-12-21)
+
+- **The live test** (§6.34's next step; Garrett: *"Your good to test"*), in
+  the OMS as Garrett, 2026-12-21: **JK-EST-1003** — a blank estimate filled
+  with JK-EST-1001's rooms for his own address `battles7@yahoo.com` (trade
+  10%, $6,812.06) — **Create custom quote** made `CST-1797878792388`; the
+  Review read as designed (a new conversation, the sender matched to Help
+  Scout user 953120, one page); **Send** at 11:46.
+- ⚠ **Found: the email went out, and the OMS said "Not emailed".** Help
+  Scout made conversation **#92** (`3551474668`) with the email (thread
+  `10861745258`, the PDF attached, Pending, assigned). The OMS recorded
+  *"conversation 3551474668 was started but its email thread was not found"*
+  and offered Retry. **The cause:** Help Scout MAKES a user's email as a
+  thread of type `reply` and LISTS it as type `message` (Mailbox API 2.0,
+  List Threads: `beaconchat, chat, customer, forwardchild, forwardparent,
+  lineitem, message, note, phone` — no `reply`); `lib/estimateSend` looked
+  for `reply`. ⚠ **A retry — the Retry pill, or the 15-minute
+  `helpscout-sync` — would have REPLIED into that conversation: the same
+  email twice.** A reply into a quote's own conversation was not affected
+  (its thread id comes back with the reply).
+- **Held first.** Garrett ran one command on the box (given whole) setting
+  that email's lease to 2026-12-23, so neither Retry nor the sync could take
+  it: *"200 email 1: pending, attempts 1, held until 2026-12-23T19:00:00+00:00,
+  conversation 3551474668"*.
+- **Why the 1c proof missed it:** the Help Scout stand-in
+  (`tests/hs_est_standin.ts`) listed a thread by the type it was made with —
+  the same reading of the documentation as the code's. It now lists a `reply`
+  as `message`, as Help Scout does; with that, 1c's own routes test fails 10
+  of 81 on the deployed code, in the live test's words, and its retry sends
+  twice.
+- **The fix** (`patch_item18_1c_email_thread_fix_2026-12-21.py`, sha256
+  `83f79c68…`; two files): `lib/estimateSend` — a sent email is a thread of
+  type `message` or `reply`; and ⚠ **a conversation an email STARTED is never
+  replied into by that email's retry**: its one email there is recorded;
+  none there, or several and none carrying its link, is left "Not emailed"
+  with the reason for a person — nothing is sent again, and after four
+  attempts the sync names it. OMS-STATE's "Estimates — part 1c" says so.
+- **The proof** (`proof_1c_fix.txt`, none failed; the control the box's tree
+  at `17aac11`): 1c's routes test with the corrected stand-in — the deployed
+  code failing as live, the fix passing all 81; the fix's own test
+  (`est1c_hotfix.ts`: the live state recreated, held — the sync and Retry
+  leaving it — released and recorded by its link; its link rewritten: the
+  conversation's one email recorded; no email there, or two without its
+  link: nothing sent, the reason kept, the alarm), the deployed code failing
+  7 of its 9; the screens and the pure parts on both trees; four faults
+  planted in the fix, each caught; the typecheck, an error planted in the
+  changed file caught; the patch (check, apply, again, a changed file); the
+  chain on a stand-in box IN THE LIVE TEST'S STATE, made by the deployed code
+  (`proof_chain_fix.txt`, cases A–H).
+- **The chain** (Garrett's, one command): the pins (the 20 files it changes
+  and relies on); ⚠ **the hold still in place, and Help Scout asked to list
+  #92 — one email, typed `message`, carrying the estimate's link (the cause
+  confirmed on the real account, read only)**; the patch; `npx next typegen`
+  then `npx tsc --noEmit`; the image built; committed and pushed; deployed;
+  then the hold released, `helpscout-sync` run once, and the email checked:
+  recorded Sent as #92's one email.
+- **Deployed and LIVE:** `e3e57a2` *"Item 18 part 1c: a sent email found as
+  Help Scout lists it (2026-12-21)"*. The chain's last lines: *"JK-EST-1003
+  email 1: sent, attempts 2, thread 10861745258 | Help Scout #92: 1 email(s):
+  10861745258"* — *"RECORDED SENT AS ITS ONE EMAIL -- NOTHING SENT TWICE"*.
+- **The rest of the live test** (Garrett, on his phone, the same day), each
+  as designed: the email in Yahoo; the page **Viewed** at 12:15; a question
+  ("Test") — in #92 as the customer's own message, the conversation
+  reopened; **Accept** at 12:16 — the original Accepted, the follow-up on
+  `CST-1797878792388` (claimed for him), Help Scout's note, the conversation
+  assigned to him. The Teams card was not confirmed here.
+- **Left on production:** the test estimate JK-EST-1003 (accepted) and its
+  custom quote; **a draft R1 of it**, made at 12:06 by a session of
+  Garrett's, not by the test (Revise sits in the banner above Retry) —
+  harmless, his to delete or keep; #91's old draft from the 2026-12-18 draft
+  test, untouched.
+- **The harness** (`harness-2026-12-21.tar.gz`, its sha256 in
+  `harness-2026-12-21_tar_gz.sha256`, handed over together):
+  `prove_1c_fix.py`, `tests/est1c_hotfix.ts`, the corrected stand-in,
+  `chain_1c_fix/` — superseded the same day by `harness-2026-12-21b.tar.gz`,
+  which adds §6.36's design chain.
+- **Garrett's look, after the test** — two asks, and one thing found on the
+  OMS side; all three are §6.36: *"the estimate should fully show when you
+  select accept estimate"*; *"go away from the email carrying the estimate
+  … only be viewable and downloadable on the site … This would avoid
+  customers getting scams"*; and *"It shows its been viewed but only in the
+  bottom small activity section. It just shows draft as status."*
+
+**The 2026-12-21 lessons (item 18, part 1c's live test):**
+- **A stand-in written from the same reading of the documentation as the
+  code shares the code's mistakes.** Where an API's create and its list name
+  a thing differently, the stand-in must too: check List against Create.
+- **Hold first, then diagnose**: one command took the email out of every
+  retry's reach before the cause was known.
+- **A chain can confirm a cause on the real service before it changes
+  anything** (read only), and finish the repair after the deploy.
+- **A proof that never revises a sent estimate never sees what a draft
+  covers** — §6.36's findings 1 to 3 were in 1b and 1c, unseen.
+
+### 6.36 Item 18, part 1d — the estimate on the site, not in the email; what was quoted, approved and ordered: the design, with Garrett's adjustments (2026-12-21)
+
+⚠ **Supersedes §6.33 where they differ** — the email's attachment and total
+(point 5), the customer's page and Accept (point 6), the list's status
+(point 7). ⚠ **THREE CALLS ARE GARRETT'S BEFORE THE BUILD** — marked **CALL
+P** (the PDF), **CALL T** (the acceptance wording), **CALL S** (the phases).
+No code before his answers.
+
+**Garrett, 2026-12-21**, after the live test (§6.35): the estimate shown in
+full on the site; the email no longer carrying it. To the design's
+questions: **1A** — the email carries no amounts; **2A** — the security line
+as written; **3A** — nothing personal on the page, the page opening straight
+from the email. Then, *"with a few adjustments before we finalize the
+design"*:
+- **Customer experience and security:** *"Keep one-tap viewing from the
+  email. Display the customer's first name and last initial instead of their
+  full name. Keep the PDF verification, failed-attempt protection and 90-day
+  link expiration. Add the ability to manually revoke a link in case an
+  estimate is sent to the wrong person. Keep link expiration separate from
+  estimate validity. We may want a customer to be able to view an estimate
+  after their quoted pricing has expired. Leave email OTP for a future
+  improvement."* And: *"explore whether the customer-facing PDF actually
+  needs all their personal information. If it doesn't, we could simplify
+  that experience considerably."*
+- **Revisions and order integrity** (*"particularly important to me since
+  estimates are tied directly to our OMS"*): *"Every sent revision should be
+  an immutable snapshot, including pricing, line items, customer information
+  and terms. Creating a draft should never affect an existing sent or
+  accepted revision. Sending a newer revision should prevent acceptance of
+  an older, unaccepted revision. If an estimate has already been accepted, a
+  subsequent revision should be treated as a proposed change requiring new
+  approval. The previously accepted scope should remain intact until then.
+  Orders should always reference the exact revision that was accepted.
+  Prevent duplicate order creation from repeated acceptance attempts."*
+- **The draft banner** with the price difference: *"Original accepted Dec 21
+  by Garrett Battles for $2,450.00. R1 is an unsent draft totaling $2,675.00
+  (+$225.00)."*
+- **Customer acceptance:** *"a deliberate action with a clear confirmation
+  screen showing the revision, total, scope and applicable terms. Have the
+  customer enter their full name and explicitly confirm acceptance. Record
+  the acceptance timestamp, name, exact revision, amount and terms … If
+  acceptance automatically initiates an order or authorizes work, let's also
+  evaluate whether additional verification is appropriate at that point."*
+- **Activity history:** *"a complete activity timeline for each estimate
+  covering creation, revisions, sending, viewing, acceptance, expiration and
+  conversion to an order. Make sure automated email security scanners don't
+  incorrectly trigger meaningful customer-viewed events."*
+- *"as frictionless as possible for the customer while maintaining a
+  reliable history internally of exactly what was quoted, what was approved
+  and what became an order … Flag anything that materially increases
+  complexity or would make more sense as a second phase before we build."*
+
+**What the live code does today** (read whole for this design; the files are
+listed below) — against each rule he set:
+1. ⚠ **A draft revision covers the sent one on the Estimates page.** The
+   list shows each estimate's NEWEST revision (`api/estimates`), so JK-EST-1003
+   — viewed and accepted — reads "JK-EST-1003-R1 · Draft".
+2. ⚠ **The original cannot be opened once a revision exists.** A reference
+   without "-R" resolves to the newest revision (`[ref]/route.ts`, the PDF,
+   Send and lease routes: `revision > 0 ? revision : null`), so the
+   "Original" pill, the job's chip and Teams' link all open R1.
+3. ⚠ **A draft blocks staff's decisions on the sent revision.** Mark
+   accepted, Mark declined and Back to sent are refused while any later
+   revision exists, a draft included (`estimate_decide`: `not_latest`); so is
+   Archive (`estimate_archive`: `draft`). The customer's page and Accept are
+   NOT affected by a draft (they read the latest issued revision), nor is
+   the job's chip.
+4. ⚠ **After acceptance, a later revision SENT becomes the estimate's
+   current one everywhere**: the job's chip turns to "Estimate sent" (the
+   standing is by the latest sent revision), the customer's link shows it,
+   and accepting it leaves two accepted revisions, the follow-up rewritten.
+   The accepted scope is covered, not kept.
+5. **A sent revision is already frozen by the database** (1b's trigger,
+   whoever writes): its document — every line, price, the customer's
+   details, each offer's terms as applied, the tax treatment, the credit —
+   its totals, its kept PDF's path and sha256, who sent it and when. Only its
+   decision moves (sent, accepted, declined). It is never deleted. ⚠ **Not
+   protected:** the trail (`estimate_events`), the customer's answers and
+   views — nothing writes them twice, but nothing refuses a change.
+6. **Accept takes only the current revision** (an older link's Accept
+   answers "superseded" and shows the current one); **twice is the same
+   answer** — one record, one follow-up, one note, one Teams card; the
+   estimate's row is locked, so two taps at once are one acceptance.
+   Recorded: the time, the name typed, the revision, the device, the address
+   it came from, the link. NOT recorded: the amount, the terms shown, the
+   kept PDF's hash.
+7. **Acceptance creates no order and authorizes nothing**: it opens the
+   follow-up on the custom quote; stages stay manual (§6.33 point 8);
+   "Converted to Order" is later, as decided (§6.24 point 7).
+8. **Viewed** counts only from the page's own script after three visible
+   seconds, known scanners' agents left out; the link's fetch never counts.
+9. **The PDF prints the customer's name, address, email and phone.**
+
+**The design:**
+1. **The customer's page shows the whole estimate** (one tap from the email,
+   no sign-in, no check): the number and revision, *"Prepared for Garrett
+   B."* — ⚠ **first name and last initial, everywhere on the page**; never
+   the address, email or phone — Valid through and the total; **Accept
+   estimate**, **Download PDF**, **Ask a question or request changes**; then
+   the estimate itself, in the format its PDF was made in (Category summary,
+   Room totals or Itemized): the cabinet selections, each room, the scope
+   and the customer note, every total line (subtotal, offers, delivery,
+   estimated tax, the measuring credit, the total), Your next step, Valid
+   through and Issued, *"This is an estimate, not a contract or purchase
+   order."* Laid out for a phone: rooms as cards, Itemized rows wrapping. An
+   item's price is never shown where the PDF does not print it.
+   - ⚠ **The page and the PDF cannot disagree**: what the PDF prints moves
+     into one pure model (`lib/estimateView`) that the PDF and the page both
+     draw. The proof: every stored document in all three formats — the PDF's
+     text and page images the same as today's (not its bytes: a PDF carries
+     its making time), and the page's words and figures the PDF's.
+   - **A link's states**, as now: the current revision shown; an earlier
+     revision's link says which it replaces; expired pricing — no Accept,
+     *"Request updated pricing"* (the estimate still shown: a link's life
+     is not the pricing's, point 5); accepted; declined.
+2. **Acceptance, deliberate.** **Accept estimate** — at the top (it goes to
+   the foot of the estimate) and after the estimate — opens a confirmation
+   screen: the revision (*"JK-EST-1003-R1"*), the total, Valid through, **the
+   scope** (each room with its selections and total; Includes and Excludes),
+   and **the terms** (below). The customer types their **full name** (first
+   and last) and ticks *"I accept JK-EST-1003-R1 for $6,812.06"*; then
+   **Accept estimate**. Nothing is accepted by opening a link: every change
+   is a POST from that screen.
+   - **Recorded, never changed** (the acceptance record): the time (the
+     database's clock), the name typed, the estimate and exact revision, the
+     amount, Valid through, the kept PDF's sha256 (the exact document), the
+     terms' version and words as shown, the link it came through (so the
+     address it was emailed to), the device and the network address. Shown
+     to staff on the estimate and in the job's Estimates section; a typed
+     name that differs from the estimate's customer is marked, not refused
+     (a spouse may accept).
+   - **After:** *"Accepted Dec 21, 2026 at 12:16 PM by Garrett B."*, what
+     happens next, Download PDF.
+   - ⚠ **CALL T — the terms' words** (version 1; fixed in the code, each
+     change a new version; Garrett's, or his attorney's, to settle — this is
+     wording, not legal advice): *"By accepting, I confirm I would like to
+     move forward with this estimate as shown, including its scope and
+     exclusions. I understand it is an estimate, not a contract or purchase
+     order: the final layout and measurements are confirmed with me before
+     the order is placed; the price can change if the design, measurements
+     or selections change; sales tax is final on the purchase order or
+     contract; and the contract and payment are handled separately."*
+   - **More verification at acceptance — evaluated, not added now.**
+     Acceptance starts no order, takes no payment and authorizes no work (it
+     opens the team's follow-up; the contract and payment are separate), so
+     the typed name, the explicit confirmation, a link emailed to the
+     customer's own address and the recorded device are in proportion. ⚠
+     **The day acceptance starts an order, takes a deposit or authorizes
+     work, it needs the emailed one-time code first** (phase 2, with point
+     11's list).
+3. **The email carries no estimate**: no attachment, no "Attached:" line, ⚠
+   **no amount anywhere** (1A). It keeps the number, the rooms in words,
+   Valid through and Prepared by. The button reads **View your estimate**;
+   under it, in plain text, `estimates.jkcabinets2you.com`; then (2A) *"For
+   your security, we don't attach estimates to email. Yours is always at
+   estimates.jkcabinets2you.com."* **Ask a question or request changes**
+   stays. Step 1 reads *"Your estimate page shows each room, its selections
+   and pricing, with the PDF to download."* A mis-sent email now shows a
+   first name, a number and the rooms — and its link can be revoked (point
+   5). The PDF is still made and kept at Send (the snapshot); the Review
+   says *"Made and kept when you send; not attached. The customer views and
+   downloads it on their estimate page."* In Help Scout the email shows
+   without a file.
+4. ⚠ **CALL P — what the customer's PDF prints of them.** Explored, as
+   asked: **it does not need their email, phone or street address** — no
+   reader of the customer's copy uses them, and the OMS keeps all three in
+   the frozen document. One PDF is made (the builder's preview, Download,
+   Print and the kept file are the same file — §6.31), so the choice is for
+   all of them:
+   - **A (recommended)** — *"Prepared for Garrett B."*: the PDF carries no
+     more than the page. **Then nothing personal is behind the link at all,
+     and the download needs no check**: no verification screen, no lockout,
+     no wrong-number phone calls — Download is one tap. The typed full name
+     is in the acceptance record; staff find everything by the number.
+   - **B** — the full name, no address, email or phone; no check. The full
+     name is then one tap behind any link (a mis-sent one until revoked), so
+     the page's last initial protects little.
+   - **C** — the full name and the project address (email and phone
+     dropped), **behind the check**: the last four digits of the phone on
+     the estimate (the email address when it has no phone), five wrong tries
+     locking that link's download for an hour, each try on the trail. The
+     fullest document; the most to build and to support.
+   - ⚠ A PDF kept BEFORE this deploy prints all four (JK-EST-1003's does)
+     and stays as sent — a frozen snapshot. Under A or B the customer's page
+     does not offer those for download (the estimate itself is shown; staff
+     can still download it in the OMS); under C they sit behind the check.
+5. **Links.** Each email's link is its own, as now (unguessable, never
+   indexed, rate limited; an archived or deleted estimate's is "not
+   available").
+   - ⚠ **A link works for 90 days from the day it was emailed** — its own
+     clock, apart from Valid through: an estimate past its pricing is still
+     shown (with *"Request updated pricing"*); a link past 90 days shows
+     *"This link has expired. For your security, estimate links work for 90
+     days. Reply to our email or contact us and we'll send a new one."* and
+     nothing else — no estimate, no PDF, no Accept. **Send again** makes a
+     new link.
+   - ⚠ **Revoke link** — a pill on each emailed line of the estimate (asked
+     first: *"Revoke the link emailed to …? It stops working at once. Send
+     again makes a new one."*), for an estimate sent to the wrong person. At
+     once that link shows *"This estimate is not available"* — the words an
+     unknown link gets, confirming nothing — and refuses the PDF, Accept and
+     messages. Recorded with who and when; never undone. It does not recall
+     the email (which now carries no amount and no file) and does not undo
+     an acceptance already made through it (Back to sent does).
+   - The estimate shows each link's state to staff: live until a date,
+     expired, or revoked.
+6. **Revisions and order integrity** — each rule, and what makes it true:
+   - **R1 — a sent revision is an immutable snapshot.** Already enforced by
+     the database for the document (pricing, line items, the customer's
+     details, the terms as applied), the totals and the kept PDF (finding
+     5); proven again. ⚠ **Added: the records cannot be changed either** —
+     the trail, the acceptance record and every other answer, the views, and
+     an email once sent (to whom, when, where) are append-only by the
+     database's own triggers: no change, no deletion, whoever writes (only
+     their delivery state into Help Scout, a link's revocation and a hide
+     still move).
+   - **R2 — a draft never affects a sent or accepted revision.** Findings 1
+     to 3 fixed: the list and every link (point 7); Mark accepted, Mark
+     declined, Back to sent, Archive and Send again act on the latest SENT
+     revision whether or not a draft is in progress. Deleting the draft
+     restores nothing, because nothing changed.
+   - **R3 — a newer sent revision stops acceptance of an older, unaccepted
+     one.** Already so for the customer (finding 6) and for staff (only the
+     latest sent revision can be decided); Send and Accept lock the same
+     row, so one of them is first. Proven again.
+   - **R4 — accepted, then revised: a proposed change needing new
+     approval.** ⚠ **The rules, agreed here:** the accepted revision stays
+     the estimate's accepted one — on the job, in the list, on the
+     customer's page — until a later revision is itself accepted (by the
+     customer, or by staff by hand); the later revision reads **Change
+     proposed** to staff and, to the customer, *"a proposed change to the
+     estimate you accepted on Dec 21 ($6,812.06): new total $7,000.00
+     (+$187.94). Your accepted estimate stays in place until you accept this
+     one."*; declined, expired or replaced by a newer proposal, the accepted
+     one is untouched; accepted, it becomes the accepted one, the earlier
+     reads *"Replaced by R1, accepted <date>"*, and a new follow-up opens. ⚠
+     **CALL S: this is the largest single piece** (the database's standing,
+     the link's state, Accept, the chip, the job's section, My work, the
+     email's words, the page — each in six states). **Recommended: phase 2
+     (part 1e), next after this.** ⚠ **Until then the gap of finding 4 is
+     CLOSED, not left**: a revision of an accepted estimate can be drafted
+     (its banner shows the difference) but **Send and Mark as sent are held
+     on it** — *"JK-EST-1003 is accepted. Sending a change to an accepted
+     estimate comes with the next part; until then nothing can cover the
+     accepted scope."* — refused by the database, not only the screen.
+   - **R5 — the order references the exact accepted revision.** The custom
+     quote is the order's record (it becomes the order at its "Ordered"
+     stage). Its row already names each estimate's standing revision and the
+     follow-up names the accepted one (`orders.estimate_standing`,
+     `estimate_followup` — the database's alone, no amounts on the job's
+     row); with R4's hold that revision is always the accepted one. The
+     job's Estimates section shows it first: *"Accepted: JK-EST-1003
+     (Original) · $6,812.06 · Dec 21 by Garrett Battles, online"* — its link
+     opening exactly that revision and its kept PDF (point 7). ⚠ **Every
+     stage move of the job is written on the estimate's timeline with the
+     accepted revision, amount and PDF hash AT THAT MOMENT** — so the move
+     to **Ordered** records exactly what was ordered from. Stages are still
+     never moved, or held, by estimates.
+   - **R6 — no duplicate from repeated acceptance.** Acceptance creates no
+     order (finding 7), and a repeat — a double tap, two devices at once, an
+     older link, a replay — is the same answer with nothing made twice
+     (finding 6); proven for each. When conversion is built, it is keyed by
+     the estimate's number so a second conversion is refused by the database.
+7. **The Estimates page shows what the customer has.**
+   - **The list:** each estimate by its latest SENT revision — its number,
+     total, Valid through and status (Sent, Viewed, Changes requested,
+     Accepted, Declined, Expired) — with a small **"R1 draft"** tag when a
+     newer draft is in progress (the tag opens the draft). An estimate never
+     sent shows its draft, as now. The filters follow the status shown; the
+     Draft filter also finds an estimate with a draft in progress.
+   - **Every link opens the revision it names**: Original opens the
+     original; a job's chip, its Estimates section, the follow-up and Teams'
+     card open the revision they speak of. A reference with no revision
+     opens what the customer has (the latest sent revision; a draft only
+     when nothing was sent).
+   - **On a draft revision, the banner** (his words): *"Original accepted
+     Dec 21 by Garrett Battles for $2,450.00. R1 is an unsent draft totaling
+     $2,675.00 (+$225.00)."* — or *"Original sent Dec 21 for $2,450.00,
+     viewed Dec 22. R1 is …"*; *"(no change)"* when equal; a pill opens the
+     sent one. On the sent revision, as now: sent, viewed, accepted and by
+     whom, with **Revise** — moved away from **Retry** (they sat one above
+     the other; §6.35's stray draft).
+8. **The activity timeline**, complete, one list per estimate (the builder's
+   Activity history; "This revision / All", earlier entries on request —
+   today it stops at the newest 100): made (blank, from a job, a copy);
+   retail or trade set; the custom quote made, linked, unlinked; each
+   revision made (and from which), a draft deleted; the measuring credit
+   applied or removed; an edit taken over; **sent** (emailed or marked, with
+   the total and the PDF's hash); each email queued, failed, emailed (to
+   whom, which conversation), hidden; a link revoked; **viewed** (the first
+   person's view of each revision, with the device); the PDF downloaded by
+   the customer (first time per link); a question, a change request, a
+   request for updated pricing; **accepted** (the customer: name, revision,
+   amount — or staff by hand), put back to sent, declined; the follow-up
+   opened and closed; **the custom quote's stage moves after acceptance —
+   "Ordered" among them, naming what was ordered from**; archived, restored.
+   ⚠ **Read from the dates, never stored, shown in their place:** *Expired*
+   (the day after Valid through, while still unanswered), *Superseded* (when
+   a later revision was sent), *Link expired* (day 91). Each line: when
+   (Arizona), who — a team member, the customer as typed, or the system —
+   what, and which revision. The job's own trail keeps its estimate lines,
+   without amounts, as now.
+9. **Scanners never make a customer's view.** As now: only the page's own
+   script reports a view (a link fetched by a mail scanner runs none), after
+   three visible seconds, known scanners' agents left out, every opening
+   kept with why it did or did not count. ⚠ **Added:** a view counts only
+   after **a person's touch, scroll, pointer move or key press** on the page
+   — a sandbox that loads the page and waits does none — and never from a
+   browser that says it is automated. Nothing a scanner can do changes an
+   estimate: opening a link changes nothing (point 2).
+10. **Unchanged:** Send's review, where it goes, the sender, Not emailed and
+    Retry (§6.35), hiding the superseded email, questions and change
+    requests into the conversation, the follow-up, the job's chip and
+    filter, the stage rules, Estimates access.
+11. ⚠ **FLAGGED — what adds real complexity, and what is better as a second
+    phase:**
+    - **In this part, the heavier pieces:** the one model behind the PDF and
+      the page (a rework of `lib/estimatePdf`, proven by text and image
+      against every stored document) — needed, or the two can drift; the
+      timeline's read-from-dates entries and the job's stage moves; CALL P's
+      option C (the check, its lockout, its screen and its support) —
+      avoided entirely by A or B.
+    - **Phase 2 (part 1e), recommended:** **the change after acceptance**
+      (R4), held safely meanwhile.
+    - **Later, each on its own:** **Converted to Order** (a status; choosing
+      which accepted estimate the job orders from when it has two; closing
+      its alternatives) — as decided in §6.24; **an acceptance receipt
+      emailed to the customer** (recommended soon: their own record, and a
+      wrong-person acceptance is noticed by the right person); **the emailed
+      one-time code** (it needs a mail sender outside Help Scout, where each
+      code would land in the customer's conversation); the terms' words and
+      the 90 days as Estimate settings; a staff-only PDF with the customer's
+      details, if CALL P is A.
+    - ⚠ **Not decided, noted:** two different estimates of one job can both
+      be accepted today (the chip shows the latest, "+1"); settled with
+      Converted to Order.
+12. **Two deploys, recommended (CALL S):** **1d-a, first and small — no
+    migration**: point 7 (the list, the links, the draft banner), so an
+    accepted estimate reads Accepted on the Estimates page at once. **1d-b**:
+    the rest, with its migration (run first, as always).
+
+**Where it lives.** `migrations/<date>-estimates-1d.sql` (new; idempotent,
+DROP-free, ending with its check; run BEFORE 1d-b's deploy, the live code
+unaffected until it): `estimate_sends` gains the revocation (when, who,
+why); `estimate_link_state` refuses a revoked link and one past 90 days, and
+`estimate_link_revoke`; `estimate_responses` gains the acceptance record's
+amount, Valid through, PDF hash and terms, and `estimate_accept` takes and
+checks them (a full name); `estimate_decide` and `estimate_archive` act with
+a draft in progress; `estimate_send_begin` and `estimate_mark_sent` refuse a
+revision of an accepted estimate (R4's hold); the append-only triggers on
+`estimate_events`, `estimate_responses`, `estimate_views` and a sent
+`estimate_sends`; the stage-move event from the orders' stage trigger; the
+customer's download event; which kept PDFs print the customer's details;
+RLS and grants as the house pattern. Code — new `lib/estimateView`; changed
+`lib/estimatePdf`, `estimateEmail`, `estimateSend`, `estimateLinks`,
+`estimateServer`, `estimateDoc` (references), `estimateStanding`,
+`helpscout` (an email without a file); the customer's page and its two
+routes; `api/estimates`, `[ref]`, `[ref]/status`, `[ref]/send`, `[ref]/pdf`,
+`[ref]/lease`; the builder, `EstimatesClient`, `SendDialog`, `NotesScope`,
+`JobEstimatesPanel`, `EstimateChip`, `EstimateStatus`; a new route for
+Revoke. No package. Docs: OMS-STATE, OPERATIONS, this file.
+
+**Read whole for this design:** the customer's page (`app/e/[token]/page`,
+`EstimateCustomer`), `api/public/estimate/[token]` and its `/pdf`,
+`lib/estimateEmail`, `lib/estimateSend`, `lib/helpscout`, `[ref]/send`,
+`SendDialog`, `PdfPreview`, `lib/estimatePdf`, `api/estimates`,
+`EstimatesClient`, `lib/estimateStanding`, `EstimateStatus`, the builder,
+`[ref]/route`, `[ref]/status`, `[ref]/lease`, the 1b and 1c migrations.
+**In part, for their facts:** the 1a migration (the tables, the trail),
+`lib/estimateServer` (`loadEstimate`, `customerSignals`), `lib/estimateDoc`
+(references), `lib/estimateChecklist` (a phone is not required),
+`lib/data` (a custom job's stages), §6.24 and §6.33. **To read whole before
+their code:** `lib/estimateDoc`, `estimateMath`, `estimateServer`,
+`estimateLinks`, `customerHost`, `proxy.ts`, `next.config.mjs`, `[ref]/pdf`,
+`[ref]/job`, `JobEstimatesPanel`, `EstimateChip`, `NotesScope`, `OrderModal`,
+`lib/attention`, the 1a migration, OMS-STATE's and OPERATIONS' estimates
+sections.
+
+**The proof** — 1c's and §6.35's again, and: ⚠ **the stand-ins checked
+against the services' own list and create answers first** (§6.35's lesson);
+the PDF by the shared model — every stored document, three formats, the
+same text and page images as the control's; the page's words and figures
+the PDF's, in headless Chrome as an iPhone, nothing personal in its HTML
+(no address, email, phone or full name — searched for); the email — no
+amount, no file, the security line, at a desktop's width and a phone's, and
+Help Scout stood in taking an email without a file; CALL P as chosen (C:
+the check, five tries, the hour, the trail); links — day 90 and day 91 by
+the database's clock, pricing expired with the link live, revoked (the
+page, the PDF, Accept, a message, each refused in the unknown link's
+words), Send again's new link; acceptance — the screen's revision, total,
+scope and terms, a one-word name refused, the record's every field, then
+unchangeable (each append-only trigger tried, as `service_role`), the
+double tap, two devices at once, an older link, a replay — one of
+everything; findings 1 to 4 each reproduced on the control and gone: a
+draft made over a sent, a viewed and an accepted revision — the list, every
+link, the banner's words and difference to the cent, staff's decisions and
+Archive working, the hold on sending a change to an accepted estimate (the
+screen and the database); the job's reference to the exact revision and
+each stage move on the timeline with what was accepted then; the timeline
+— every event of point 8 in order, the three read-from-dates entries on
+their days; a view not counted without a person's touch, nor from an
+automated browser, and counted with one; a member without Estimates access
+drawn as the control draws them; the typecheck with an error planted in
+each changed file; faults planted, each caught; `next build`, both hosts.
+Then on the box each chain, and live: JK-EST-1003's page and a fresh send
+to Garrett's own address, accepted on his phone.
+
+**Garrett's steps, in order:** his three calls (P, T, S); then, per deploy,
+the patch and — for 1d-b — the migration pasted in Supabase (Run without
+RLS) before its chain.
