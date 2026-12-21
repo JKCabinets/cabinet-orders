@@ -32,7 +32,7 @@ export function EstimateChip({ order, size = "sm", empty = "—", className = ""
       style={{ background: c.bg, border: `0.5px solid ${c.border}`, color: c.color }} title={chip.label}>
       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.dot }} aria-hidden="true" />
       <span>{chip.label}</span>
-      <Link href={`/estimates/${chip.ref}`} className="font-mono underline decoration-dotted hover:decoration-solid" onClick={(e) => e.stopPropagation()}>{chip.ref}</Link>
+      <Link href={`/estimates/${chip.path}`} className="font-mono underline decoration-dotted hover:decoration-solid" onClick={(e) => e.stopPropagation()}>{chip.ref}</Link>
       {chip.more > 0 && <span className="opacity-75" title={`${chip.more} more estimate${chip.more > 1 ? "s" : ""} on this job`}>+{chip.more}</span>}
     </span>
   );

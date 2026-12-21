@@ -5,8 +5,13 @@
  * customer, date, Valid through, total, prepared by, status, last edited;
  * searched by customer, number, email or phone; filtered by status -- 1c's
  * Viewed and Changes requested among them (§6.33 point 7); archived ones hidden
- * unless asked for. Each row opens its estimate. New estimate (made at once)
- * and Estimate settings in the header.
+ * unless asked for. New estimate (made at once) and Estimate settings in the
+ * header.
+ *
+ * ⚠ EACH ROW IS WHAT THE CUSTOMER HAS (2026-12-21, part 1d; §6.36 point 7): the
+ * latest SENT revision, its status and total -- it opens that revision. A draft
+ * in progress over it is a tag beside the number ("R1 draft"), which opens the
+ * draft; the Draft filter finds those too. An estimate never sent is its draft.
  */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -18,7 +23,10 @@ import { longDate, money } from "@/lib/estimateMath";
 import { STATUS_LABEL } from "@/lib/estimateStanding";
 
 type Row = {
-  number: number; ref: string; revision: number; status: string; customer_name: string; customer_email: string; customer_phone: string;
+  number: number; ref: string; path: string; revision: number; status: string;
+  /** The revision in progress over the one the customer has. */
+  draft: { revision: number; ref: string; path: string; total_cents: number } | null;
+  customer_name: string; customer_email: string; customer_phone: string;
   estimate_date: string | null; valid_until: string | null; total_cents: number; prepared_by: string; saved_at: string; saved_by_name: string | null;
   job_id: string | null; archived: boolean;
 };
@@ -56,9 +64,9 @@ export function EstimatesClient() {
     const term = q.trim().toLowerCase(), num = digits(q);
     return (rows ?? []).filter((r) => {
       if (r.archived && !showArchived) return false;
-      if (status !== "all" && r.status !== status) return false;
+      if (status !== "all" && r.status !== status && !(status === "draft" && r.draft)) return false;
       if (!term) return true;
-      return r.customer_name.toLowerCase().includes(term) || r.customer_email.toLowerCase().includes(term) || r.ref.toLowerCase().includes(term)
+      return r.customer_name.toLowerCase().includes(term) || r.customer_email.toLowerCase().includes(term) || r.ref.toLowerCase().includes(term) || (r.draft?.ref.toLowerCase().includes(term) ?? false)
         || (num.length >= 3 && (String(r.number).includes(num) || digits(r.customer_phone).includes(num)));
     });
   }, [rows, q, status, showArchived]);
@@ -122,7 +130,13 @@ export function EstimatesClient() {
               <tbody className="divide-y divide-white/5">
                 {shown.map((r) => (
                   <tr key={r.number} className="hover:bg-white/4" data-estimate={r.ref}>
-                    <td className="px-4 py-2.5"><Link href={`/estimates/${r.ref}`} className="font-mono text-cream hover:underline">{r.ref}</Link></td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <Link href={`/estimates/${r.path}`} className="font-mono text-cream hover:underline">{r.ref}</Link>
+                      {r.draft && (
+                        <Link href={`/estimates/${r.draft.path}`} data-draft-tag={r.draft.ref} title={`${r.draft.ref}, an unsent draft totaling ${money(r.draft.total_cents)}: open it`}
+                          className="ml-2 text-[10px] px-2 py-0.5 rounded-full border border-dashed border-white/25 text-cream/70 hover:text-cream hover:border-white/45">R{r.draft.revision} draft</Link>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-cream/85">
                       <div className="truncate max-w-[240px]">{r.customer_name || <span className="text-cream/40">No customer yet</span>}</div>
                       <div className="text-[10px] text-cream/45 truncate max-w-[240px]">{[r.customer_email, r.customer_phone].filter(Boolean).join(" · ")}</div>

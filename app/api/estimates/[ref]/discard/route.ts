@@ -19,8 +19,8 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
   if (auth instanceof NextResponse) return auth;
   const { ref: raw } = await ctx.params;
   const ref = parseEstimateRef(decodeURIComponent(raw));
-  if (!ref || ref.revision > 0) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const got = await loadEstimate(ref.number, null);
+  if (!ref || (ref.revision ?? 0) > 0) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const got = await loadEstimate(ref.number, "newest");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got || !got.rev || got.estimate.deleted_at) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (got.estimate.job_id || !isBlankDoc(got.rev.doc)) return databaseRefusal("not_blank");

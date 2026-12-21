@@ -22,7 +22,7 @@ import { PILL, PILL_MAIN } from "@/components/pill";
 import { FIELD, LABEL, Modal } from "./ui";
 
 type Review = {
-  ref: string; number: number; revision: number; draft: boolean; version: number; held: string | null;
+  ref: string; path: string; number: number; revision: number; draft: boolean; version: number; held: string | null;
   where: { kind: "conversation"; id: number; number: number; url: string | null; subject: string; status: string; customer_email: string; to_hide: number }
     | { kind: "new"; note: string | null } | { kind: "pending"; message: string } | { kind: "no_job" };
   to: string; to_fixed: boolean; subject: string; subject_fixed: boolean; first_name: string;
@@ -33,7 +33,11 @@ type Review = {
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export type SendResult = { state: "sent" | "pending"; error: string | null; send_id: number; froze: boolean };
 
-export function SendDialog({ refText, onClose, onDone }: { refText: string; onClose: () => void; onDone: (r: SendResult) => void }) {
+/**
+ * `path`: the revision's address, naming it (1d) -- the Original's Review is never a later draft's. `onClose(true)`: the
+ * server refused the send (someone accepted or sent another revision after this opened), so the page behind reads it again.
+ */
+export function SendDialog({ refText, path, onClose, onDone }: { refText: string; path: string; onClose: (refused: boolean) => void; onDone: (r: SendResult) => void }) {
   const [rv, setRv] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [to, setTo] = useState("");
@@ -42,12 +46,14 @@ export function SendDialog({ refText, onClose, onDone }: { refText: string; onCl
   const [first, setFirst] = useState("");
   const [user, setUser] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const close = () => onClose(refused);
 
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const res = await fetch(`/api/estimates/${encodeURIComponent(refText)}/send`, { cache: "no-store" });
+        const res = await fetch(`/api/estimates/${encodeURIComponent(path)}/send`, { cache: "no-store" });
         const body = await res.json().catch(() => null);
         if (!live) return;
         if (!res.ok || !body?.ref) { setError(body?.message ?? `The review could not be made (${res.status}).`); return; }
@@ -58,7 +64,7 @@ export function SendDialog({ refText, onClose, onDone }: { refText: string; onCl
       }
     })();
     return () => { live = false; };
-  }, [refText]);
+  }, [path]);
 
   const ccList = cc.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   const badCc = ccList.some((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) || ccList.length > 10;
@@ -70,12 +76,12 @@ export function SendDialog({ refText, onClose, onDone }: { refText: string; onCl
     if (!rv || blocked) return;
     setBusy(true); setError(null);
     try {
-      const res = await fetch(`/api/estimates/${encodeURIComponent(rv.ref)}/send`, {
+      const res = await fetch(`/api/estimates/${encodeURIComponent(rv.path)}/send`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revision: rv.revision, base_version: rv.version, to: to.trim(), cc: ccList, subject: subject.trim(), first_name: first.trim(), hs_user_id: user }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) { setError(body?.message ?? body?.error ?? `Not sent (${res.status}).`); return; }
+      if (!res.ok) { if (res.status === 409) setRefused(true); setError(body?.message ?? body?.error ?? `Not sent (${res.status}).`); return; }
       onDone(body as SendResult);
     } catch {
       setError("Not sent: the connection failed. Nothing was emailed; try again.");
@@ -84,9 +90,9 @@ export function SendDialog({ refText, onClose, onDone }: { refText: string; onCl
 
   const w = rv?.where;
   return (
-    <Modal title={rv && !rv.draft ? "Send again" : "Send estimate"} kicker={refText} onClose={onClose} wide footer={
+    <Modal title={rv && !rv.draft ? "Send again" : "Send estimate"} kicker={refText} onClose={close} wide footer={
       <>
-        <button type="button" className={PILL} onClick={onClose}>Cancel</button>
+        <button type="button" className={PILL} onClick={close}>{refused ? "Close" : "Cancel"}</button>
         <button type="button" className={PILL_MAIN} disabled={blocked || busy} onClick={() => void send()} data-action="send"
           title={rv?.held ?? (user === null ? "Choose who it is from" : undefined)}>
           <Send className="w-3.5 h-3.5" />{busy ? "Sending…" : rv && !rv.draft ? "Send again" : "Send estimate"}

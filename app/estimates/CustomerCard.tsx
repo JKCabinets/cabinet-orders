@@ -19,6 +19,8 @@
  *   - (1c, §6.33 point 4) no custom quote linked: "Create custom quote" makes
  *     one from the estimate -- its customer, and its rooms and finishes as the
  *     job's specs -- claimed by you and linked. Send and Mark as sent need one.
+ *   - (1d, §6.36 R5) ⚠ an ACCEPTED estimate stays with its quote: no Unlink, no
+ *     other job linked, while one of its revisions is accepted.
  */
 import { useEffect, useRef, useState } from "react";
 import { Briefcase, ChevronDown, FolderOpen, FolderPlus, Pencil, RefreshCw, Search, User, X } from "lucide-react";
@@ -51,13 +53,15 @@ export function kindWords(k: CustomerKind): { text: string; tone: "ok" | "warn" 
   return { text: k.reason ? `Retail or trade not known: ${k.reason}` : "Retail or trade: asked of Shopify when saved", tone: "warn" };
 }
 
-export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnlink, onRecheck, rechecking, onCreateJob }: {
+export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnlink, onRecheck, rechecking, onCreateJob, kept }: {
   doc: EstimateDoc; edit: Edit; readOnly: boolean; team: Member[]; me: { id: string; access: "estimates" | "manager" };
   job: { id: string; name: string } | null;
   onLink: (jobId: string, importIt: boolean, replaceCustomer: boolean) => Promise<boolean>;
   onUnlink: () => void; onRecheck: () => void; rechecking: boolean;
   /** 1c: make a custom quote from this estimate and link it. */
   onCreateJob: () => Promise<boolean>;
+  /** 1d: the accepted revision that keeps this estimate with its quote ("JK-EST-1042"), or null. */
+  kept: string | null;
 }) {
   const c = doc.customer;
   const chosen = !!(c.name.trim() && (c.email.trim() || c.phone.trim()));
@@ -166,7 +170,8 @@ export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnl
                 <p className="text-[12px] text-cream/55">Rooms to import</p>
                 <p className="text-[13px] text-cream/85">{j.rooms.length ? listWords(j.rooms) : "None named"}{j.lines ? `  ·  ${j.lines} SKU line${j.lines > 1 ? "s" : ""}` : ""}</p>
               </div>
-              <button type="button" className={PILL_MAIN} disabled={readOnly || job?.id === j.id}
+              <button type="button" className={PILL_MAIN} disabled={readOnly || job?.id === j.id || (!!kept && !!job)}
+                title={kept && job && job.id !== j.id ? `${kept} is accepted, so it stays with ${job.id}` : undefined}
                 onClick={() => (doc.rooms.length > 0 ? setAsk(j) : void linkJob(j, true))}>
                 <FolderOpen className="w-3.5 h-3.5" />{job?.id === j.id ? "Linked" : "Link & import"}
               </button>
@@ -238,7 +243,8 @@ export function CustomerCard({ doc, edit, readOnly, team, me, job, onLink, onUnl
         <div className="mt-3 text-[12.5px] text-cream/75 flex flex-wrap items-center gap-2" data-job={job.id} data-field="job">
           <FolderOpen className="w-3.5 h-3.5 text-cream/55" />
           <span>Linked to custom quote <span className="font-mono text-cream">{job.id}</span> — {job.name}</span>
-          {!readOnly && <button type="button" className={PILL_SMALL} onClick={onUnlink}>Unlink</button>}
+          {!readOnly && !kept && <button type="button" className={PILL_SMALL} onClick={onUnlink}>Unlink</button>}
+          {kept && <span className="text-cream/55" data-job-kept>· {kept} is accepted, so it stays with this quote</span>}
         </div>
       )}
       {!job && (manual || chosen) && (

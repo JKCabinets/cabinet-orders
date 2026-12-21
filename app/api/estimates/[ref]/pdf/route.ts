@@ -9,6 +9,7 @@ import { renderEstimatePdf } from "@/lib/estimatePdf";
 
 /**
  * GET /api/estimates/JK-EST-1042[-R1]/pdf[?view=summary|rooms|itemized][&download=1]
+ * (-R0: the Original; no revision named: what the customer has -- 1d, §6.36 point 7)
  * (2026-12-17, item 18 part 1b; SESSION-HANDOFF-2026-11-06.md §6.28 point 8).
  *
  * The customer's PDF -- ONE module, lib/estimatePdf -- from the SAVED revision:
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const viewParam = q.get("view");
   if (viewParam !== null && !(VIEWS as readonly string[]).includes(viewParam)) return NextResponse.json({ error: "view: summary, rooms or itemized" }, { status: 422 });
   const view = viewParam as (typeof VIEWS)[number] | null;
-  const got = await loadEstimate(ref.number, ref.revision > 0 ? ref.revision : null);
+  const got = await loadEstimate(ref.number, ref.revision ?? "standing");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got || !got.rev || got.estimate.deleted_at) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
   const rev = got.rev;

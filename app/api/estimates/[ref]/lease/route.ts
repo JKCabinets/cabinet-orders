@@ -21,8 +21,9 @@ async function target(ctx: Ctx) {
   const { ref } = await ctx.params;
   return parseEstimateRef(decodeURIComponent(ref));
 }
-async function revisionOf(number: number, revision: number): Promise<number | null | { error: string }> {
-  if (revision > 0) return revision;
+/** The revision named; else the newest -- the draft in progress, the only one a lease is for. */
+async function revisionOf(number: number, revision: number | null): Promise<number | null | { error: string }> {
+  if (revision !== null) return revision;
   const { data, error } = await supabase.from("estimate_revisions").select("revision").eq("number", number).order("revision", { ascending: false }).limit(1);
   if (error) return { error: error.message };
   return data && data.length ? Number(data[0].revision) : null;

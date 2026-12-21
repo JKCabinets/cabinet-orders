@@ -5,7 +5,8 @@ import { requireEstimates } from "@/lib/estimateAccess";
 import {
   databaseRefusal, dropPdf, jobTrail, keepPdf, loadContext, loadEstimate, prepareDoc, recordKindChange,
 } from "@/lib/estimateServer";
-import { estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
+import { acceptedOther, deciderName, standingRevision } from "@/lib/estimateRevisions";
 import { addDays, arizonaToday, estimateTotals } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
 import { notifyAccepted } from "@/lib/estimateSend";
@@ -21,10 +22,15 @@ import { notifyAccepted } from "@/lib/estimateSend";
  *        estimate-pdfs, by number and hash) and its sha256 recorded -- then the
  *        revision frozen (estimate_mark_sent; the database's trigger holds it).
  *        Refused after the file is kept, the file is removed again.
- *   { action: "approve" | "decline" | "undecide" }  the latest sent revision
- *        accepted (stored `approved`) or declined -- or back to sent (a wrong
- *        click undone). Accepted: the database opens the job's follow-up
- *        (the 1c migration); Teams is told (lib/estimateSend).
+ *        ⚠ Refused while another revision is accepted (1d, §6.36 R4).
+ *   { action: "approve" | "decline" | "undecide", was? }  the latest SENT
+ *        revision -- a draft in progress or not (1d) -- accepted (stored
+ *        `approved`) or declined, or back to sent (a wrong click undone).
+ *        Accepted: the database opens the job's follow-up (the 1c migration);
+ *        Teams is told (lib/estimateSend). ⚠ The customer's OWN acceptance is
+ *        undone by an Estimates Manager only (the database holds it). `was`:
+ *        the status the page showed; changed meanwhile, nothing is done and
+ *        it says what happened.
  *   { action: "archive" | "restore" }  hidden from the list until asked for.
  *   { action: "revise" }  the next revision, a draft (-R1): the latest sent one's
  *        document, today's date, Valid through from today, the settings as they
@@ -46,26 +52,28 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const { ref: raw } = await ctx.params;
   const ref = parseEstimateRef(decodeURIComponent(raw));
   if (!ref) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
-  let body: { action?: unknown; base_version?: unknown };
+  let body: { action?: unknown; base_version?: unknown; was?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!(ACTIONS as readonly unknown[]).includes(body.action)) return NextResponse.json({ error: `action: one of ${ACTIONS.join(", ")}` }, { status: 422 });
   const action = body.action as Action;
   const me = auth.me;
 
-  const got = await loadEstimate(ref.number, null);
+  const got = await loadEstimate(ref.number, "newest");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got || !got.rev || got.estimate.deleted_at) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
   const latest = got.rev;
-  if (ref.revision > 0 && ref.revision !== latest.revision && action !== "archive" && action !== "restore") {
-    return databaseRefusal("not_latest");
-  }
   const refText = estimateRef(ref.number, latest.revision);
 
   if (action === "mark_sent") {
+    if (ref.revision !== null && ref.revision !== latest.revision) return databaseRefusal("not_latest");
     if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
       return NextResponse.json({ error: "base_version required" }, { status: 422 });
     }
     if (latest.status !== "draft") return databaseRefusal("not_draft", { status: latest.status });
+    if (got.estimate.archived_at) return databaseRefusal("archived");
+    // The hold, said before a PDF is made for nothing (the database refuses the same).
+    const accepted = acceptedOther(got.revisions, latest.revision);
+    if (accepted) return databaseRefusal("accepted_exists", { number: ref.number, accepted: { revision: accepted.revision } });
     if (latest.version !== body.base_version) {
       return databaseRefusal("conflict", { version: latest.version, saved_by_name: latest.saved_by_name, saved_at: latest.saved_at });
     }
@@ -91,14 +99,27 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   if (action === "approve" || action === "decline" || action === "undecide") {
     const status = action === "approve" ? "approved" : action === "decline" ? "declined" : "sent";
-    const { data, error } = await supabase.rpc("estimate_decide", { p_number: ref.number, p_revision: latest.revision, p_status: status, p_by: me.id, p_by_name: me.name });
+    // ⚠ WHAT THE CUSTOMER HAS, never the draft over it: the revision named, else the latest sent one.
+    const standing = standingRevision(got.revisions);
+    if (!standing || standing.status === "draft") return databaseRefusal("not_issued");
+    const on = ref.revision === null ? standing : got.revisions.find((r) => r.revision === ref.revision);
+    if (!on) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
+    const onText = estimateRef(ref.number, on.revision);
+    if (typeof body.was === "string" && body.was !== on.status) {
+      const who = deciderName(on.decided_by_name) || "Someone";
+      return NextResponse.json({ error: "changed", status: on.status, message: on.status === "approved" ? `${who} accepted ${onText} after you opened it, so nothing was changed.`
+        : `${onText} is ${on.status} now, changed after you opened it, so nothing was done.` }, { status: 409 });
+    }
+    const { data, error } = await supabase.rpc("estimate_decide", { p_number: ref.number, p_revision: on.revision, p_status: status, p_by: me.id, p_by_name: me.name });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    const r = data as { ok: boolean; reason?: string; changed?: boolean };
-    if (!r.ok) return databaseRefusal(r.reason ?? "refused");
-    if (r.changed && action !== "undecide") await jobTrail(got.estimate.job_id, `Estimate ${refText} ${status === "approved" ? "accepted" : status} (${me.name})`);
+    const r = data as { ok: boolean; reason?: string; changed?: boolean } & Record<string, unknown>;
+    if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
+    if (r.changed && on.status === "approved") {
+      await jobTrail(got.estimate.job_id, `Estimate ${onText}'s acceptance undone (${me.name}): ${status === "sent" ? "back to sent" : "declined"}`);
+    } else if (r.changed && action !== "undecide") await jobTrail(got.estimate.job_id, `Estimate ${onText} ${status === "approved" ? "accepted" : status} (${me.name})`);
     // ⚠ ACCEPTED BY HAND: the job's owner hears of it too (§6.33 point 8). The
     // follow-up itself is the database's, on the job's row.
-    if (r.changed && action === "approve") await notifyAccepted({ number: ref.number, revision: latest.revision, by: "staff", name: me.name });
+    if (r.changed && action === "approve") await notifyAccepted({ number: ref.number, revision: on.revision, by: "staff", name: me.name });
     return NextResponse.json({ ok: true, status, changed: !!r.changed });
   }
 
@@ -112,6 +133,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   // Revise: the next revision, from the latest sent one.
   if (latest.status === "draft") return databaseRefusal("draft_exists", { revision: latest.revision });
+  if (ref.revision !== null && ref.revision !== latest.revision) return databaseRefusal("not_latest");
   const ctxNow = await loadContext(null);
   if ("error" in ctxNow) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
   const today = arizonaToday();
@@ -126,5 +148,5 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const newRef = estimateRef(ref.number, r.revision!);
   await recordKindChange(ref.number, r.revision!, latest.doc, ready.doc, me);
   await jobTrail(got.estimate.job_id, `Estimate ${newRef} (a revision of ${refText}) made by ${me.name}`);
-  return NextResponse.json({ ok: true, ref: newRef, revision: r.revision, version: r.version }, { status: 201 });
+  return NextResponse.json({ ok: true, ref: newRef, path: estimatePath(ref.number, r.revision!), revision: r.revision, version: r.version }, { status: 201 });
 }

@@ -889,10 +889,22 @@ export const offerWords = (label: string, bp: number): string => `${label} · ${
 
 /** "JK-EST-1042", "JK-EST-1042-R1". */
 export const estimateRef = (number: number, revision = 0): string => `JK-EST-${number}${revision > 0 ? `-R${revision}` : ""}`;
-/** "JK-EST-1042" or "1042" -> 1042; anything else null. */
-export function parseEstimateRef(s: string): { number: number; revision: number } | null {
+/**
+ * ⚠ A REVISION'S ADDRESS NAMES IT, THE ORIGINAL TOO: "JK-EST-1042-R0" (2026-12-21,
+ * item 18 part 1d, §6.36 point 7). In words the Original is "JK-EST-1042"
+ * (estimateRef: its printed number); an address with no revision means what the
+ * customer has. Every link and request the OMS makes to a revision uses this --
+ * before it, the Original could not be opened once a later revision existed.
+ */
+export const estimatePath = (number: number, revision: number): string => `JK-EST-${number}-R${revision}`;
+/**
+ * "JK-EST-1042-R1" -> 1042, revision 1; "JK-EST-1042-R0" -> the Original;
+ * "JK-EST-1042" or "1042" -> 1042 with NO revision named (null) -- each caller
+ * says which one that means. Anything else null.
+ */
+export function parseEstimateRef(s: string): { number: number; revision: number | null } | null {
   const m = /^(?:JK-EST-)?(\d{4,9})(?:-R(\d{1,2}))?$/i.exec(s.trim());
   if (!m) return null;
   const number = Number(m[1]);
-  return number >= 1001 && Number.isSafeInteger(number) ? { number, revision: m[2] ? Number(m[2]) : 0 } : null;
+  return number >= 1001 && Number.isSafeInteger(number) ? { number, revision: m[2] ? Number(m[2]) : null } : null;
 }

@@ -11,6 +11,7 @@
  */
 import { Clock, Lock } from "lucide-react";
 import type { EstimateDoc } from "@/lib/estimateDoc";
+import { deciderName } from "@/lib/estimateRevisions";
 import { Card, FIELD, LABEL } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
@@ -18,6 +19,9 @@ export type EstimateEvent = { revision: number | null; event: string; by_name: s
 const PHOENIX = "America/Phoenix";
 const when = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: PHOENIX });
 const rev = (e: EstimateEvent) => (e.revision ? ` (R${e.revision})` : "");
+
+/** An acceptance undone, and whose it was (1d): ", undoing Jordan Ellis's online acceptance". */
+const undone = (d: Record<string, unknown>) => (d.was === "approved" ? `, undoing ${d.was_by ? `${deciderName(String(d.was_by))}\u2019s` : "its"} ${d.was_online ? "online " : ""}acceptance` : "");
 
 /** An event in words: "Garrett applied the measuring credit." */
 export function eventWords(e: EstimateEvent): string {
@@ -33,8 +37,8 @@ export function eventWords(e: EstimateEvent): string {
     case "credit_removed": return `${who} took the measuring credit off${rev(e)}.`;
     case "sent": return `${who} ${d.how === "emailed" ? "sent it by email" : "marked it sent"}${rev(e)}.`;
     case "approved": return `${who} marked it accepted${rev(e)}.`;
-    case "declined": return `${who} marked it declined${rev(e)}.`;
-    case "undecided": return `${who} put it back to sent${rev(e)}.`;
+    case "declined": return `${who} marked it declined${rev(e)}${undone(d)}.`;
+    case "undecided": return `${who} put it back to sent${rev(e)}${undone(d)}.`;
     case "archived": return `${who} archived it.`;
     case "restored": return `${who} restored it.`;
     case "revised": return `${who} made revision R${e.revision ?? ""}.`;

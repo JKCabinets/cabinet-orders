@@ -3,19 +3,23 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
 } from "@/lib/estimateServer";
-import { estimateRef, isBlankDoc, parseEstimateRef } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef, isBlankDoc, parseEstimateRef } from "@/lib/estimateDoc";
 import { arizonaToday, estimateTotals } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
 import { shownStatusOf } from "@/lib/estimateStanding";
+import { acceptedOther } from "@/lib/estimateRevisions";
 import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
 
 /**
  * /api/estimates/JK-EST-1042[-R1] (2026-12-17, item 18; part 1a, revised for
  * parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 and §6.33).
  *
- * GET    the estimate: its revision (the latest unless named) in the document's
+ * ⚠ -R0 names the Original; an address with NO revision (1d, §6.36 point 7) reads
+ * what the customer has (GET), and saves or deletes the draft in progress.
+ *
+ * GET    the estimate: its revision in the document's
  *        version 3 (an older draft upgraded, nothing lost), its totals and its
  *        Before-sending checklist by the shared libraries, every revision with
  *        its status as shown (Viewed, Changes requested, Expired, Superseded --
@@ -29,7 +33,8 @@ import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
  *        trade account (Check again). { release: true }: then the lease let go
  *        -- the builder's leaving, in ONE request, so the release can never land
  *        before the save.
- * PATCH  link to a custom job, or unlink -- { job: "CUS-1001" | null }; with
+ * PATCH  link to a custom job, or unlink -- { job: "CUS-1001" | null }; ⚠ an
+ *        accepted estimate stays with its quote (1d); with
  *        { import: true, base_version, replace_customer? } the job's customer,
  *        rooms, finishes, booking and SKU lines are imported into the draft
  *        too (Link & import: §6.28 point 1), saved as one change.
@@ -58,7 +63,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if (limited) return limited;
   const ref = await resolve(ctx);
   if (!ref) return notFound();
-  const got = await loadEstimate(ref.number, ref.revision > 0 ? ref.revision : null);
+  const got = await loadEstimate(ref.number, ref.revision ?? "standing");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got) return notFound();
   if (got.estimate.deleted_at) {
@@ -92,15 +97,16 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const shown = (r: { revision: number; status: string }, validUntil: string | null) => shownStatusOf({ status: r.status, valid_until: validUntil,
     viewed: signals.viewed.has(`${ref.number}:${r.revision}`), changes: signals.changes.has(`${ref.number}:${r.revision}`), later: r.revision < lastIssued }, today);
   return NextResponse.json({
-    number: ref.number, ref: estimateRef(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
+    number: ref.number, ref: estimateRef(ref.number, rev.revision), path: estimatePath(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
     estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name } : null, booking_id: got.estimate.booking_id,
       archived_at: got.estimate.archived_at, created_by: got.estimate.created_by, created_by_name: got.estimate.created_by_name, created_at: got.estimate.created_at },
-    revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision),
+    revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision), path: estimatePath(ref.number, r.revision),
+      viewed_at: signals.viewed.get(`${ref.number}:${r.revision}`) ?? null,
       shown: shown(r, r.revision === rev.revision ? rev.doc.valid_until : r.valid_until) })),
     rev: { status: shown(rev, rev.doc.valid_until), stored_status: rev.status, version: rev.version, doc: rev.doc,
       totals, checklist: beforeSending(rev.doc, totals, { forSend: false, linked: !!got.estimate.job_id }),
       saved_at: rev.saved_at, saved_by_name: rev.saved_by_name, sent_at: rev.sent_at, sent_by_name: rev.sent_by_name,
-      decided_at: rev.decided_at, decided_by_name: rev.decided_by_name,
+      decided_at: rev.decided_at, decided_by_name: rev.decided_by_name, online: acceptedOnline(rev),
       pdf: rev.pdf_path ? { file: pdfFileName(ref.number, rev.revision), sha256: rev.pdf_sha256 } : null,
       blank: rev.status === "draft" && rev.revision === 0 && rev.version === 1 && got.revisions.length === 1 && !got.estimate.job_id
         && got.estimate.created_by === auth.me.id && isBlankDoc(rev.doc),
@@ -131,7 +137,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
     return NextResponse.json({ error: "base_version required" }, { status: 422 });
   }
-  const got = await loadEstimate(ref.number, ref.revision > 0 ? ref.revision : null);
+  const got = await loadEstimate(ref.number, ref.revision ?? "newest");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got) return notFound();
   if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
@@ -182,10 +188,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
       return NextResponse.json({ error: "base_version required" }, { status: 422 });
     }
-    const got = await loadEstimate(ref.number, null);
+    const got = await loadEstimate(ref.number, "newest");
     if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
     if (!got || !got.rev) return notFound();
     if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
+    // ⚠ Asked BEFORE the import is saved: the database refuses the link after it, and the draft would keep another job's rooms.
+    const accepted = acceptedOther(got.revisions, -1);
+    if (accepted && got.estimate.job_id && got.estimate.job_id !== job) {
+      return databaseRefusal("accepted_linked", { number: ref.number, job: got.estimate.job_id, accepted: { revision: accepted.revision } });
+    }
     const rev = got.rev;
     if (rev.status !== "draft") return databaseRefusal("not_draft", { status: rev.status });
     if (rev.version !== body.base_version) {
@@ -207,8 +218,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
   const { data, error } = await supabase.rpc("estimate_link", { p_number: ref.number, p_job: job, p_by: auth.me.id, p_by_name: auth.me.name });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const r = data as { ok: boolean; changed?: boolean; reason?: string };
-  if (!r.ok) return databaseRefusal(r.reason ?? "refused");
+  const r = data as { ok: boolean; changed?: boolean; reason?: string } & Record<string, unknown>;
+  if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
   if (r.changed && job) await jobTrail(job, `Estimate ${estimateRef(ref.number)} linked by ${auth.me.name}`);
   return NextResponse.json({ ok: true, changed: !!r.changed, job_id: job, ...saved });
 }
@@ -220,7 +231,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   if (limited) return limited;
   const ref = await resolve(ctx);
   if (!ref) return notFound();
-  const got = await loadEstimate(ref.number, ref.revision > 0 ? ref.revision : null);
+  const got = await loadEstimate(ref.number, ref.revision ?? "newest");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got || !got.rev) return notFound();
   if (got.estimate.deleted_at) return gone(got.estimate, ref.number);

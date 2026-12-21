@@ -13,7 +13,7 @@ import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { PILL_NEUTRAL } from "@/components/pill";
 
-let making: { key: string; at: number; p: Promise<{ ok: boolean; ref?: string; message?: string }> } | null = null;
+let making: { key: string; at: number; p: Promise<{ ok: boolean; path?: string; message?: string }> } | null = null;
 
 export function NewEstimate({ job }: { job: string | null }) {
   const router = useRouter();
@@ -28,11 +28,11 @@ export function NewEstimate({ job }: { job: string | null }) {
         try {
           const res = await fetch("/api/estimates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job ? { job } : { blank: true }) });
           const body = await res.json().catch(() => null);
-          return res.status === 201 && body?.ref ? { ok: true, ref: String(body.ref) } : { ok: false, message: body?.message ?? `The estimate could not be made (${res.status}).` };
+          return res.status === 201 && body?.path ? { ok: true, path: String(body.path) } : { ok: false, message: body?.message ?? `The estimate could not be made (${res.status}).` };
         } catch { return { ok: false, message: "The estimate could not be made. Check your connection and try again." }; }
       })() };
     }
-    void making.p.then((r) => { if (r.ok) router.replace(`/estimates/${r.ref}`); else setError(r.message ?? "The estimate could not be made."); });
+    void making.p.then((r) => { if (r.ok) router.replace(`/estimates/${r.path}`); else setError(r.message ?? "The estimate could not be made."); });
   }, [job, router]);
   return (
     <>

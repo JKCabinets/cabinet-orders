@@ -3,7 +3,8 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import { databaseRefusal, dropPdf, keepPdf, loadEstimate, pdfFileName, pdfPageCount, PDF_BUCKET } from "@/lib/estimateServer";
-import { estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
+import { acceptedOther, holdText } from "@/lib/estimateRevisions";
 import { estimateTotals } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
 import { conversationDetail, helpScoutConfigured, listUsers, mailboxId, type ConversationDetail, type HelpScoutUser } from "@/lib/helpscout";
@@ -31,6 +32,9 @@ import { deliverSends, quoteConversation } from "@/lib/estimateSend";
  *
  * ⚠ A CUSTOM QUOTE FIRST (§6.33 point 4): an estimate not linked to one is not
  * sent -- nor marked sent.
+ * ⚠ AN ACCEPTED ESTIMATE IS NOT COVERED (1d, §6.36 R4): while a revision is
+ * accepted no other is sent -- held here, refused by the database; the accepted
+ * one itself can be sent again.
  * ⚠ FROM THE SENDER'S HELP SCOUT USER, matched by their OMS email; none matched,
  * the Review says so and nothing is sent until one is chosen.
  * ⚠ IN THE QUOTE'S CONVERSATION, To is that conversation's customer and the
@@ -82,16 +86,18 @@ async function whereTo(jobId: string | null): Promise<Where | { error: string }>
   return { kind: "conversation", conversation: c };
 }
 
-/** The revision this send is for, and whether it may be sent: the latest draft, or the latest sent revision again. */
+/** The revision this send is for (none named: what the customer has), and whether it may be sent: the latest draft, or the latest sent revision again. */
 async function target(number: number, revision: number | null) {
-  const got = await loadEstimate(number, revision);
+  const got = await loadEstimate(number, revision ?? "standing");
   if (got && "error" in got) return { error: got.error };
   if (!got || !got.rev || got.estimate.deleted_at) return null;
   const latest = got.revisions.length ? got.revisions[got.revisions.length - 1].revision : got.rev.revision;
   const lastIssued = Math.max(-1, ...got.revisions.filter((r) => r.status !== "draft").map((r) => r.revision));
   const rev = got.rev;
   const draft = rev.status === "draft";
+  const accepted = acceptedOther(got.revisions, rev.revision);
   const why = got.estimate.archived_at ? "It is archived: restore it first."
+    : accepted ? holdText(number, accepted.revision)
     : draft && rev.revision !== latest ? "A later revision exists."
     : !draft && rev.revision !== lastIssued ? `A later revision (R${lastIssued}) was sent: send that one.`
     : null;
@@ -107,7 +113,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const ref = parseEstimateRef(decodeURIComponent(raw));
   if (!ref) return notFound();
   if (!helpScoutConfigured()) return fail(503, "helpscout_unconfigured", "Help Scout is not configured, so estimates cannot be emailed. Download the PDF, send it yourself, then Mark as sent.");
-  const t = await target(ref.number, ref.revision > 0 ? ref.revision : null);
+  const t = await target(ref.number, ref.revision);
   if (t && "error" in t) return NextResponse.json({ error: t.error }, { status: 500 });
   if (!t) return notFound();
   const { got, rev, draft } = t;
@@ -146,7 +152,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     ?? (!EMAIL_RE.test(to) ? "The customer's email is needed to send." : null);
 
   return NextResponse.json({
-    ref: refText, number, revision, draft, version: rev.version, held,
+    ref: refText, path: estimatePath(number, revision), number, revision, draft, version: rev.version, held,
     checklist: items,
     where: conv ? { kind: "conversation", id: conv.id, number: conv.number, url: conv.url, subject: conv.subject, status: conv.status, customer_email: conv.customer!.email, to_hide: toHide }
       : where.kind === "new" ? { kind: "new", note: where.note } : where,
@@ -157,7 +163,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       users: users.map((u) => ({ id: u.id, name: userName(u), email: u.email })) },
     from_name: "JK Cabinets 2 You",
     email_html: estimateEmailHtml({ ...facts, firstName, link: `${estimatesOrigin()}/e/…`, pdfName: pdfFileName(number, revision), sender }),
-    pdf: { name: pdfFileName(number, revision), url: `/api/estimates/${refText}/pdf`, kept: !draft, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view, pages },
+    pdf: { name: pdfFileName(number, revision), url: `/api/estimates/${estimatePath(number, revision)}/pdf`, kept: !draft, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view, pages },
     details: { prepared_by: rev.doc.prepared_by.name, valid_through: facts.validThrough, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view,
       total_label: facts.beforeDelivery ? "Total before delivery" : "Estimate total", total: facts.total },
     customer_link: `${estimatesOrigin()}/e/…`,

@@ -43,7 +43,7 @@ import {
 import { postTeamsCard } from "@/lib/teamsCard";
 import { customerUrl, linkToken } from "@/lib/estimateLinks";
 import { emailFacts, estimateEmailHtml } from "@/lib/estimateEmail";
-import { estimateRef, storedDoc } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef, storedDoc } from "@/lib/estimateDoc";
 import { money } from "@/lib/estimateMath";
 import { PDF_BUCKET, jobTrail, pdfFileName } from "@/lib/estimateServer";
 import { pushQuotes } from "@/lib/quoteHelpScout";
@@ -325,7 +325,7 @@ export async function notifyAccepted(a: { number: number; revision: number; by: 
         { type: "TextBlock", text: "Review the project and move it to its next stage.", wrap: true },
         { type: "FactSet", facts },
       ],
-      actions: [{ type: "Action.OpenUrl", title: "Open the estimate", url: `${base}/estimates/${ref}` }],
+      actions: [{ type: "Action.OpenUrl", title: "Open the estimate", url: `${base}/estimates/${estimatePath(a.number, a.revision)}` }],
     });
     if (!r.ok && !r.skipped) console.error(`[estimates] Teams was not told ${ref} was accepted: ${r.reason}`);
   } catch (e) {

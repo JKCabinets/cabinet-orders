@@ -15,7 +15,7 @@ import { useState } from "react";
 import { CircleCheck, ThumbsUp } from "lucide-react";
 import type { Order, TeamMember } from "@/lib/data";
 import { followupOpen, followupText } from "@/lib/estimateStanding";
-import { estimateRef } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef } from "@/lib/estimateDoc";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
 
 const when = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Phoenix" });
@@ -48,7 +48,7 @@ export function EstimateFollowupBanner({ order, team, canAct }: { order: Order; 
         <p className="text-[12px] text-cream/65 leading-snug">
           Accepted {f.by === "customer" ? "online " : ""}by {f.name} · {when(f.accepted_at)}
           {assignee ? ` · follow-up for ${assignee}` : ""}
-          {access ? <> · <a className="underline" href={`/estimates/${ref}`}>open {ref}</a></> : null}
+          {access ? <> · <a className="underline" href={`/estimates/${estimatePath(f.number, f.revision)}`}>open {ref}</a></> : null}
         </p>
         <p className="text-[11px] text-cream/50 mt-1">Done when the project is reviewed; moving the job to its next stage closes it too.</p>
         {error && <p className="text-[11px] mt-1.5" style={{ color: "#e89090" }}>{error}</p>}

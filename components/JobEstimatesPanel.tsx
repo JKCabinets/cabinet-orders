@@ -19,12 +19,13 @@ import { Calculator, Plus } from "lucide-react";
 import type { Order } from "@/lib/data";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
 import { longDate, money } from "@/lib/estimateMath";
+import { deciderName, revisionName } from "@/lib/estimateRevisions";
 import { EstimateStatus } from "./EstimateStatus";
 import { PILL_MAIN } from "./pill";
 
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-cream/45 mb-1.5";
 
-type Revision = { revision: number; ref: string; status: string; total_cents: number; estimate_date: string | null; saved_at: string;
+type Revision = { revision: number; ref: string; path: string; status: string; total_cents: number; estimate_date: string | null; saved_at: string;
   sent_at: string | null; emailed_to: string | null; emailed_at: string | null; viewed_at: string | null; decided_at: string | null; decided_by_name: string | null };
 const PHOENIX = "America/Phoenix";
 const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: PHOENIX });
@@ -40,6 +41,15 @@ function revisionFacts(r: Revision): string {
   return out.join(" · ");
 }
 type JobEstimate = { number: number; ref: string; revisions: Revision[] };
+/** The accepted revision the job goes by, the latest accepted first (1d, §6.36 R5): exactly that revision, its amount, when and by whom. */
+function acceptedOf(list: JobEstimate[]): { r: Revision; words: string }[] {
+  return list.flatMap((e) => e.revisions.filter((r) => r.status === "approved"))
+    .sort((a, b) => ((a.decided_at ?? "") < (b.decided_at ?? "") ? 1 : -1))
+    .map((r) => {
+      const online = / \(customer\)$/.test(r.decided_by_name ?? ""), who = deciderName(r.decided_by_name);
+      return { r, words: [money(r.total_cents), `${r.decided_at ? day(r.decided_at) : ""}${who ? ` ${online ? "by" : "marked by"} ${who}` : ""}${online ? ", online" : ""}`.trim()].filter(Boolean).join(" · ") };
+    });
+}
 type Booking = { id: number; order_ref: string; booked_on: string; appointment_label: string; measured: boolean; cancelled: boolean;
   fee_cents: number; paid: boolean; credit_where: string | null; credit_until: string };
 
@@ -106,6 +116,12 @@ export function JobEstimatesPanel({ order }: { order: Order }) {
           )}
       </div>
 
+      {estimates !== null && acceptedOf(estimates).map(({ r, words }) => (
+        <p key={r.ref} className="mb-2 text-[12px] rounded-md px-2 py-1.5 border" data-accepted={r.ref}
+          style={{ background: "rgba(124,192,106,0.12)", borderColor: "rgba(124,192,106,0.40)", color: "#c4e3b8" }}>
+          Accepted: <Link href={`/estimates/${r.path}`} className="font-mono underline">{r.ref}</Link> ({revisionName(r.revision)}) · {words}
+        </p>
+      ))}
       <p className={LABEL}>This job's estimates</p>
       {estimates === null ? <p className="text-[11px] text-cream/45">Loading…</p>
         : estimates.length === 0 ? <p className="text-[11px] text-cream/55">None yet.</p>
@@ -116,7 +132,7 @@ export function JobEstimatesPanel({ order }: { order: Order }) {
                 {e.revisions.map((r) => {
                   const facts = revisionFacts(r);
                   return (
-                    <Link key={r.ref} href={`/estimates/${r.ref}`} className="flex flex-col gap-0.5 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
+                    <Link key={r.ref} href={`/estimates/${r.path}`} className="flex flex-col gap-0.5 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
                       <span className="flex items-center gap-2">
                         <span className="font-mono text-cream/85 w-[118px]">{r.ref}</span>
                         <EstimateStatus status={r.status} />

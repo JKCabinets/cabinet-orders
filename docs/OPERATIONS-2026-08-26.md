@@ -1,6 +1,10 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-19 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-21 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-21 (item 18, estimates part 1d, its first deploy).** §1: a
+draft revision beside the estimate the customer has; an accepted estimate
+protected, and who may undo an acceptance.
 
 ⚠ **AMENDED 2026-12-19 (item 18, estimates part 1c).** §1: Send estimate, the
 customer's page, a custom job's estimate status. §4: the name
@@ -357,6 +361,21 @@ closes it too. The Custom Jobs list shows each job's estimate as a coloured
 chip with its number, and filters by it (for those with Estimates access).
 Stages are never moved by estimates. Mark as sent remains for an estimate sent
 some other way.
+
+**Revising an estimate a customer already has** (2026-12-21, item 18 part 1d).
+The Estimates list shows what the customer has — the latest revision sent, its
+status and total — and **R1 draft** beside its number when a revision is in
+progress; each opens what it names. The draft's page says where things stand:
+"Original accepted Dec 21 by Garrett Battles for $2,450.00. R1 is an unsent
+draft totaling $2,675.00 (+$225.00)." ⚠ **Once a customer or a team member has
+accepted a revision, no other revision of that estimate can be sent** — not by
+Send, not by Mark as sent, not by a Manager. The draft is kept. (Sending a
+change to an accepted estimate is its own workflow, still to come.) Mark
+accepted, Mark declined, Back to sent and Archive work with a draft in
+progress. **Undoing an acceptance is asked first**, and when the customer
+accepted online only an **Estimates Manager** can undo it; the history keeps
+whose acceptance it was. An accepted estimate stays with its custom quote: it
+is not unlinked or moved to another job.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be

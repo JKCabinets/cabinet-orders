@@ -19,7 +19,7 @@
  * sent or accepted estimate: the database keeps each estimate by its latest
  * SENT revision (orders.estimate_standing, the 1c migration).
  */
-import { estimateRef } from "@/lib/estimateDoc";
+import { estimatePath, estimateRef } from "@/lib/estimateDoc";
 
 export type ShownStatus =
   | "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "expired" | "superseded" | "archived";
@@ -98,6 +98,8 @@ export interface JobChip {
   number: number;
   revision: number;
   ref: string;
+  /** Its address, naming the revision (1d): the Original's is "…-R0". */
+  path: string;
   /** The job's other estimates. */
   more: number;
 }
@@ -114,7 +116,7 @@ export function jobChip(standing: readonly EstimateStanding[] | null | undefined
     || b.s.number - a.s.number);
   const top = list[0];
   return { kind: top.c.kind, label: top.c.label, number: top.s.number, revision: top.s.revision,
-    ref: estimateRef(top.s.number, top.s.revision), more: list.length - 1 };
+    ref: estimateRef(top.s.number, top.s.revision), path: estimatePath(top.s.number, top.s.revision), more: list.length - 1 };
 }
 
 // ── The Custom Jobs list's filter (§6.33 point 8) ──────────────────────────

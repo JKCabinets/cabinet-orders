@@ -5,19 +5,22 @@ import { requireEstimates } from "@/lib/estimateAccess";
 import {
   JOB_ID_RE, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
 } from "@/lib/estimateServer";
-import { blankDoc, duplicateDoc, estimateRef, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
+import { blankDoc, duplicateDoc, estimatePath, estimateRef, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaToday } from "@/lib/estimateMath";
 import { shownStatusOf } from "@/lib/estimateStanding";
+import { draftOver, standingRevision } from "@/lib/estimateRevisions";
 
 /**
  * /api/estimates (2026-12-17, item 18; part 1a, revised for parts 1b and 1c --
  * SESSION-HANDOFF-2026-11-06.md §6.28 point 1 and §6.33 point 7).
  *
- * GET  the list -- each estimate's latest revision: number, customer, date,
- *      Valid through, total, prepared by, status (Viewed, Changes requested and
- *      Expired read from the customer's views and answers and the date, never
- *      stored), last edited, sent; archived ones flagged, deleted and
- *      discarded ones left out.
+ * GET  the list -- ⚠ each estimate as the CUSTOMER HAS IT (1d, §6.36 point 7):
+ *      its latest SENT revision (a draft only when nothing was sent) -- number,
+ *      customer, date, Valid through, total, prepared by, status (Viewed,
+ *      Changes requested and Expired read from the customer's views and answers
+ *      and the date, never stored) -- with `draft`, the revision in progress
+ *      over it, beside; last edited (either), sent; archived ones flagged,
+ *      deleted and discarded ones left out.
  *      `?job=CUS-1001`: that job's estimates with EVERY revision -- its amount,
  *      status, when and to whom it was emailed, first viewed, and who accepted
  *      or declined it and when.
@@ -85,7 +88,7 @@ export async function GET(req: NextRequest) {
       const lastIssued = Math.max(-1, ...list.filter((r) => r.status !== "draft").map((r) => r.revision));
       return { number: n, ref: estimateRef(n), revisions: list.map((r) => {
         const k = `${n}:${r.revision}`;
-        return { revision: r.revision, ref: estimateRef(n, r.revision),
+        return { revision: r.revision, ref: estimateRef(n, r.revision), path: estimatePath(n, r.revision),
           status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k), later: r.revision < lastIssued }, today),
           total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at,
           sent_at: r.sent_at, emailed_to: emailed.get(k)?.to ?? null, emailed_at: emailed.get(k)?.at ?? null, viewed_at: signals.viewed.get(k) ?? null,
@@ -102,18 +105,19 @@ export async function GET(req: NextRequest) {
   const meta = new Map(ests.map((e) => [Number(e.number), e]));
   const signals = await customerSignals(null);
   if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
-  const seen = new Set<number>();
+  const byNumber = new Map<number, ListRow[]>();
+  for (const r of revs) byNumber.set(r.number, [...(byNumber.get(r.number) ?? []), r]);
   const rows = [];
-  for (const r of revs) {
-    if (seen.has(r.number)) continue;
-    seen.add(r.number);
-    const e = meta.get(r.number);
+  for (const [number, list] of byNumber) {
+    const e = meta.get(number);
     if (!e || e.deleted_at) continue;
+    const r = standingRevision(list)!, d = draftOver(list), edited = d ?? r;
     const k = `${r.number}:${r.revision}`;
-    rows.push({ number: r.number, ref: estimateRef(r.number, r.revision), revision: r.revision,
+    rows.push({ number: r.number, ref: estimateRef(r.number, r.revision), path: estimatePath(r.number, r.revision), revision: r.revision,
+      draft: d ? { revision: d.revision, ref: estimateRef(d.number, d.revision), path: estimatePath(d.number, d.revision), total_cents: Number(d.total_cents) } : null,
       status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k) }, today),
       customer_name: r.customer_name, customer_email: r.customer_email, customer_phone: r.customer_phone, estimate_date: r.estimate_date,
-      valid_until: r.valid_until, total_cents: Number(r.total_cents), prepared_by: r.prepared_by, saved_at: r.saved_at, saved_by_name: r.saved_by_name,
+      valid_until: r.valid_until, total_cents: Number(r.total_cents), prepared_by: r.prepared_by, saved_at: edited.saved_at, saved_by_name: edited.saved_by_name,
       sent_at: r.sent_at, job_id: e.job_id, archived: !!e.archived_at });
   }
   return NextResponse.json({ estimates: rows, me: { access: auth.me.access } });
@@ -133,7 +137,7 @@ export async function POST(req: NextRequest) {
   if (body.duplicate !== undefined) {
     const ref = typeof body.duplicate === "string" ? parseEstimateRef(body.duplicate) : null;
     if (!ref) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
-    const src = await loadEstimate(ref.number, ref.revision || null);
+    const src = await loadEstimate(ref.number, ref.revision ?? "standing");
     if (src && "error" in src) return NextResponse.json({ error: src.error }, { status: 500 });
     if (!src || !src.rev || src.estimate.deleted_at) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
     const ctx = await loadContext(null);
@@ -181,5 +185,5 @@ export async function POST(req: NextRequest) {
   const ref = estimateRef(r.number!);
   await recordKindChange(r.number!, 0, prev, ready.doc, me);
   if (!detail.blank) await jobTrail(job, `Estimate ${ref} made by ${me.name}${detail.duplicated_from ? ` (a copy of ${detail.duplicated_from})` : ""}`);
-  return NextResponse.json({ number: r.number, ref, version: r.version, doc: ready.doc, totals: ready.totals }, { status: 201 });
+  return NextResponse.json({ number: r.number, ref, path: estimatePath(r.number!, 0), version: r.version, doc: ready.doc, totals: ready.totals }, { status: 201 });
 }

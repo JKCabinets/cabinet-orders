@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const { ref: raw } = await ctx.params;
   const ref = parseEstimateRef(decodeURIComponent(raw));
   if (!ref) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
-  const got = await loadEstimate(ref.number, null);
+  const got = await loadEstimate(ref.number, "newest");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got || !got.rev || got.estimate.deleted_at) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
   if (got.estimate.job_id) return NextResponse.json({ error: "linked", message: `It is linked to ${got.estimate.job_id} already.` }, { status: 409 });
