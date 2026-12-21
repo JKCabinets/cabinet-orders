@@ -25,47 +25,51 @@ decided (§6.33). On 2026-12-19: 1c built, migrated, deployed and LIVE, with
 Garrett's DNS record for `estimates.jkcabinets2you.com` (§6.34). On
 2026-12-21: the live test — sent, viewed, a question, accepted — and one
 fault found in it, held, fixed, deployed and LIVE (§6.35); then Garrett's
-look: part 1d, designed with his adjustments and decided — to build, in two
-deploys (§6.36).
+look: part 1d, designed with his adjustments and decided, in two deploys
+(§6.36); Deploy 1 — an accepted estimate protected, the Estimates page — built,
+migrated, deployed and LIVE (§6.37).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo42.tar.gz HEAD && cd ~ && sha256sum repo42.tar.gz > repo42_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo43.tar.gz HEAD && cd ~ && sha256sum repo43.tar.gz > repo43_tar_gz.sha256
    ```
-2. **Upload** `repo42.tar.gz`, `repo42_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-21c.tar.gz` with its
-   `harness-2026-12-21c_tar_gz.sha256` (handed over together, 2026-12-21) —
+2. **Upload** `repo43.tar.gz`, `repo43_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-21d.tar.gz` with its
+   `harness-2026-12-21d_tar_gz.sha256` (handed over together, 2026-12-21) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
-   1b's, its four changes', part 1c's and its live-test fix's files (§6.13,
-   §6.15, §6.17, §6.19, §6.21, §6.26, §6.27, §6.29, §6.30, §6.32, §6.34,
-   §6.35). Check both hashes — by VALUE: an upload
+   1b's, its four changes', part 1c's, its live-test fix's and part 1d's
+   first deploy's files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
+   §6.29, §6.30, §6.32, §6.34, §6.35, §6.37). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1d decided (2026-12-21)"*, `HEAD~1` *"Docs: item 18 part 1c's
-live test and fix; part 1d designed (2026-12-21)"* (its hash: `git log -2`),
-`HEAD~2` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~3` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~4` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~5` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~6` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~7` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~8` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~9` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~10` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~11` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~12` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~13`
+item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~1` *"Item 18 part 1d,
+Deploy 1: an accepted estimate protected (2026-12-21)"* (deployed; their
+hashes: `git log -2`), `HEAD~2` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~3` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+fix; part 1d designed (2026-12-21)"*,
+`HEAD~4` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~5` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~6` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~7` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~8` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~9` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~10` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~11` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~12` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~13` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~14` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~15`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~14` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~16` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~2` `e3e57a2`, part 1c with its fix** (§6.35); against
+running image is `HEAD~1`, part 1d's first deploy** (§6.37); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -75,9 +79,11 @@ as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
 2026-12-16 before the deploy, its check line as expected), **item 18 part
 1a's** (`2026-12-17-estimates.sql`, run 2026-12-17 before the deploy, its check
 line as expected), **part 1b's** (`2026-12-18-estimates-1b.sql`, run
-2026-12-18 before the deploy, its check line as expected, §6.30) **and part
+2026-12-18 before the deploy, its check line as expected, §6.30), **part
 1c's** (`2026-12-19-estimates-1c.sql`, run 2026-12-19 before the deploy, its
-check line as expected, §6.34). **DNS:** `estimates.jkcabinets2you.com` → the
+check line as expected, §6.34) **and part 1d's first**
+(`2026-12-21-estimates-1d-protect.sql`, run 2026-12-21 before the deploy,
+§6.37). **DNS:** `estimates.jkcabinets2you.com` → the
 box (Garrett, 2026-12-19), the customer's estimate pages' own host.
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
@@ -304,8 +310,8 @@ being added is how 16.4.0's critical advisories were found.
      LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
      (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
-     2026-12-21 (§6.35), 1d designed and decided (§6.36) — to build, in
-     two deploys; 19 (measuring
+     2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
+     deploy LIVE 2026-12-21 (§6.37), its second to build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -373,13 +379,14 @@ being added is how 16.4.0's critical advisories were found.
      its full record, links that expire and can be revoked, the Estimates
      page showing what the customer has, revisions and order integrity, the
      complete timeline — designed with Garrett's adjustments and **decided
-     2026-12-21 (§6.36)**. ⚠ **Next: Deploy 1** — the Estimates page, staff's
-     decisions with a draft in progress, and an accepted estimate protected
-     from a later revision, by the database first. **Then Deploy 2**, the
-     core, after the legal review of the acceptance wording. Then, in his
-     order: the acceptance receipt, the change after acceptance, Converted to
-     Order, the terms and expiration as settings, the one-time code. ⚠ Until
-     Deploy 1's migration is run, R1 of JK-EST-1003 must not be sent.
+     2026-12-21 (§6.36)**. ✅ **Deploy 1 DONE — built, migrated, deployed
+     and LIVE 2026-12-21 (§6.37)**: the Estimates page by what the customer
+     has, staff's decisions with a draft in progress, and an accepted estimate
+     protected from a later revision, by the database first. ⚠ **Next:
+     Deploy 2**, the core, after Garrett's legal review of the acceptance
+     wording (§6.36 point 2). Then, in his order: the acceptance receipt, the
+     change after acceptance, Converted to Order, the terms and expiration as
+     settings, the one-time code.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -551,8 +558,8 @@ design, measuring bookings (§6.25), item 19 as built and live (§6.26), item
 Next.js 16.5.3 (§6.29), item 18 part 1b as built and live (§6.30),
 Garrett's four changes to it, designed (§6.31), and as built and live
 (§6.32), part 1c, designed and decided (§6.33) and as built and live
-(§6.34), its live test and fix (§6.35), and part 1d, designed and decided
-(§6.36).
+(§6.34), its live test and fix (§6.35), part 1d, designed and decided
+(§6.36), and its first deploy as built and live (§6.37).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -4783,7 +4790,99 @@ list, its Original opening, R1's banner, Send off on R1); Deploy 2 — a fresh
 send to Garrett's own address, accepted on his phone.
 
 **Garrett's steps, in order:** this design committed; **Deploy 1** — its
-patch, its migration pasted in Supabase (Run without RLS), then its chain;
-the legal review of point 2's words; **Deploy 2**, the same way. ⚠ **Until
-Deploy 1's migration is run: do not Send, or Mark as sent, R1 of
-JK-EST-1003.**
+patch, its migration pasted in Supabase (Run without RLS), then its chain
+(✅ done 2026-12-21, §6.37); the legal review of point 2's words; **Deploy 2**,
+the same way.
+
+### 6.37 Item 18, part 1d, Deploy 1 — the Estimates page, and the accepted estimate protected: AS BUILT, migrated, deployed, LIVE (2026-12-21)
+
+Built to §6.36 — points 6, 7 and 12, its release gate — with nothing left out
+and nothing the customer sees changed. What the system does now is OMS-STATE's
+"Estimates — part 1d, Deploy 1"; this is the record.
+
+- **The migration** (`2026-12-21-estimates-1d-protect.sql`, sha256
+  `aea24355…`; run before the deploy). `estimate_accepted_other`; the trigger
+  `estimate_revisions_accepted_hold`; `estimate_mark_sent`,
+  `estimate_send_begin`, `estimate_decide`, `estimate_archive` and
+  `estimate_link` remade with their signatures kept, each taking the
+  estimate's row first. ⚠ **It protects from the moment it is run**: proven
+  with the live code on the migrated database — with the Original accepted,
+  both ways of sending R1 refused, in the same moment too, no PDF left. Its
+  check line names every estimate in either issue's state.
+- **The code** — two files new, 23 changed. `lib/estimateRevisions` (new, pure):
+  which revision the customer has, the draft over it, the accepted one that
+  holds it, and the words. `lib/estimateDoc`: `estimatePath` (the address,
+  `-R0` for the Original) beside `estimateRef` (the words), and
+  `parseEstimateRef` answering `null` for an address that names none. Each
+  route says what no revision means to it: reading is what the customer has;
+  a save, the edit hold, Mark as sent, Revise and the job go to the newest; a
+  decision to the latest sent.
+- **Where the build went past the design** (each small, each proven):
+  - ⚠ **A decision names the status its page showed** (`was`). An Original's
+    page left open, the customer accepting meanwhile, then **Mark declined**:
+    the live code wrote the decline over the acceptance, at one click. Now
+    nothing is done and it says who accepted.
+  - An import from another custom job is refused BEFORE it is saved: the
+    database refuses the link after it, and the draft would have kept another
+    job's rooms.
+  - A Send refused in its dialog reads the page behind it again when closed.
+  - Archiving an accepted estimate asks first (it stops the customer's link).
+  - Mark as sent refuses an archived estimate, as Send does.
+  - ⚠ **The builder's dates were cut from UTC**: anything sent or accepted
+    after 5 PM Arizona read as the next day. They are Arizona's now, as the
+    new banner's are — the two would have disagreed on one screen.
+  - "accepted December 21, 2026 by Garrett Battles, online" where it read
+    "(Garrett Battles (customer))".
+- ⚠ **THE RELEASE GATE, met** (`tests/est1d_gate.tsx`, the real routes and
+  screens over PostgreSQL): four ways — the customer or staff accepting, R1
+  made before or after, unchanged or dearer, the Original emailed or marked
+  sent by hand — the Original Accepted in the list, on its page by either
+  address, in the pills, on the job's chip, under Custom Jobs' filter, in the
+  follow-up, the job's Estimates section, My work, Teams' card and the
+  customer's page; both ways of sending R1 refused by the screen, the route,
+  the functions and a plain write, nothing emailed, recorded or kept; R1 byte
+  for byte as made, and still editable; the Original sendable again; a dialog
+  opened before the acceptance, and an acceptance landing inside a send's own
+  request; the Manager's way out. **112 checks, none failed. The box's own
+  code on the same test: 89 of 107 fail** — an R1 sent over an accepted
+  Original among them.
+- **The proof** (`prove_1d.py`, `proof_1d.txt`, `proof_1d_migration.txt`; none
+  failed): the migration's own 60 checks (twice, nothing changed to the byte;
+  Accept against each way of sending, 150 times over each way, never both);
+  the pure parts, Garrett's banner word for word; 1c's own tests on the change,
+  on the box and on the box's code over the migrated database; a member
+  without Estimates access drawn as the box draws them; the typecheck with an
+  error planted in each changed file; 14 faults planted in the code and
+  the migration, each caught; `next build` served — both hosts, the customer's
+  page in Chrome as an iPhone, and the staff screens in Chrome SIGNED IN, at a
+  desktop's, a tablet's and a phone's width.
+- **The chain:** the pins; the migration confirmed by the database, and no
+  accepted estimate covered; the patch; `npx next typegen` then `npx tsc
+  --noEmit`; the image built; committed; deployed; the database asked again
+  that JK-EST-1003's Original is accepted and holds R1. Proven on a stand-in
+  box, its failures stopping where they should.
+- **Deployed and LIVE:** *"Item 18 part 1d, Deploy 1: an accepted estimate
+  protected (2026-12-21)"* — its hash: `git log -2`.
+- **Next:** the live look at JK-EST-1003, already in the gate's state —
+  Accepted in the list with its R1 draft tag, its Original opening, R1's
+  banner, Send off on R1. Then Garrett's legal review of §6.36 point 2's
+  words, and **Deploy 2**.
+- ⚠ **Found, not changed (the editor's layout, live since 1b):** at 1440 px a
+  finish row whose door style and finish are both typed ("Other") runs wider
+  than its card, over the summary beside it. For Garrett to choose.
+- **The harness** (`harness-2026-12-21d.tar.gz`, its sha256 in
+  `harness-2026-12-21d_tar_gz.sha256`, handed over together): `prove_1d.py`,
+  `prove_1d_migration.py`, `tests/est1d_{units,gate,seed_built,browser}`,
+  `e1d_built.sh`, `chain_1d_protect/`; 1c's tests taking either shape of
+  address (`HX_1D`); the PostgREST stand-in giving a date as a date.
+
+**The 2026-12-21 lessons (item 18, part 1d, Deploy 1):**
+- **Test the page left open.** The decision that wiped an acceptance needed no
+  race: a page opened before it and one click after. Every write from a page
+  names what the page showed.
+- **One text for words and address will be wrong for one of them.**
+  "JK-EST-1003" is the Original's printed number and was the address of
+  whatever was newest.
+- **A stand-in's convenience shows on the screen**: signed in to the served
+  build, the list read "2026-12-21T00:00:00.000Z" — the stand-in's dates, not
+  the app's — and nothing before had drawn that page from it.
