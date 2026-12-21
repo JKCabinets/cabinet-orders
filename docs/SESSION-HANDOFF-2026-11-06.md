@@ -21,49 +21,54 @@ Shopify app given `read_markets` (§6.30); Garrett's first look at it, four
 changes asked, designed and decided (§6.31), built, deployed and LIVE (§6.32);
 then 1c — sending, the customer's answer and a custom job's estimate status,
 with Garrett's workflow note and a draft test in Help Scout — designed and
-decided (§6.33).
+decided (§6.33). On 2026-12-19: 1c built, migrated, deployed and LIVE, with
+Garrett's DNS record for `estimates.jkcabinets2you.com` (§6.34).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo40.tar.gz HEAD && cd ~ && sha256sum repo40.tar.gz > repo40_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo41.tar.gz HEAD && cd ~ && sha256sum repo41.tar.gz > repo41_tar_gz.sha256
    ```
-2. **Upload** `repo40.tar.gz`, `repo40_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-18b.tar.gz` with its
-   `harness-2026-12-18b_tar_gz.sha256` (handed over together, 2026-12-18) —
+2. **Upload** `repo41.tar.gz`, `repo41_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-19.tar.gz` with its
+   `harness-2026-12-19_tar_gz.sha256` (handed over together, 2026-12-19) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
-   1b's and its four changes' files (§6.13, §6.15, §6.17, §6.19, §6.21,
-   §6.26, §6.27, §6.29, §6.30, §6.32). Check both hashes — by VALUE: an upload
+   1b's, its four changes' and part 1c's files (§6.13, §6.15, §6.17, §6.19,
+   §6.21, §6.26, §6.27, §6.29, §6.30, §6.32, §6.34). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1c designed (2026-12-18)"*, `HEAD~1` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~2` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~3` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~4` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~5` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~6` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~7` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~8`
+item 18 part 1c live (2026-12-19)"*, `HEAD~1` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~2` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~3` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~4` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~5` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~6` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~7` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~8` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~9` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~10`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~9` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~11` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~2` `aae290b`, part 1b's four changes** (§6.32);
-against this docs `HEAD` the image check reads MISMATCH until the next
-deploy, by design. ⚠ **Production's
+running image is `HEAD~1`, part 1c** (§6.34); against this docs `HEAD` the
+image check reads MISMATCH until the next deploy, by design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
 2026-11-30 before the deploy, its check line as expected), **item 7b's**
 (`2026-11-30-risk-hold.sql`, run 2026-12-01 before the deploy, its check line
 as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
 2026-12-16 before the deploy, its check line as expected), **item 18 part
 1a's** (`2026-12-17-estimates.sql`, run 2026-12-17 before the deploy, its check
-line as expected) **and part 1b's** (`2026-12-18-estimates-1b.sql`, run
-2026-12-18 before the deploy, its check line as expected, §6.30).
+line as expected), **part 1b's** (`2026-12-18-estimates-1b.sql`, run
+2026-12-18 before the deploy, its check line as expected, §6.30) **and part
+1c's** (`2026-12-19-estimates-1c.sql`, run 2026-12-19 before the deploy, its
+check line as expected, §6.34). **DNS:** `estimates.jkcabinets2you.com` → the
+box (Garrett, 2026-12-19), the customer's estimate pages' own host.
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
 session's commits — `git log --oneline
@@ -287,8 +292,8 @@ being added is how 16.4.0's critical advisories were found.
      (§6.24), 1a built, deployed and LIVE 2026-12-17 (§6.27), revised to
      Garrett's notes and mockup and decided (§6.28), 1b built, deployed and
      LIVE 2026-12-18 (§6.30), Garrett's four changes to it designed
-     (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33) — to
-     build; 19 (measuring
+     (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
+     deployed and LIVE 2026-12-19 (§6.34); 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -346,8 +351,9 @@ being added is how 16.4.0's critical advisories were found.
      2026-12-18 (§6.32). **1c** — Send estimate through Help Scout, the
      customer's Accept and questions on `estimates.jkcabinets2you.com`, a
      custom job's estimate status, promotions by manufacturer, Waypoint
-     printed as chosen — designed and decided (§6.33); to build, one deploy,
-     after Garrett's DNS record.
+     printed as chosen — designed and decided (§6.33); ✅ **built, migrated,
+     deployed and LIVE 2026-12-19 (§6.34)**, after Garrett's DNS record. Next:
+     the live test to his own conversation, with his OK.
    - **19. Measuring bookings, recognised** (found 2026-12-16, designing item
      18's measuring credit). A booking is a Shopify order of two lines, and
      the webhook files lines by vendor: a booking became ONE Cabinet order at
@@ -3916,3 +3922,158 @@ estimate sent to Garrett's own conversation #91, accepted on his phone.
 
 **Garrett's steps, in order:** the DNS record; then, with the patch, the
 migration pasted in Supabase (Run without RLS) before the deploy chain.
+
+### 6.34 Item 18, part 1c — AS BUILT, migrated, deployed, LIVE (2026-12-19)
+
+- **The base:** `2aaad2d`, §6.33's design, committed by Garrett's chain after
+  it pinned the 41 files 1c touches (THE FILES 1C TOUCHES MATCH). The control
+  tree is the box's at that commit. The deploy chain pinned the 64 files 1c
+  relies on and does not change (among them the stage logic, the
+  requirements, the order route and the specs functions Create custom quote
+  saves through), and the patch the base of each of the 54 it does.
+- **Garrett's DNS record** (before the deploy): `estimates` → `5.78.220.153`
+  at `jkcabinets2you.com`'s DNS; the chain read it (DNS:
+  estimates.jkcabinets2you.com IS THIS BOX).
+- **Built as decided** (§6.33), 54 paths — 17 new, 37 changed —
+  `patch_item18_estimates_1c_2026-12-19.py`, sha256 `f49676f2…`; the
+  migration also handed over on its own to paste, `95184987…`:
+  1. `migrations/2026-12-19-estimates-1c.sql` (new; 722 lines; idempotent —
+     run twice, the same check line; no table, column or row dropped, its
+     triggers re-made as 1a's and 1b's were): `eligible_makers` and its sync,
+     the document's version 3, `estimate_sends`, `estimate_views`,
+     `estimate_responses`, `orders.estimate_standing` and
+     `orders.estimate_followup` (the database's alone), the follow-up's
+     triggers (claimed for the sender; closed by Done or a stage move), every
+     write a function — begin a send, its lease and result, a hide, the link's
+     state, a view, Accept, a message — RLS on, no policy, `service_role`
+     alone.
+  2. New: `lib/estimateEmail`, `lib/estimateSend`, `lib/estimateLinks`,
+     `lib/estimateStanding`, `lib/createCustomJob`, `lib/customerHost`; the
+     routes `[ref]/send`, `[ref]/job`, `orders/[id]/followup`,
+     `public/estimate/[token]` and its `/pdf`; the customer's page
+     `app/e/[token]` (`page`, `EstimateCustomer`); `app/estimates/SendDialog`;
+     `components/EstimateChip`, `EstimateFollowupBanner`.
+  3. Changed: `lib/estimateMakers`, `estimateMath`, `estimateDoc`,
+     `estimateChecklist`, `estimatePdf`, `estimateServer`, `helpscout`,
+     `attention`, `data`; the routes `api/estimates`, `[ref]`, `[ref]/status`,
+     `settings`, `api/orders` (the shared create), `cron/helpscout-sync`,
+     `health-summary`; the builder, `CustomerCard`, `SidePanels`, `NotesScope`,
+     `EstimatesClient`, `SettingsClient`, `ui` (a wide dialog),
+     `EstimateStatus`, `JobEstimatesPanel`, `OrdersHubClient`, `OrderTable`,
+     `OrderModal`, `WorkClient` and its page; `proxy.ts` (the two hosts kept
+     apart), `app/layout.tsx` and `globals.css` (the customer page bare),
+     `next.config.mjs` (its headers; Shopify's CDN for the Review's email),
+     `config/deploy.yml` (the name, `ESTIMATES_URL`).
+  4. OMS-STATE ("Estimates — part 1c", §1, §4) and OPERATIONS (§1, §4, §5,
+     §6, §7, §10), amended in the same commit. No package.
+- **Changed from the design, inside its intent** (told Garrett with the
+  patch):
+  - (a) **Changes requested is read, not stored** — a change request on the
+    current sent revision — so the status rule and the freeze are as 1b left
+    them.
+  - (b) **The customer's link is the email itself**: its id and an
+    HMAC-SHA256 of it under `NEXTAUTH_SECRET`, checked before the database is
+    asked; nothing stored, no `estimate_links` table. ⚠ Rotating
+    `NEXTAUTH_SECRET` ends every link ever emailed (OPERATIONS §5); Send again
+    gives a new one.
+  - (c) The version-3 rule is version 2's, the offers' field aside.
+  - (d) **An earlier revision's link SHOWS the current one**, saying which it
+    replaces, rather than only pointing to it.
+  - (e) In the custom quote's conversation, To is its customer and the
+    subject its own, both shown and fixed; Cc stays editable.
+  - (f) **A revision marked accepted by a team member**: the follow-up, the
+    claim and the Teams card, no Help Scout note (nothing happened in the
+    conversation); the customer's page reads "Accepted on <date>", no
+    member's name.
+  - (g) A quote request still on its way to Help Scout is sent first; still
+    on its way, Send waits (never a second conversation).
+  - (h) The Custom Jobs filter is by the estimate the chip shows.
+  - (i) Caps: 200 openings kept a link a day; 20 messages a link a day.
+  - (j) **The chip, its column and its filter are for those with Estimates
+    access only** (point 8); anyone else sees the list and the job exactly as
+    before — the follow-up, which is the job owner's work, shows to its owner
+    either way.
+  - (k) **The email's kicker wraps on a phone** — found measuring it in
+    Chrome at 390 px: held on one line, "ESTIMATE JK-EST-1042-R1" pushed the
+    whole email 20 px sideways; the number itself never breaks.
+  - (l) The Review counts the PDF's pages by making it once (a draft's — not
+    kept) or reading the kept file.
+  - (m) The follow-up names the customer as they typed it ("Accepted online
+    by Jordan Ellis").
+  - (n) The customer's page allows zoom (the staff app's layout stops it).
+  - (o) A link the server did not make shows "This estimate is not available"
+    (200, noindex), as a withdrawn one does.
+- **Found, not this work's** (left as they are): the order modal's
+  duplicate-key warning for a custom job (React, in development builds only;
+  the box's tree raises the same three); Add Custom Order with a source the
+  table does not take answers 500 (the box's own, identical); and Next's
+  `/_next/static` and `/_next/image` are answered on both hosts, as the proxy's
+  matcher has always left them (the app's compiled files; no remote image is
+  allowed).
+- ⚠ **A rollback to 1b after 1c has saved a document would not read it**
+  (version 3 is new to 1b): roll forward.
+- **The proof** (`proof_1c.txt`, 205 checks, none failed — the pure
+  parts' 54 and the migration's 104 each counted there as one; the
+  control the box's tree at `2aaad2d`): the migration's own
+  (`proof_1c_migration.txt` — twice; 1b's writes taken after it; the offers kept in
+  step while 1b runs; every function's refusals; the follow-up's claim, Done
+  and stage move; the browser's roles refused); the pure parts (manufacturers,
+  offers counted once to one minimum, v1/v2/v3 documents, the statuses and
+  every case of the chip's order, the link against an independent HMAC, the
+  host, the email with Help Scout's attributes stripped, Before sending, the
+  page count against `pdfinfo`); the REAL routes on PostgreSQL with Help
+  Scout, Teams and Shopify stood in at their addresses (the offers; Create
+  custom quote through the specs panel's own function; the Review; Send into
+  the quote's conversation and a new one, the kept PDF attached byte for byte;
+  an answer lost and found, never twice; Help Scout refusing and the sync's
+  four attempts, red, then green; the earlier email hidden, a refused hide
+  retried; the customer's views, question, change request, Accept, twice,
+  expired, superseded, archived; the rate limits; Done; a stage move; every
+  PDF view printing Waypoint as chosen; the health row); the REAL screens in
+  jsdom on those routes (the builder's Review, Send, Not emailed and Retry,
+  Create custom quote, Jackie warned and held, the Custom Jobs list's chips
+  and filter, the job's follow-up and Done, My work); a member without
+  Estimates access drawn exactly as the box's tree draws them; unchanged where
+  it should be — 7a's eleven quote cases, Add Custom Order and every stored
+  1a and 1b document's totals identical on both trees; the typecheck the
+  control's, an error planted in each of the 48 TypeScript files, each
+  caught; eleven faults planted in the code, each caught by its test; `next
+  build`, served against a PostgREST stand-in over the seeded database — both
+  hosts by their Host header (the customer host answering the page, its
+  answers and its PDF only; the orders host none of them) — and **in headless
+  Chrome as an iPhone**, the customer's page under the app's own policy:
+  Viewed counted by its beacon, a question, Accept, Request updated pricing,
+  an earlier revision's link, the kept PDF; the email at a desktop's width
+  and a phone's. The patch: check, apply, again, a changed file. The chain on
+  a stand-in box (`proof_chain_1c.txt`).
+- **The harness** (`harness-2026-12-19.tar.gz`, its sha256 in
+  `harness-2026-12-19_tar_gz.sha256`, handed over together): `prove_1c.py`
+  and `prove_1c_migration.py`, the new tests (`est1c_*`), the Help Scout and
+  Teams stand-in, the PostgREST stand-in, the chain and its proof.
+- **Migrated** (Garrett, before the deploy; **Run without RLS**): the check
+  line as expected — both offers' makers `select, jk, hci, waypoint` (from
+  `select, jk, hci`); documents v3 0, invalid 0; the three tables; RLS on, no
+  policy; the eight triggers; `service_role` able, the browser's roles not.
+  The chain's MIGRATION PRESENT read it too.
+- **Deployed:** *"Item 18: estimates, part 1c (2026-12-19)"* — its hash: `git
+  log -2`. Before it, the image built from the working tree rendered a PDF
+  with the brand's font; after it, the running container did the same and was
+  the commit's.
+- **LIVE**, by the chain's checks: `estimates.jkcabinets2you.com` with its own
+  certificate, its root and `/login` not found, a link the server did not make
+  "not available"; the orders host's `/e/…` not found and its sign-in page
+  there.
+- **Next:** with Garrett's OK, the live test §6.33 set — an estimate sent to
+  his own conversation #91 and accepted on his phone — then his look.
+
+**The 2026-12-19 lessons (item 18, part 1c):**
+- **Measure an email at a phone's width before it is sent to anyone**: the
+  draft test proved the desktop; Chrome at 390 px found the kicker pushing it
+  sideways.
+- **Re-read the decided design against the build before the patch**: three
+  points (the Review's sending details and pages, the status for Estimates
+  access only, the email's look at a phone's width) were found that way and
+  built.
+- **A built server can read the sandbox's database** through a small
+  PostgREST stand-in (`hx/postgrest_shim.mjs`), so a server-rendered page is
+  proven in Chrome on real rows, not a sandbox-only page.
