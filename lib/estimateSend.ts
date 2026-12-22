@@ -26,7 +26,9 @@
  * Scout quotes a conversation's history under each reply, so a customer would
  * read R1's figures under R2's. After a send succeeds, that estimate number's
  * earlier emails IN THAT CONVERSATION are hidden -- never the customer's
- * messages, the team's replies, notes or another estimate's emails. A hide that
+ * messages, the team's replies, notes or another estimate's emails. (From part 1d
+ * the email carries no amount and no file; the hiding stays: an older email in
+ * the same conversation may still.) A hide that
  * fails never touches the send: it is recorded, shown and retried.
  *
  * ⚠ THE CUSTOMER'S ANSWERS (the estimate page): an acceptance is a NOTE in the
@@ -43,9 +45,10 @@ import {
 import { postTeamsCard } from "@/lib/teamsCard";
 import { customerUrl, linkToken } from "@/lib/estimateLinks";
 import { emailFacts, estimateEmailHtml } from "@/lib/estimateEmail";
+import { deciderName, replacedBy } from "@/lib/estimateRevisions";
 import { estimatePath, estimateRef, storedDoc } from "@/lib/estimateDoc";
 import { money } from "@/lib/estimateMath";
-import { PDF_BUCKET, jobTrail, pdfFileName } from "@/lib/estimateServer";
+import { jobTrail } from "@/lib/estimateServer";
 import { pushQuotes } from "@/lib/quoteHelpScout";
 
 export const ALARM_AFTER_ATTEMPTS = 4;
@@ -53,11 +56,12 @@ export const ALARM_AFTER_ATTEMPTS = 4;
 export interface SendRow {
   id: number; number: number; revision: number; to_email: string; cc: string[]; subject: string; first_name: string;
   hs_user_id: number; by_id: string; by_name: string; conversation_id: number | null; conversation_url: string | null;
-  new_conversation: boolean; thread_id: number | null; state: "pending" | "sent"; attempts: number; last_error: string | null;
+  /** `stopped`: never went, and never will -- its revision was canceled, or a newer one sent, first (1d). */
+  new_conversation: boolean; thread_id: number | null; state: "pending" | "sent" | "stopped"; attempts: number; last_error: string | null;
   created_at: string; sent_at: string | null; hide_state: "pending" | "done" | null; hide_attempts: number; hide_error: string | null;
-  hidden_at: string | null;
+  hidden_at: string | null; revoked_at: string | null; revoked_by_name: string | null;
 }
-export const SEND_COLUMNS = "id, number, revision, to_email, cc, subject, first_name, hs_user_id, by_id, by_name, conversation_id, conversation_url, new_conversation, thread_id, state, attempts, last_error, created_at, sent_at, hide_state, hide_attempts, hide_error, hidden_at";
+export const SEND_COLUMNS = "id, number, revision, to_email, cc, subject, first_name, hs_user_id, by_id, by_name, conversation_id, conversation_url, new_conversation, thread_id, state, attempts, last_error, created_at, sent_at, hide_state, hide_attempts, hide_error, hidden_at, revoked_at, revoked_by_name";
 
 const short = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 500);
 const convUrl = (id: number, number?: number) => `https://secure.helpscout.net/conversation/${id}${number ? `/${number}` : ""}`;
@@ -89,7 +93,7 @@ export async function quoteConversation(jobId: string): Promise<QuoteConversatio
 }
 
 // ── Sending ────────────────────────────────────────────────────────────────
-export type DeliverResult = { id: number; state: "sent" | "pending"; error: string | null; busy?: boolean };
+export type DeliverResult = { id: number; state: "sent" | "pending" | "stopped"; error: string | null; busy?: boolean };
 
 async function readSend(id: number): Promise<SendRow | null> {
   const { data } = await supabase.from("estimate_sends").select(SEND_COLUMNS).eq("id", id).maybeSingle();
@@ -151,24 +155,27 @@ async function deliverOne(s: SendRow): Promise<DeliverResult> {
       .eq("number", s.number).eq("revision", s.revision).maybeSingle();
     if (rv.error || !rv.data) throw new Error(`could not read the revision: ${rv.error?.message ?? "not there"}`);
     const rev = rv.data as { doc: unknown; pdf_path: string | null; customer_name: string; status: string };
+    // ⚠ The kept PDF is the customer's page's to give; the email carries none (§6.36 point 3).
     if (!rev.pdf_path) throw new Error("the revision has no kept PDF");
-    const file = await supabase.storage.from(PDF_BUCKET).download(rev.pdf_path);
-    if (file.error || !file.data) throw new Error(`could not read the kept PDF: ${file.error?.message ?? "not found"}`);
-    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    const others = await supabase.from("estimate_revisions").select("revision, status").eq("number", s.number);
+    if (others.error) throw new Error(`could not read the estimate's revisions: ${others.error.message}`);
+    const before = replacedBy((others.data ?? []) as { revision: number; status: string }[], s.revision);
     const sender = await supabase.from("team_members").select("name, role_title").eq("id", s.by_id).maybeSingle();
     const token = linkToken(s.id);
     const html = estimateEmailHtml({
-      ...emailFacts(storedDoc(rev.doc), s.number, s.revision),
-      firstName: s.first_name, link: customerUrl(s.id), pdfName: pdfFileName(s.number, s.revision),
+      ...emailFacts(storedDoc(rev.doc), s.number, s.revision, before?.revision ?? null),
+      firstName: s.first_name, link: customerUrl(s.id),
       sender: { name: String(sender.data?.name ?? s.by_name), title: String(sender.data?.role_title ?? "") },
     });
-    const pdf = { fileName: pdfFileName(s.number, s.revision), mimeType: "application/pdf", bytes };
 
     // ⚠ Looked for before a second try: never sent twice.
     if (s.attempts > 1) {
       const found = await sentBefore(s, token);
       if (found) return await recordSent(s, found.conversation, found.url, found.thread);
     }
+    // ⚠ Asked again right before it goes: canceled, or replaced, since this was picked up (the database has stopped it).
+    if (rev.status === "canceled") throw new Error("the estimate was canceled first, so it was not emailed");
+    if ((others.data ?? []).some((r) => r.status !== "draft" && Number(r.revision) > s.revision)) throw new Error("a newer revision was sent first, so it was not emailed");
 
     // ⚠ A CONVERSATION THIS EMAIL STARTED IS NEVER REPLIED INTO (2026-12-21):
     // Help Scout emailed it when the conversation was made, so a reply there
@@ -186,11 +193,11 @@ async function deliverOne(s: SendRow): Promise<DeliverResult> {
       if (conv.mailboxId !== mailboxId()) throw new Error(`conversation ${conv.id} is not in the OMS's inbox`);
       if (!conv.customer) throw new Error(`conversation ${conv.id} has no customer to reply to`);
       if (conv.threads >= 95) throw new Error(`conversation ${conv.id} has ${conv.threads} threads; Help Scout allows 100`);
-      const thread = await replyToConversation(conv.id, { customerId: conv.customer.id, html, userId: s.hs_user_id, cc: s.cc ?? [], file: pdf, status: "pending" });
+      const thread = await replyToConversation(conv.id, { customerId: conv.customer.id, html, userId: s.hs_user_id, cc: s.cc ?? [], status: "pending" });
       return await recordSent(s, conv.id, conv.url ?? convUrl(conv.id, conv.number), thread);
     }
     started = await startConversation({ subject: s.subject, to: s.to_email, name: rev.customer_name ?? "", html, userId: s.hs_user_id,
-      cc: s.cc ?? [], file: pdf, status: "pending", tags: [] });
+      cc: s.cc ?? [], status: "pending", tags: [] });
     const threads = await threadsOf(started.id);
     const reply = threads.find((t) => isEmailThread(t) && t.body.includes(token)) ?? threads.find(isEmailThread);
     if (!reply) throw new Error(`conversation ${started.id} was started but its email thread was not found`);
@@ -328,6 +335,46 @@ export async function notifyAccepted(a: { number: number; revision: number; by: 
       actions: [{ type: "Action.OpenUrl", title: "Open the estimate", url: `${base}/estimates/${estimatePath(a.number, a.revision)}` }],
     });
     if (!r.ok && !r.skipped) console.error(`[estimates] Teams was not told ${ref} was accepted: ${r.reason}`);
+  } catch (e) {
+    console.error(`[estimates] Teams card failed: ${short(e)}`);
+  }
+}
+
+/**
+ * ⚠ CANCELED: the team hears of it (2026-12-22, part 1d, §6.38 point 2) -- a Teams
+ * card with who, why, what was accepted before, and the job's stage. The customer
+ * is not told by it: the revised copy's email tells them. Never throws.
+ */
+export async function notifyCanceled(a: { number: number; revision: number; by: string; reason: string; next: "copy" | "none" }): Promise<void> {
+  try {
+    const ref = estimateRef(a.number, a.revision);
+    const [rev, est] = await Promise.all([
+      supabase.from("estimate_revisions").select("total_cents, customer_name, decided_at, decided_by, decided_by_name").eq("number", a.number).eq("revision", a.revision).maybeSingle(),
+      supabase.from("estimates").select("job_id").eq("number", a.number).maybeSingle(),
+    ]);
+    const jobId = (est.data?.job_id as string | null) ?? null;
+    const job = jobId ? await supabase.from("orders").select("name, stage").eq("id", jobId).maybeSingle() : null;
+    const accepted = rev.data?.decided_at && rev.data.decided_by_name ? `${deciderName(String(rev.data.decided_by_name))}${rev.data.decided_by === null ? " (online)" : ""}` : "";
+    const base = (process.env.NEXTAUTH_URL || "https://www.ordersjkcabinets2you.com").replace(/\/+$/, "");
+    const facts = [
+      { title: "Estimate", value: ref },
+      { title: "Total", value: rev.data ? money(Number(rev.data.total_cents)) : "" },
+      { title: "Customer", value: String(rev.data?.customer_name ?? "") },
+      { title: "Decided by", value: accepted },
+      { title: "Canceled by", value: a.by },
+      { title: "Why", value: a.reason },
+      ...(jobId ? [{ title: "Custom quote", value: `${jobId}${job?.data?.name ? ` · ${String(job.data.name)}` : ""}${job?.data?.stage ? ` · ${String(job.data.stage)}` : ""}` }] : []),
+    ].filter((f) => f.value);
+    const r = await postTeamsCard({
+      $schema: "http://adaptivecards.io/schemas/adaptive-card.json", type: "AdaptiveCard", version: "1.4",
+      body: [
+        { type: "TextBlock", text: `Estimate canceled: ${ref}`, weight: "Bolder", size: "Medium", wrap: true },
+        { type: "TextBlock", text: a.next === "copy" ? "A revised copy is in progress. The customer's link shows it is canceled until the copy is sent." : "The customer's link shows it is canceled.", wrap: true },
+        { type: "FactSet", facts },
+      ],
+      actions: [{ type: "Action.OpenUrl", title: "Open the estimate", url: `${base}/estimates/${estimatePath(a.number, a.revision)}` }],
+    });
+    if (!r.ok && !r.skipped) console.error(`[estimates] Teams was not told ${ref} was canceled: ${r.reason}`);
   } catch (e) {
     console.error(`[estimates] Teams card failed: ${short(e)}`);
   }

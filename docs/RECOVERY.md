@@ -77,8 +77,8 @@ Each scenario has a section below.
 
 The laptop holds a dated copy of each file that exists only on the box:
 `.env.kamal`, `.cron-secret` and `healthchecks.map`. **Re-copy them after any
-change to `.env.kamal` or the map** — the next is the GHCR token, due before
-2027-01-02 (OPERATIONS §5). On 2026-11-23 the only copy was from 2026-05-20,
+change to `.env.kamal` or the map** — the last was the GHCR token, renewed
+2026-12-22 (OPERATIONS §5). On 2026-11-23 the only copy was from 2026-05-20,
 and 12 of the 24 keys in it were missing or different: a rebuild from it would
 not have deployed, verified a Shopify webhook, reached Help Scout, served
 either website form, synced Avis or posted the digest.

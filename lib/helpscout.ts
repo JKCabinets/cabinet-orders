@@ -296,7 +296,7 @@ export async function findConversationsByRef(ref: string): Promise<Conversation[
     .map((c) => ({ id: Number(c.id), url: typeof c._links?.web?.href === "string" ? c._links.web.href as string : null }));
 }
 
-/** A file for a reply: its name and its bytes. */
+/** A file for a reply: its name and its bytes. ⚠ An estimate email carries none (2026-12-22, item 18 part 1d, §6.36 point 3). */
 export interface ReplyFile { fileName: string; mimeType: string; bytes: Uint8Array }
 const attachment = (f: ReplyFile) => ({ fileName: f.fileName, mimeType: f.mimeType, data: Buffer.from(f.bytes).toString("base64") });
 
@@ -306,11 +306,11 @@ const attachment = (f: ReplyFile) => ({ fileName: f.fileName, mimeType: f.mimeTy
  * `status`. Returns the new thread's id (Resource-ID).
  */
 export async function replyToConversation(conversationId: number, r: {
-  customerId: number; html: string; userId: number; cc: string[]; file: ReplyFile; status: "active" | "pending" | "closed";
+  customerId: number; html: string; userId: number; cc: string[]; file?: ReplyFile; status: "active" | "pending" | "closed";
 }): Promise<number> {
   const res = await call(`/conversations/${conversationId}/reply`, { method: "POST", json: {
     customer: { id: r.customerId }, text: r.html, user: r.userId, assignTo: r.userId, status: r.status,
-    ...(r.cc.length ? { cc: r.cc } : {}), attachments: [attachment(r.file)],
+    ...(r.cc.length ? { cc: r.cc } : {}), ...(r.file ? { attachments: [attachment(r.file)] } : {}),
   } });
   if (res.status !== 201) await refused(res, "to the reply");
   const id = Number(res.headers.get("Resource-ID"));
@@ -323,12 +323,12 @@ export async function replyToConversation(conversationId: number, r: {
  * conversation from `userId` to `to`, assigned to them, `status`.
  */
 export async function startConversation(r: {
-  subject: string; to: string; name: string; html: string; userId: number; cc: string[]; file: ReplyFile; status: "active" | "pending" | "closed"; tags: string[];
+  subject: string; to: string; name: string; html: string; userId: number; cc: string[]; file?: ReplyFile; status: "active" | "pending" | "closed"; tags: string[];
 }): Promise<Conversation> {
   return createConversation({
     subject: r.subject, customer: { email: r.to, ...nameParts(r.name) }, mailboxId: mailboxId(), type: "email", status: r.status,
     user: r.userId, assignTo: r.userId, tags: r.tags,
-    threads: [{ type: "reply", customer: { email: r.to }, text: r.html, ...(r.cc.length ? { cc: r.cc } : {}), attachments: [attachment(r.file)] }],
+    threads: [{ type: "reply", customer: { email: r.to }, text: r.html, ...(r.cc.length ? { cc: r.cc } : {}), ...(r.file ? { attachments: [attachment(r.file)] } : {}) }],
   });
 }
 

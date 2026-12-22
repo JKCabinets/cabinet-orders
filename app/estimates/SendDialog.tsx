@@ -13,6 +13,8 @@
  *     and nothing is sent until one is chosen. The From name is the inbox's
  *     ("JK Cabinets 2 You"); the card signs with your name and title, and Help
  *     Scout adds the company's phone and hours.
+ *   - ⚠ The email carries no estimate (1d, §6.36 point 3): no attachment, no
+ *     amount. The PDF is made and kept; the customer has it on their page.
  *   - Sending: a draft is frozen and its PDF kept, exactly as Mark as sent; then
  *     Help Scout is asked. Not emailed: the estimate says so with Retry.
  */
@@ -31,7 +33,7 @@ type Review = {
   details: { prepared_by: string; valid_through: string; view: string; total_label: string; total: string };
 };
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export type SendResult = { state: "sent" | "pending"; error: string | null; send_id: number; froze: boolean };
+export type SendResult = { state: "sent" | "pending" | "stopped"; error: string | null; send_id: number; froze: boolean };
 
 /**
  * `path`: the revision's address, naming it (1d) -- the Original's Review is never a later draft's. `onClose(true)`: the
@@ -153,7 +155,7 @@ export function SendDialog({ refText, path, onClose, onDone }: { refText: string
               <FileText className="w-4 h-4 text-cream/60" />
               <span>{rv.pdf.name} · {rv.pdf.view}{rv.pdf.pages ? ` · ${rv.pdf.pages} page${rv.pdf.pages > 1 ? "s" : ""}` : ""}</span>
               <a className="underline inline-flex items-center gap-1" href={rv.pdf.url} target="_blank" rel="noreferrer">View PDF<ExternalLink className="w-3 h-3" /></a>
-              <span className="w-full text-cream/55">{rv.pdf.kept ? "Attached, as it was sent." : "Made, kept and attached when you send."}</span>
+              <span className="w-full text-cream/55">{rv.pdf.kept ? "Kept as it was sent; not attached." : "Made and kept when you send; not attached."} The customer views and downloads it on their estimate page.</span>
             </div>
             <div className="rounded-lg border border-white/12 px-3 py-2.5 text-[12.5px]" data-details>
               <p className={LABEL}>Sending details</p>
@@ -161,7 +163,7 @@ export function SendDialog({ refText, path, onClose, onDone }: { refText: string
                 <div key={k} className="flex justify-between gap-3 py-0.5"><span className="text-cream/60">{k}</span><span className="text-cream text-right">{v}</span></div>
               ))}
             </div>
-            <p className="text-[11.5px] text-cream/50">{rv.draft ? "Sending marks this revision sent and locks it, as Mark as sent does; Revise makes the next one." : "The same kept PDF goes again; the revision does not change."} The customer&rsquo;s buttons open their own estimate page.</p>
+            <p className="text-[11.5px] text-cream/50">{rv.draft ? "Sending marks this revision sent and locks it, as Mark as sent does; Revise makes the next one." : "The same estimate goes again, with a new link; the revision does not change."} The email shows no amounts. Its button opens the customer&rsquo;s own estimate page; the link works for 90 days.</p>
           </div>
           <div className="min-w-0">
             <p className={LABEL}>The email</p>

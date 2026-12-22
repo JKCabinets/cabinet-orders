@@ -7,9 +7,11 @@ import { PDF_BUCKET, pdfFileName } from "@/lib/estimateServer";
 
 /**
  * GET /api/public/estimate/<link>/pdf (2026-12-19, item 18 part 1c;
- * SESSION-HANDOFF-2026-11-06.md §6.33 point 6) -- the customer's PDF: the KEPT
- * file of the revision their page shows (the current one), exactly the bytes
- * it was sent with (its sha256 checked). ⚠ PUBLIC: no session; served only on
+ * SESSION-HANDOFF-2026-11-06.md §6.33 point 6; from part 1d, §6.38 point 4) -- the
+ * customer's PDF: the KEPT file of the LINK'S OWN revision, exactly the bytes it
+ * was sent with (its sha256 checked), one tap, no check -- while the link shows that
+ * estimate: a canceled, outdated, revoked or 90-day-old link has none. The first
+ * download through each link is on the estimate's trail. ⚠ PUBLIC: no session; served only on
  * estimates.jkcabinets2you.com; rate limited, refusing when the limiter fails.
  */
 type Ctx = { params: Promise<{ token: string }> };
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const { token } = await ctx.params;
   const sendId = readLinkToken(token);
   if (sendId === null) return notFound();
-  const { data, error } = await supabase.rpc("estimate_link_state", { p_send: sendId });
+  const { data, error } = await supabase.rpc("estimate_link_pdf", { p_send: sendId, p_device: (req.headers.get("user-agent") ?? "").slice(0, 300) });
   const st = data as { ok: boolean; number?: number; revision?: number; pdf_path?: string | null; pdf_sha256?: string | null } | null;
   if (error || !st?.ok || !st.pdf_path || !st.pdf_sha256) return notFound();
   const file = await supabase.storage.from(PDF_BUCKET).download(st.pdf_path);

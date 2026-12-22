@@ -6,27 +6,30 @@
  *   - the customer's measuring booking (item 19), matched by the job's email or
  *     phone: when, measured or not, the fee and whether paid, where its credit
  *     went;
- *   - the job's estimates with EVERY revision: number, status, total, date --
- *     and (1c) when and to whom it was emailed, when first viewed, and who
- *     accepted or declined it and when -- each opening the estimate;
+ *   - the job's estimates: number, status, total, date -- and (1c) when and to
+ *     whom it was emailed, when first viewed, who accepted or declined it and when
+ *     -- each opening the estimate. ⚠ WHAT THE CUSTOMER HAS FIRST, by itself (1d,
+ *     §6.39 point 5), a draft in progress beside it; every earlier revision under
+ *     HISTORY, for the team only: canceled by whom, when and why, and its kept PDF;
  *   - New estimate: made at once, linked to the job, its customer, rooms,
  *     finishes, booking and SKU lines imported (1b, §6.28 point 1).
  * A standalone estimate is linked to a job from the estimate itself.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Calculator, Plus } from "lucide-react";
+import { Calculator, ChevronDown, FileText, Plus } from "lucide-react";
 import type { Order } from "@/lib/data";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
 import { longDate, money } from "@/lib/estimateMath";
-import { deciderName, revisionName } from "@/lib/estimateRevisions";
+import { deciderName, draftOver, revisionName, standingRevision } from "@/lib/estimateRevisions";
 import { EstimateStatus } from "./EstimateStatus";
 import { PILL_MAIN } from "./pill";
 
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-cream/45 mb-1.5";
 
 type Revision = { revision: number; ref: string; path: string; status: string; total_cents: number; estimate_date: string | null; saved_at: string;
-  sent_at: string | null; emailed_to: string | null; emailed_at: string | null; viewed_at: string | null; decided_at: string | null; decided_by_name: string | null };
+  sent_at: string | null; emailed_to: string | null; emailed_at: string | null; viewed_at: string | null; decided_at: string | null; decided_by_name: string | null; online: boolean;
+  canceled_at: string | null; canceled_by_name: string | null; cancel_reason: string | null; has_pdf: boolean };
 const PHOENIX = "America/Phoenix";
 const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: PHOENIX });
 /** "Emailed Dec 19 to jordan@… · viewed Dec 20 · accepted Dec 21 by Jordan Ellis (customer)" */
@@ -35,9 +38,11 @@ function revisionFacts(r: Revision): string {
   if (r.emailed_at) out.push(`emailed ${day(r.emailed_at)}${r.emailed_to ? ` to ${r.emailed_to}` : ""}`);
   else if (r.sent_at) out.push(`sent ${day(r.sent_at)}`);
   if (r.viewed_at) out.push(`viewed ${day(r.viewed_at)}`);
-  if (r.decided_at && (r.status === "approved" || r.status === "declined")) {
-    out.push(`${r.status === "approved" ? "accepted" : "declined"} ${day(r.decided_at)}${r.decided_by_name ? ` by ${r.decided_by_name}` : ""}`);
+  if (r.decided_at && (r.status === "approved" || r.status === "declined" || r.status === "canceled")) {
+    const who = deciderName(r.decided_by_name);
+    out.push(`${r.online || r.status === "approved" ? "accepted" : r.status === "declined" ? "declined" : "decided"} ${day(r.decided_at)}${who ? ` by ${who}` : ""}${r.online ? ", online" : ""}`);
   }
+  if (r.canceled_at) out.push(`canceled ${day(r.canceled_at)}${r.canceled_by_name ? ` by ${r.canceled_by_name}` : ""}${r.cancel_reason ? `: ${r.cancel_reason}` : ""}`);
   return out.join(" · ");
 }
 type JobEstimate = { number: number; ref: string; revisions: Revision[] };
@@ -46,12 +51,55 @@ function acceptedOf(list: JobEstimate[]): { r: Revision; words: string }[] {
   return list.flatMap((e) => e.revisions.filter((r) => r.status === "approved"))
     .sort((a, b) => ((a.decided_at ?? "") < (b.decided_at ?? "") ? 1 : -1))
     .map((r) => {
-      const online = / \(customer\)$/.test(r.decided_by_name ?? ""), who = deciderName(r.decided_by_name);
+      const online = r.online, who = deciderName(r.decided_by_name);
       return { r, words: [money(r.total_cents), `${r.decided_at ? day(r.decided_at) : ""}${who ? ` ${online ? "by" : "marked by"} ${who}` : ""}${online ? ", online" : ""}`.trim()].filter(Boolean).join(" · ") };
     });
 }
 type Booking = { id: number; order_ref: string; booked_on: string; appointment_label: string; measured: boolean; cancelled: boolean;
   fee_cents: number; paid: boolean; credit_where: string | null; credit_until: string };
+
+/** One revision: its line opens it; under it what happened, and -- once sent -- its kept PDF. */
+function RevisionLine({ r }: { r: Revision }) {
+  const facts = revisionFacts(r);
+  return (
+    <div className="flex items-start gap-1.5" data-revision-line={r.path} data-status-line={r.status}>
+      <Link href={`/estimates/${r.path}`} className="flex-1 min-w-0 flex flex-col gap-0.5 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-cream/85 w-[118px] shrink-0">{r.ref}</span>
+          <EstimateStatus status={r.status} />
+          <span className="flex-1 text-cream/55 truncate">{r.estimate_date ? longDate(r.estimate_date) : ""}</span>
+          <span className="tabular-nums text-cream/85">{money(r.total_cents)}</span>
+        </span>
+        {facts && <span className="sm:pl-[126px] text-[10.5px] text-cream/55 break-words" data-revision-facts>{facts}</span>}
+      </Link>
+      {r.has_pdf && (
+        <a href={`/api/estimates/${r.path}/pdf`} target="_blank" rel="noreferrer" title={`${r.ref}, the PDF as it was sent`} aria-label={`${r.ref}: its PDF as sent`} data-pdf={r.path}
+          className="mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full border border-cream/15 bg-white/4 text-cream/60 hover:bg-white/10 hover:text-cream shrink-0"><FileText className="w-3 h-3" /></a>
+      )}
+    </div>
+  );
+}
+/** One estimate: what the customer has (else its draft), a draft in progress, then its history. */
+function OneEstimate({ e }: { e: JobEstimate }) {
+  const [open, setOpen] = useState(false);
+  const now = standingRevision(e.revisions), draft = draftOver(e.revisions);
+  if (!now) return null;
+  const past = e.revisions.filter((r) => r !== now && r !== draft).sort((a, b) => b.revision - a.revision);
+  return (
+    <div className="flex flex-col gap-1" data-estimate={e.ref}>
+      <RevisionLine r={now} />
+      {draft && <RevisionLine r={draft} />}
+      {past.length > 0 && (
+        <div className="ml-2" data-history={e.ref}>
+          <button type="button" className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-cream/15 bg-white/4 text-[10px] uppercase tracking-wider text-cream/65 hover:text-cream" aria-expanded={open} onClick={() => setOpen(!open)}>
+            History ({past.length}), team only<ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && <div className="mt-1 flex flex-col gap-0.5 opacity-90">{past.map((r) => <RevisionLine key={r.path} r={r} />)}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function JobEstimatesPanel({ order }: { order: Order }) {
   const access = useEstimatesAccess();
@@ -127,24 +175,7 @@ export function JobEstimatesPanel({ order }: { order: Order }) {
         : estimates.length === 0 ? <p className="text-[11px] text-cream/55">None yet.</p>
         : (
           <div className="flex flex-col gap-1.5">
-            {estimates.map((e) => (
-              <div key={e.number} className="flex flex-col gap-1" data-estimate={e.ref}>
-                {e.revisions.map((r) => {
-                  const facts = revisionFacts(r);
-                  return (
-                    <Link key={r.ref} href={`/estimates/${r.path}`} className="flex flex-col gap-0.5 px-2 py-1 rounded-md hover:bg-white/6 text-[11px]">
-                      <span className="flex items-center gap-2">
-                        <span className="font-mono text-cream/85 w-[118px]">{r.ref}</span>
-                        <EstimateStatus status={r.status} />
-                        <span className="flex-1 text-cream/55 truncate">{r.estimate_date ? longDate(r.estimate_date) : ""}</span>
-                        <span className="tabular-nums text-cream/85">{money(r.total_cents)}</span>
-                      </span>
-                      {facts && <span className="pl-[126px] text-[10.5px] text-cream/50 truncate" data-revision-facts>{facts}</span>}
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
+            {estimates.map((e) => <OneEstimate key={e.number} e={e} />)}
           </div>
         )}
     </div>

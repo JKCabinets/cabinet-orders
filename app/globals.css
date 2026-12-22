@@ -190,3 +190,54 @@ html, body { overflow-x: hidden; touch-action: pan-y; }
 html.customer { color-scheme: light; }
 html.customer body { background: #F0ECE4; background-image: none; color: #1A1A18; touch-action: auto; }
 html.customer body::before { display: none; }
+
+/* ── The estimate builder's rows (2026-12-22, item 18 part 1d; app/estimates/RoomsEditor.tsx) ──
+   A room's finishes, priced lines and items, laid out by the width of THEIR OWN card (a container query), not the
+   window's: the same card is half as wide beside the summary at 1280 px, in Split view, and on a phone.
+   ⚠ minmax(0, …) everywhere: an input has a width of its own, and pushed the row past its card. */
+.est-rows { container-type: inline-size; }
+/* A container is painted by itself: its open list of door styles goes over what follows. */
+.est-rows:focus-within { position: relative; z-index: 20; }
+.est-row { display: grid; gap: 0.5rem; align-items: center; }
+.est-row > * { min-width: 0; }
+.est-finish { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 24px; }
+.est-row > .c-fin { grid-area: fin; }
+.est-row > .c-sku { grid-area: sku; }
+.est-row > .c-desc { grid-area: desc; }
+.est-row > .c-qty { grid-area: qty; }
+.est-row > .c-unit { grid-area: unit; }
+.est-row > .c-amt { grid-area: amt; }
+.est-row > .c-del { grid-area: del; }
+.est-line { grid-template: "sku desc qty unit amt del" auto / 96px minmax(0, 1fr) 60px 100px 92px 24px; }
+.est-line.est-two { grid-template: "fin sku desc qty unit amt del" auto / 110px 90px minmax(0, 1fr) 56px 96px 90px 24px; }
+.est-item { grid-template: "sku desc qty del" auto / 96px minmax(0, 1fr) 60px 24px; }
+.est-item.est-two { grid-template: "fin sku desc qty del" auto / 110px 90px minmax(0, 1fr) 56px 24px; }
+/* Beside the summary at 1280 px: a line's finish goes under its description. */
+@container (max-width: 640px) {
+  .est-line.est-two { grid-template: "sku desc qty unit amt del" auto ". fin . . . ." auto / 92px minmax(0, 1fr) 52px 92px 84px 24px; }
+  .est-item.est-two { grid-template: "sku desc qty del" auto ". fin . ." auto / 96px minmax(0, 1fr) 60px 24px; }
+  .est-head > .c-fin { display: none; }
+  .est-head.est-line.est-two { grid-template: "sku desc qty unit amt del" auto / 92px minmax(0, 1fr) 52px 92px 84px 24px; }
+  .est-head.est-item.est-two { grid-template: "sku desc qty del" auto / 96px minmax(0, 1fr) 60px 24px; }
+  .est-two:not(.est-head) { padding-bottom: 0.5rem; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+}
+/* Split view: two rows for every line, the heads gone (each field names itself); finishes two by two. */
+@container (max-width: 470px) {
+  .est-head.est-line, .est-head.est-finish { display: none; }
+  .est-finish { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 24px; }
+  .est-finish > :nth-child(3) { grid-area: 2 / 1; }
+  .est-finish > :nth-child(4) { grid-area: 2 / 2; }
+  .est-finish > :nth-child(5) { grid-area: 1 / 3; }
+  .est-line { grid-template: "sku desc desc desc desc del" auto ". . qty unit amt amt" auto / 92px minmax(0, 1fr) 50px 86px 52px 24px; }
+  .est-line.est-two { grid-template: "sku desc desc desc desc del" auto "fin fin qty unit amt amt" auto / 92px minmax(0, 1fr) 50px 86px 52px 24px; }
+  .est-line:not(.est-head), .est-finish:not(.est-head) { padding-bottom: 0.625rem; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+}
+/* A phone: a row takes as many lines as it needs. */
+@container (max-width: 370px) {
+  .est-head.est-item { display: none; }
+  .est-line { grid-template: "sku sku sku del" auto "desc desc desc desc" auto "qty unit amt amt" auto / 56px minmax(0, 1fr) minmax(0, 1fr) 24px; }
+  .est-line.est-two { grid-template: "sku sku sku del" auto "desc desc desc desc" auto "fin fin fin fin" auto "qty unit amt amt" auto / 56px minmax(0, 1fr) minmax(0, 1fr) 24px; }
+  .est-item { grid-template: "sku qty del" auto "desc desc desc" auto / minmax(0, 1fr) 60px 24px; }
+  .est-item.est-two { grid-template: "sku qty del" auto "desc desc desc" auto "fin fin fin" auto / minmax(0, 1fr) 60px 24px; }
+  .est-item:not(.est-head) { padding-bottom: 0.625rem; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+}

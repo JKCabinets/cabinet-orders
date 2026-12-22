@@ -11,6 +11,7 @@ import { beforeSending } from "@/lib/estimateChecklist";
 import { shownStatusOf } from "@/lib/estimateStanding";
 import { acceptedOther } from "@/lib/estimateRevisions";
 import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
+import { datedEvents, linkUntil, mergeTimeline, type EstimateEvent } from "@/lib/estimateTimeline";
 
 /**
  * /api/estimates/JK-EST-1042[-R1] (2026-12-17, item 18; part 1a, revised for
@@ -20,12 +21,16 @@ import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
  * what the customer has (GET), and saves or deletes the draft in progress.
  *
  * GET    the estimate: its revision in the document's
- *        version 3 (an older draft upgraded, nothing lost), its totals and its
+ *        version 4 (an older draft upgraded, nothing lost -- `stored_v` the version
+ *        it is kept in), its totals and its
  *        Before-sending checklist by the shared libraries, every revision with
  *        its status as shown (Viewed, Changes requested, Expired, Superseded --
  *        read, never stored), its trail, the settings and the booking it is
  *        built against, the team (Prepared by), the caller's access, once sent
- *        its kept PDF -- and (1c) its emails and the customer's answers.
+ *        its kept PDF -- and (1c) its emails and the customer's answers; (1d) each
+ *        emailed link's state, the acceptance record, and the trail merged with
+ *        what the dates say (lib/estimateTimeline): the newest 100, the rest at
+ *        /history.
  * PUT    a save -- { base_version, doc }: the version it started from and the
  *        caller's lease, both held by the database (estimate_save); refused, it
  *        says why, and a conflict returns the newer document ("load theirs").
@@ -47,6 +52,8 @@ import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
  */
 
 type Ctx = { params: Promise<{ ref: string }> };
+/** The trail's newest entries, with the estimate; the rest on request (/history). */
+const HISTORY_FIRST = 100;
 
 async function resolve(ctx: Ctx) {
   const { ref } = await ctx.params;
@@ -79,18 +86,24 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const context = await loadContext(rev.doc.measuring.booking_id);
   if ("error" in context) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
   const [events, team, job, sends, answers, signals] = await Promise.all([
-    supabase.from("estimate_events").select("revision, event, by_name, at, detail").eq("number", ref.number).order("id", { ascending: false }).limit(100),
+    supabase.from("estimate_events").select("revision, event, by_name, at, detail", { count: "exact" }).eq("number", ref.number).order("id", { ascending: false }).limit(HISTORY_FIRST),
     supabase.from("team_members").select("id, name, active").order("name"),
-    got.estimate.job_id ? supabase.from("orders").select("id, name, type").eq("id", got.estimate.job_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    got.estimate.job_id ? supabase.from("orders").select("id, name, type, stage").eq("id", got.estimate.job_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     supabase.from("estimate_sends").select(SEND_COLUMNS).eq("number", ref.number).order("id", { ascending: false }).limit(50),
-    supabase.from("estimate_responses").select("id, revision, kind, name, message, at, hs_state, hs_last_error").eq("number", ref.number).order("id", { ascending: false }).limit(50),
+    supabase.from("estimate_responses").select("id, revision, kind, name, message, at, hs_state, hs_last_error, amount_cents, valid_until, pdf_sha256, terms_version, terms_text, accepted_line, send_id, device, address").eq("number", ref.number).order("id", { ascending: false }).limit(50),
     customerSignals([ref.number]),
   ]);
   const failed = events.error ?? team.error ?? job.error ?? sends.error ?? answers.error;
   if (failed) return NextResponse.json({ error: failed.message }, { status: 500 });
   if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
   const today = arizonaToday();
+  const now = new Date().toISOString();
   const totals = estimateTotals(rev.doc);
+  const sent = (sends.data ?? []) as SendRow[];
+  const dated = datedEvents(got.revisions, sent.map((x) => ({ revision: x.revision, to: x.to_email, sent_at: x.sent_at, revoked_at: x.revoked_at })), now);
+  const more = (events.count ?? 0) > (events.data ?? []).length;
+  // While earlier entries are left out, so are the dates before them.
+  const oldest = more && events.data?.length ? new Date(String(events.data[events.data.length - 1].at)).toISOString() : "";
   const latest = got.revisions.length ? got.revisions[got.revisions.length - 1].revision : rev.revision;
   // ⚠ THE STATUS AS SHOWN (§6.33 point 7): read from the views, the answers, a later revision and the date.
   const lastIssued = Math.max(-1, ...got.revisions.filter((r) => r.status !== "draft").map((r) => r.revision));
@@ -98,25 +111,29 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     viewed: signals.viewed.has(`${ref.number}:${r.revision}`), changes: signals.changes.has(`${ref.number}:${r.revision}`), later: r.revision < lastIssued }, today);
   return NextResponse.json({
     number: ref.number, ref: estimateRef(ref.number, rev.revision), path: estimatePath(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
-    estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name } : null, booking_id: got.estimate.booking_id,
+    estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name, stage: String(job.data.stage ?? "") } : null, booking_id: got.estimate.booking_id,
       archived_at: got.estimate.archived_at, created_by: got.estimate.created_by, created_by_name: got.estimate.created_by_name, created_at: got.estimate.created_at },
     revisions: got.revisions.map((r) => ({ ...r, ref: estimateRef(ref.number, r.revision), path: estimatePath(ref.number, r.revision),
       viewed_at: signals.viewed.get(`${ref.number}:${r.revision}`) ?? null,
       shown: shown(r, r.revision === rev.revision ? rev.doc.valid_until : r.valid_until) })),
-    rev: { status: shown(rev, rev.doc.valid_until), stored_status: rev.status, version: rev.version, doc: rev.doc,
+    rev: { status: shown(rev, rev.doc.valid_until), stored_status: rev.status, stored_v: rev.stored_v, version: rev.version, doc: rev.doc,
       totals, checklist: beforeSending(rev.doc, totals, { forSend: false, linked: !!got.estimate.job_id }),
       saved_at: rev.saved_at, saved_by_name: rev.saved_by_name, sent_at: rev.sent_at, sent_by_name: rev.sent_by_name,
       decided_at: rev.decided_at, decided_by_name: rev.decided_by_name, online: acceptedOnline(rev),
+      canceled_at: rev.canceled_at, canceled_by_name: rev.canceled_by_name, cancel_reason: rev.cancel_reason,
       pdf: rev.pdf_path ? { file: pdfFileName(ref.number, rev.revision), sha256: rev.pdf_sha256 } : null,
       blank: rev.status === "draft" && rev.revision === 0 && rev.version === 1 && got.revisions.length === 1 && !got.estimate.job_id
         && got.estimate.created_by === auth.me.id && isBlankDoc(rev.doc),
       lease: rev.lease_holder ? { holder: rev.lease_holder, holder_name: rev.lease_holder_name, since: rev.lease_since, until: rev.lease_until } : null },
-    events: events.data ?? [],
+    events: mergeTimeline((events.data ?? []) as EstimateEvent[], dated.filter((e) => e.at >= oldest)), events_more: more,
     // 1c: every email of the estimate, and the customer's answers.
-    sends: ((sends.data ?? []) as SendRow[]).map((x) => ({ id: x.id, revision: x.revision, ref: estimateRef(ref.number, x.revision), to: x.to_email, cc: x.cc,
+    sends: sent.map((x) => ({ id: x.id, revision: x.revision, ref: estimateRef(ref.number, x.revision), to: x.to_email, cc: x.cc,
       state: x.state, attempts: x.attempts, last_error: x.last_error, created_at: x.created_at, sent_at: x.sent_at, by_name: x.by_name,
-      conversation_url: x.conversation_url, new_conversation: x.new_conversation, hide_state: x.hide_state, hide_error: x.hide_error })),
-    answers: answers.data ?? [],
+      conversation_url: x.conversation_url, new_conversation: x.new_conversation, hide_state: x.hide_state, hide_error: x.hide_error,
+      // 1d: the link in it -- live until its 90th day, expired, or revoked.
+      link: x.state !== "sent" || !x.sent_at ? null : { state: x.revoked_at ? "revoked" : linkUntil(x.sent_at) < today ? "expired" : "live", until: linkUntil(x.sent_at),
+        revoked_at: x.revoked_at, revoked_by_name: x.revoked_by_name } })),
+    answers: (answers.data ?? []).map((a) => ({ ...a, sent_to: a.kind === "accept" ? sent.find((x) => x.id === a.send_id)?.to_email ?? null : null })),
     viewed: Object.fromEntries(got.revisions.map((r) => [r.revision, signals.viewed.get(`${ref.number}:${r.revision}`) ?? null])),
     context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking },
     team: (team.data ?? []).map((t) => ({ id: t.id, name: t.name, active: t.active })),

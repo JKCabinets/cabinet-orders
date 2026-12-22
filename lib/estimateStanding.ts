@@ -4,8 +4,9 @@
  * list, the builder, a job's Estimates section, the Custom Jobs list and My work
  * all read it from here, so they never disagree.
  *
- * STORED are only Draft, Sent, Accepted (1b's `approved`) and Declined. The rest
- * is READ:
+ * STORED are only Draft, Sent, Accepted (1b's `approved`), Declined and -- from 1d --
+ * Canceled (§6.38 point 2: by the team, with a reason; never left). The rest is
+ * READ:
  *   Viewed             the customer's page was seen (a person, not a scanner);
  *   Changes requested  the customer asked for changes on this revision;
  *   Expired            sent, and Arizona's date is past Valid through;
@@ -14,7 +15,7 @@
  *
  * ⚠ A JOB'S CHIP (§6.33 point 8, Garrett 2026-12-18): one estimate shows -- the
  * accepted one; else an outstanding one (Changes requested, then Viewed, then
- * Sent, the latest first); else a declined or expired one; a draft only when
+ * Sent, the latest first); else a declined, expired or canceled one; a draft only when
  * nothing has been sent -- and "+N" for the others. A new draft never covers a
  * sent or accepted estimate: the database keeps each estimate by its latest
  * SENT revision (orders.estimate_standing, the 1c migration).
@@ -22,11 +23,11 @@
 import { estimatePath, estimateRef } from "@/lib/estimateDoc";
 
 export type ShownStatus =
-  | "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "expired" | "superseded" | "archived";
+  | "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "canceled" | "expired" | "superseded" | "archived";
 
 export const STATUS_LABEL: Record<ShownStatus, string> = {
   draft: "Draft", sent: "Sent", viewed: "Viewed", changes_requested: "Changes requested", approved: "Accepted",
-  declined: "Declined", expired: "Expired", superseded: "Superseded", archived: "Archived",
+  declined: "Declined", canceled: "Canceled", expired: "Expired", superseded: "Superseded", archived: "Archived",
 };
 
 /**
@@ -39,7 +40,7 @@ export function shownStatusOf(r: {
 }, today: string): ShownStatus {
   if (r.archived) return "archived";
   if (r.status === "draft") return "draft";
-  if (r.status === "approved" || r.status === "declined") return r.status;
+  if (r.status === "approved" || r.status === "declined" || r.status === "canceled") return r.status;
   if (r.later) return "superseded";
   if (r.changes) return "changes_requested";
   if (r.valid_until !== null && r.valid_until < today) return "expired";
@@ -51,9 +52,10 @@ export function shownStatusOf(r: {
 export interface EstimateStanding {
   number: number;
   revision: number;
-  status: "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined";
+  status: "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "canceled";
   valid_until: string | null;
   sent_at: string | null;
+  /** When it was accepted or declined; a canceled one: when it was canceled. */
   decided_at: string | null;
 }
 /** An accepted estimate to review (orders.estimate_followup). */
@@ -76,7 +78,7 @@ export const CHIP: Record<ChipKind, { label: string; dot: string; bg: string; bo
   viewed: { label: "Estimate viewed", dot: "#a98bd8", bg: "rgba(169,139,216,0.14)", border: "rgba(169,139,216,0.45)", color: "#c9b4ec" },
   changes: { label: "Changes requested", dot: "#e8964a", bg: "rgba(232,150,74,0.14)", border: "rgba(232,150,74,0.50)", color: "#f0b47c" },
   accepted: { label: "Estimate accepted", dot: "#7cc06a", bg: "rgba(124,192,106,0.14)", border: "rgba(124,192,106,0.50)", color: "#a6d896" },
-  closed: { label: "Declined or expired", dot: "#d86a6a", bg: "rgba(216,106,106,0.14)", border: "rgba(216,106,106,0.50)", color: "#eaa0a0" },
+  closed: { label: "Declined, expired or canceled", dot: "#d86a6a", bg: "rgba(216,106,106,0.14)", border: "rgba(216,106,106,0.50)", color: "#eaa0a0" },
 };
 
 /** One estimate's chip kind -- and, for the closed kind, which it is. */
@@ -85,6 +87,8 @@ export function chipKindOf(s: EstimateStanding, today: string): { kind: ChipKind
   switch (s.status) {
     case "approved": return { kind: "accepted", label: CHIP.accepted.label };
     case "declined": return { kind: "closed", label: "Estimate declined" };
+    // Until the revised copy is sent (the database then goes by that one).
+    case "canceled": return { kind: "closed", label: "Estimate canceled" };
     case "changes_requested": return { kind: "changes", label: CHIP.changes.label };
     case "viewed": return expired ? { kind: "closed", label: "Estimate expired" } : { kind: "viewed", label: CHIP.viewed.label };
     case "sent": return expired ? { kind: "closed", label: "Estimate expired" } : { kind: "sent", label: CHIP.sent.label };
@@ -129,7 +133,7 @@ export const ESTIMATE_FILTERS: { key: EstimateFilter; label: string }[] = [
   { key: "viewed", label: "Viewed" },
   { key: "changes", label: "Changes requested" },
   { key: "accepted", label: "Accepted" },
-  { key: "closed", label: "Declined or expired" },
+  { key: "closed", label: "Declined, expired or canceled" },
 ];
 
 /** Does a job pass the filter? By the estimate it shows -- what the list's chip says. */

@@ -19,7 +19,8 @@ import { renderEstimatePdf } from "@/lib/estimatePdf";
  *     it changes nothing: only Mark as sent (and 1c's Send) set the status;
  *   - a sent revision: the KEPT file, the bytes marked sent (its sha256 checked
  *     before it is served); `view` other than its own makes that view from its
- *     frozen document (Preview's three views side by side).
+ *     frozen document (Preview's three views side by side) -- ⚠ one sent before
+ *     1d's Deploy 2 drawn as it was sent then (`legacy`, §6.38 point 6).
  * Inline unless `download=1`. Its name is the customer's: "JK-EST-1042.pdf".
  *
  * ⚠ The page's own content-security policy forbids framing (X-Frame-Options
@@ -59,7 +60,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
   } else {
     try {
-      bytes = await renderEstimatePdf({ doc: rev.doc, number: ref.number, revision: rev.revision, view: view ?? undefined });
+      bytes = await renderEstimatePdf({ doc: rev.doc, number: ref.number, revision: rev.revision, view: view ?? undefined,
+        legacy: rev.status !== "draft" && rev.stored_v < 4 });
     } catch (e) {
       return NextResponse.json({ error: "pdf_failed", message: "The PDF could not be made. Try again.", detail: e instanceof Error ? e.message.slice(0, 200) : "" }, { status: 500 });
     }

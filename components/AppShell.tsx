@@ -60,19 +60,22 @@ export function PageHeader({
   title,
   accent,
   right,
+  whole = false,
 }: {
   eyebrow?: string;
   title: string;
   accent?: string;
   right?: React.ReactNode;
+  /** The title kept on one line, what is right of it going under when there is no room: an estimate's number (2026-12-22). */
+  whole?: boolean;
 }) {
   return (
-    <div className="flex items-end justify-between px-6 lg:px-8 pt-6 lg:pt-8 pb-5">
+    <div className={`flex items-end justify-between px-6 lg:px-8 pt-6 lg:pt-8 pb-5 ${whole ? "flex-wrap gap-x-6 gap-y-3" : ""}`}>
       <div>
         {eyebrow && (
           <div className="eyebrow mb-1.5">{eyebrow}</div>
         )}
-        <h1 className="font-display text-[28px] lg:text-[36px] text-cream">
+        <h1 className={`font-display text-[28px] lg:text-[36px] text-cream ${whole ? "whitespace-nowrap" : ""}`}>
           {title}
           {accent && <> <em className="italic-storm">{accent}</em></>}
         </h1>

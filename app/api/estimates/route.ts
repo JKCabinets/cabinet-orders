@@ -3,7 +3,7 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
 } from "@/lib/estimateServer";
 import { blankDoc, duplicateDoc, estimatePath, estimateRef, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaToday } from "@/lib/estimateMath";
@@ -22,8 +22,9 @@ import { draftOver, standingRevision } from "@/lib/estimateRevisions";
  *      over it, beside; last edited (either), sent; archived ones flagged,
  *      deleted and discarded ones left out.
  *      `?job=CUS-1001`: that job's estimates with EVERY revision -- its amount,
- *      status, when and to whom it was emailed, first viewed, and who accepted
- *      or declined it and when.
+ *      status, when and to whom it was emailed, first viewed, who accepted or
+ *      declined it and when, who canceled it, when and why (1d), and whether its
+ *      PDF is kept. For the team only: nothing of it is the customer's.
  * POST a new estimate, MADE AT ONCE (§6.28 point 1: "its number, today's date,
  *      Valid through the default 30 days; everything else blank"):
  *        { blank: true }          -- blank;
@@ -44,6 +45,9 @@ const PAGE = 1000;
 
 type ListRow = { number: number; revision: number; status: string; total_cents: number; customer_name: string; customer_email: string; customer_phone: string;
   estimate_date: string | null; valid_until: string | null; prepared_by: string; saved_at: string; saved_by_name: string | null; sent_at: string | null };
+
+type JobRow = ListRow & { decided_at: string | null; decided_by: string | null; decided_by_name: string | null;
+  canceled_at: string | null; canceled_by_name: string | null; cancel_reason: string | null; pdf_path: string | null };
 
 /** Every row, a page at a time (the API answers at most 1,000 a request). */
 async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[] | { error: string }> {
@@ -72,7 +76,7 @@ export async function GET(req: NextRequest) {
     const numbers = (es ?? []).map((e) => Number(e.number));
     if (numbers.length === 0) return NextResponse.json({ estimates: [] });
     const [{ data: revs, error: rErr }, sends, signals] = await Promise.all([
-      supabase.from("estimate_revisions").select(`${LIST_COLUMNS}, decided_at, decided_by_name`).in("number", numbers)
+      supabase.from("estimate_revisions").select(`${LIST_COLUMNS}, decided_at, decided_by, decided_by_name, canceled_at, canceled_by_name, cancel_reason, pdf_path`).in("number", numbers)
         .order("number", { ascending: false }).order("revision", { ascending: true }),
       supabase.from("estimate_sends").select("number, revision, to_email, sent_at").in("number", numbers).eq("state", "sent").order("id", { ascending: true }),
       customerSignals(numbers),
@@ -81,8 +85,8 @@ export async function GET(req: NextRequest) {
     if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
     const emailed = new Map<string, { to: string; at: string }>();
     for (const x of sends.data ?? []) emailed.set(`${x.number}:${x.revision}`, { to: String(x.to_email), at: String(x.sent_at) });
-    const by = new Map<number, (ListRow & { decided_at: string | null; decided_by_name: string | null })[]>();
-    for (const r of (revs ?? []) as (ListRow & { decided_at: string | null; decided_by_name: string | null })[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
+    const by = new Map<number, JobRow[]>();
+    for (const r of (revs ?? []) as JobRow[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
     return NextResponse.json({ estimates: numbers.map((n) => {
       const list = by.get(n) ?? [];
       const lastIssued = Math.max(-1, ...list.filter((r) => r.status !== "draft").map((r) => r.revision));
@@ -92,7 +96,8 @@ export async function GET(req: NextRequest) {
           status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k), later: r.revision < lastIssued }, today),
           total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at,
           sent_at: r.sent_at, emailed_to: emailed.get(k)?.to ?? null, emailed_at: emailed.get(k)?.at ?? null, viewed_at: signals.viewed.get(k) ?? null,
-          decided_at: r.decided_at, decided_by_name: r.decided_by_name };
+          decided_at: r.decided_at, decided_by_name: r.decided_by_name, online: acceptedOnline(r),
+          canceled_at: r.canceled_at, canceled_by_name: r.canceled_by_name, cancel_reason: r.cancel_reason, has_pdf: !!r.pdf_path };
       }) };
     }) });
   }

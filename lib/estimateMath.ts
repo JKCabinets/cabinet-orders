@@ -1,7 +1,7 @@
 /**
  * ⚠ AN ESTIMATE'S MONEY, IN ONE PLACE (2026-12-17, item 18; part 1a, revised for
- * parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.24 point 6, §6.28 points
- * 4, 5, 7 and §6.33 point 2).
+ * parts 1b, 1c and 1d -- SESSION-HANDOFF-2026-11-06.md §6.24 point 6, §6.28 points
+ * 4, 5, 7, §6.33 point 2 and §6.41 A).
  *
  * Whole cents, integers only, rounded half up exactly once where a rate meets an
  * amount. ONE function, `estimateTotals`, used by the builder (live, as you
@@ -9,12 +9,19 @@
  * the PDF -- so they can never disagree.
  *
  *   rooms subtotal
+ *   − each group's     a percent of the lines it covers, or an amount off them
+ *     own discount     once -- never more than they come to -- rounded once
+ *                      (§6.41 A). ⚠ TAKEN FIRST (Garrett, 2026-12-22): it falls
+ *                      on its lines in proportion, and what follows counts what
+ *                      is left
  *   − the offers       each promotion chosen: its percent of ITS qualifying
- *                      amount -- the categories it counts (the Cabinets, unless
- *                      set to every category) of the MANUFACTURERS it counts,
- *                      together toward one minimum, each item once; a trade
+ *                      amount, after those -- the categories it counts (the
+ *                      Cabinets, unless set to every category) of the
+ *                      MANUFACTURERS it counts, together toward one minimum (the
+ *                      reduced amount again), each item once; a trade
  *                      promotion's percent is the customer's tier; or a
- *                      Manager's own discount: its percent of the subtotal
+ *                      Manager's own discount: its percent of the subtotal, after
+ *                      those
  *   + delivery         when priced
  *   + tax              the rate × the taxable amount, by the tax treatment kept
  *                      in the document
@@ -26,7 +33,7 @@
  * document's own date (the estimate's date, Arizona's).
  */
 import type {
-  CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom, AppliedPromotion,
+  CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom, AppliedPromotion, GroupDiscount,
 } from "@/lib/estimateDoc";
 import { MAKER_KEYS, MAKER_SHORT, type Maker } from "@/lib/estimateMakers";
 
@@ -92,17 +99,57 @@ export function categoryEligibleCents(c: EstimateCategory, r: EstimateRoom, make
   return counted(c).filter((l) => lineEligible(l, r, makers)).reduce((s, l) => s + lineCents(l), 0);
 }
 
+// ── A discount on one group (§6.41 A) ──────────────────────────────────────
+/** One group's discount, worked out. */
+export type GroupDiscountStatus = {
+  id: string; room_id: string; category_id: string; label: string; kind: GroupDiscount["kind"]; percent_bp: number; finish_id: string | null;
+  /** What it covers, before it: its lines, or the one amount. */
+  covers: number;
+  cents: number;
+  /** A flat amount over what it covers, held to it. */
+  held: boolean;
+};
+/** Is a line under this discount? By the finish it goes by (finishFor: a room's one finish needs no choosing). */
+const covered = (g: GroupDiscount, r: EstimateRoom, finishId: string | null): boolean => g.finish_id === null || finishFor(r, finishId)?.id === g.finish_id;
+/** What a discount covers: the whole of a one-amount group (its one finish's), or its lines' sum. */
+function coversCents(g: GroupDiscount, c: EstimateCategory, r: EstimateRoom, only?: (l: EstimateLine) => boolean): number {
+  if (c.method === "amount") return covered(g, r, c.finish_id) ? c.amount_cents : 0;
+  return counted(c).filter((l) => covered(g, r, l.finish_id) && (!only || only(l))).reduce((s, l) => s + lineCents(l), 0);
+}
+export function groupDiscountStatus(g: GroupDiscount, c: EstimateCategory, r: EstimateRoom): GroupDiscountStatus {
+  const covers = coversCents(g, c, r);
+  const cents = g.kind === "percent" ? mulDivHalfUp(covers, g.percent_bp, 10000) : Math.min(g.cents, covers);
+  return { id: g.id, room_id: r.id, category_id: c.id, label: g.label.trim(), kind: g.kind, percent_bp: g.percent_bp, finish_id: g.finish_id,
+    covers, cents, held: g.kind === "amount" && g.cents > covers };
+}
+/** Every group's discount of the document, in its order. */
+export const groupDiscountsOf = (doc: EstimateDoc): GroupDiscountStatus[] =>
+  doc.rooms.flatMap((r) => r.categories.flatMap((c) => c.discounts.map((g) => groupDiscountStatus(g, c, r))));
+/** A category's own discounts, together. */
+export const categoryDiscountCents = (c: EstimateCategory, r: EstimateRoom): number =>
+  c.discounts.reduce((s, g) => s + groupDiscountStatus(g, c, r).cents, 0);
+
 /** Does a promotion that counts `counts` count this category? */
 export const countsCategory = (counts: "cabinets" | "all", kind: CategoryKind): boolean => counts === "all" || kind === "cabinets";
 
+/** The part of a category's own discounts that falls on what an offer of these manufacturers counts, in proportion. */
+function discountOnEligible(c: EstimateCategory, r: EstimateRoom, makers: readonly Maker[]): number {
+  return c.discounts.reduce((s, g) => {
+    const d = groupDiscountStatus(g, c, r);
+    if (d.cents === 0) return s;
+    const part = c.method === "amount" ? amountEligibleCents(c, r, makers) : coversCents(g, c, r, (l) => lineEligible(l, r, makers));
+    return s + (part === d.covers ? d.cents : mulDivHalfUp(d.cents, part, d.covers));
+  }, 0);
+}
 /**
  * The qualifying amount of one promotion: its categories, its manufacturers --
- * every line or amount counted once, whichever of them it is under.
+ * every line or amount counted once, whichever of them it is under, ⚠ AFTER its
+ * group's own discount (§6.41 A4).
  */
 export function qualifyingFor(doc: EstimateDoc, p: Pick<AppliedPromotion, "counts" | "eligible_makers">, onlyKinds?: Set<CategoryKind>): number {
   return doc.rooms.reduce((s, r) => s + r.categories
     .filter((c) => countsCategory(p.counts, c.kind) && (!onlyKinds || onlyKinds.has(c.kind)))
-    .reduce((t, c) => t + categoryEligibleCents(c, r, p.eligible_makers), 0), 0);
+    .reduce((t, c) => t + categoryEligibleCents(c, r, p.eligible_makers) - discountOnEligible(c, r, p.eligible_makers), 0), 0);
 }
 
 export type OfferStatus = {
@@ -112,9 +159,14 @@ export type CreditStatus = { applies: boolean; reason: string };
 
 export type EstimateTotals = {
   subtotal: number;
+  /** Each group's own discount, taken first (§6.41 A). */
+  groups: GroupDiscountStatus[];
+  groupDiscount: number;
   /** Each promotion chosen, applying or not (and why). */
   offers: OfferStatus[];
-  /** The offers' and a Manager's own discount, together. */
+  /** A Manager's own discount of the whole estimate. */
+  manual: number;
+  /** The groups', the offers' and a Manager's own discount, together. */
   discount: number;
   delivery: number;
   /** The amount taxed (before the rate). */
@@ -143,6 +195,8 @@ export function eligibleMakersText(makers: readonly Maker[]): string {
 const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_makers">) =>
   `${eligibleMakersText(p.eligible_makers)} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
 
+const kindOf = (doc: EstimateDoc, categoryId: string): CategoryKind => doc.rooms.flatMap((r) => r.categories).find((c) => c.id === categoryId)?.kind ?? "other";
+
 /** The percent a promotion takes: its own, or -- a trade promotion -- the customer's tier. */
 export function percentOf(doc: EstimateDoc, p: AppliedPromotion): number | null {
   if (!p.tier) return p.percent_bp;
@@ -169,7 +223,8 @@ export function offerStatus(doc: EstimateDoc, p: AppliedPromotion): OfferStatus 
   if (pct === null) return no("This trade account's tier is not known: a Manager sets it on the customer.");
   if (p.first_time_only && !p.first_time_confirmed) return no("Answer the first-time customer question to apply the offer.");
   if (qualifying < p.minimum_cents) {
-    return no(`The ${name} needs ${money(p.minimum_cents)} of ${whatCounts(p)}; this estimate has ${money(qualifying)}.`);
+    const less = groupDiscountsOf(doc).some((g) => g.cents > 0 && countsCategory(p.counts, kindOf(doc, g.category_id)));
+    return no(`The ${name} needs ${money(p.minimum_cents)} of ${whatCounts(p)}; this estimate has ${money(qualifying)}${less ? " after its groups' discounts" : ""}.`);
   }
   if (qualifying === 0) return no(`There is no ${whatCounts(p)} on this estimate.`);
   return { ...base, cents: mulDivHalfUp(qualifying, pct, 10000), applies: true, reason: "" };
@@ -198,10 +253,15 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const taxed = new Set<CategoryKind>(tax.taxable_categories);
   const taxableGoods = doc.rooms.reduce((s, r) => s + r.categories.filter((c) => taxed.has(c.kind)).reduce((t, c) => t + categoryCents(c), 0), 0);
 
+  // Each group's own discount first; its part on taxed goods is its category's.
+  const groups = groupDiscountsOf(doc);
+  const groupDiscount = groups.reduce((s, g) => s + g.cents, 0);
+  const groupOnTaxed = doc.rooms.reduce((s, r) => s + r.categories.filter((c) => taxed.has(c.kind)).reduce((t, c) => t + categoryDiscountCents(c, r), 0), 0);
+
   // Each offer, and the part of it that falls on taxed goods (in proportion to
   // its own qualifying amount: all of it while every category is taxed).
   const offers = doc.discounts.promotions.map((p) => offerStatus(doc, p));
-  let discount = 0, discountOnTaxed = 0;
+  let discount = groupDiscount, discountOnTaxed = groupOnTaxed, manualCents = 0;
   for (const [i, o] of offers.entries()) {
     if (!o.applies) continue;
     discount += o.cents;
@@ -210,9 +270,10 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   }
   const manual = doc.discounts.manual;
   if (manual) {
-    const m = mulDivHalfUp(subtotal, manual.percent_bp, 10000);
+    const base = subtotal - groupDiscount, taxedBase = taxableGoods - groupOnTaxed;
+    const m = manualCents = mulDivHalfUp(base, manual.percent_bp, 10000);
     discount += m;
-    discountOnTaxed += taxableGoods === subtotal || subtotal === 0 ? m : mulDivHalfUp(m, taxableGoods, subtotal);
+    discountOnTaxed += taxedBase === base || base === 0 ? m : mulDivHalfUp(m, taxedBase, base);
   }
 
   const delivery = doc.delivery.mode === "priced" ? doc.delivery.cents : 0;
@@ -229,7 +290,27 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const problems: string[] = [];
   if (discount > subtotal) problems.push("The discounts are more than the rooms subtotal.");
   if (total < 0) problems.push("The total is below $0.00.");
-  return { subtotal, offers, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total, rooms, creditStatus: cs, problems };
+  return { subtotal, groups, groupDiscount, offers, manual: manualCents, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total, rooms, creditStatus: cs, problems };
+}
+
+/**
+ * ⚠ THE DISCOUNTS AS PRINTED, one list for the builder's summary, the PDF and the
+ * customer's page: each group's (one line for the same name and percent, or the
+ * same name of flat amounts, in several rooms -- §6.41 A6), then each offer, then
+ * a Manager's own. Only what takes something off.
+ */
+export function discountRows(doc: EstimateDoc, t: EstimateTotals): { key: string; label: string; cents: number; kind: "group" | "offer" | "manual" }[] {
+  const rows: { key: string; label: string; cents: number; kind: "group" | "offer" | "manual" }[] = [];
+  for (const g of t.groups) {
+    if (g.cents === 0) continue;
+    const label = g.kind === "percent" ? `${g.label || "Discount"} · ${percentText(g.percent_bp)}` : g.label || "Discount";
+    const same = rows.find((r) => r.key === `group:${g.kind}:${label}`);
+    if (same) same.cents += g.cents; else rows.push({ key: `group:${g.kind}:${label}`, label, cents: g.cents, kind: "group" });
+  }
+  for (const o of t.offers) if (o.applies && o.cents > 0) rows.push({ key: `offer-${o.promotion_id}`, label: `${o.label} · ${percentText(o.percent_bp)}`, cents: o.cents, kind: "offer" });
+  const m = doc.discounts.manual;
+  if (m && t.manual > 0) rows.push({ key: "manual", label: `${m.label.trim() || "Discount"} · ${percentText(m.percent_bp)}`, cents: t.manual, kind: "manual" });
+  return rows;
 }
 
 /**

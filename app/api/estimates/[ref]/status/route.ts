@@ -3,13 +3,14 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  databaseRefusal, dropPdf, jobTrail, keepPdf, loadContext, loadEstimate, prepareDoc, recordKindChange,
+  databaseRefusal, dropPdf, jobTrail, keepPdf, loadContext, loadEstimate, prepareDoc, recordKindChange, type RevisionRow,
 } from "@/lib/estimateServer";
 import { estimatePath, estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
-import { acceptedOther, deciderName, standingRevision } from "@/lib/estimateRevisions";
+import { acceptedOther, deciderName, draftOver, standingRevision } from "@/lib/estimateRevisions";
 import { addDays, arizonaToday, estimateTotals } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
-import { notifyAccepted } from "@/lib/estimateSend";
+import { notifyAccepted, notifyCanceled } from "@/lib/estimateSend";
+import type { EstimatesMe } from "@/lib/estimateAccess";
 
 /**
  * POST /api/estimates/JK-EST-1042/status (2026-12-17, item 18 part 1b;
@@ -27,19 +28,27 @@ import { notifyAccepted } from "@/lib/estimateSend";
  *        revision -- a draft in progress or not (1d) -- accepted (stored
  *        `approved`) or declined, or back to sent (a wrong click undone).
  *        Accepted: the database opens the job's follow-up (the 1c migration);
- *        Teams is told (lib/estimateSend). ⚠ The customer's OWN acceptance is
- *        undone by an Estimates Manager only (the database holds it). `was`:
+ *        Teams is told (lib/estimateSend). ⚠ ACCEPTED IS FINAL (§6.38 point 2):
+ *        never declined; the customer's OWN acceptance undone by no one, a team
+ *        member's own Mark accepted only back to sent. `was`:
  *        the status the page showed; changed meanwhile, nothing is done and
  *        it says what happened.
+ *   { action: "cancel", reason, was?, copy? }  the latest SENT revision, whatever
+ *        was decided on it, CANCELED (§6.38 point 2, §6.39 point 1): anyone with
+ *        Estimates access, a reason required, never undone. Who accepted it and
+ *        when are kept; the customer's link shows only its notice from that moment;
+ *        the job's follow-up closes; Teams is told. `copy`: then the revised copy,
+ *        as Revise -- or the draft already in progress (`path` in the answer).
  *   { action: "archive" | "restore" }  hidden from the list until asked for.
  *   { action: "revise" }  the next revision, a draft (-R1): the latest sent one's
  *        document, today's date, Valid through from today, the settings as they
- *        are now; its measuring credit kept. The caller holds its lease.
+ *        are now; its measuring credit kept. The caller holds its lease. ⚠ Refused
+ *        while a revision is accepted: cancel it first.
  *
  * Estimates access. Sending by email is /api/estimates/[ref]/send (1c).
  */
 type Ctx = { params: Promise<{ ref: string }> };
-const ACTIONS = ["mark_sent", "approve", "decline", "undecide", "archive", "restore", "revise"] as const;
+const ACTIONS = ["mark_sent", "approve", "decline", "undecide", "cancel", "archive", "restore", "revise"] as const;
 type Action = (typeof ACTIONS)[number];
 
 export const runtime = "nodejs";
@@ -52,7 +61,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const { ref: raw } = await ctx.params;
   const ref = parseEstimateRef(decodeURIComponent(raw));
   if (!ref) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
-  let body: { action?: unknown; base_version?: unknown; was?: unknown };
+  let body: { action?: unknown; base_version?: unknown; was?: unknown; reason?: unknown; copy?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!(ACTIONS as readonly unknown[]).includes(body.action)) return NextResponse.json({ error: `action: one of ${ACTIONS.join(", ")}` }, { status: 422 });
   const action = body.action as Action;
@@ -77,6 +86,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (latest.version !== body.base_version) {
       return databaseRefusal("conflict", { version: latest.version, saved_by_name: latest.saved_by_name, saved_at: latest.saved_at });
     }
+    // ⚠ Sent as version 4, always: the stored version says how the customer is shown it (§6.38 point 6).
+    if (latest.stored_v < 4) return databaseRefusal("old_document");
     const totals = estimateTotals(latest.doc);
     const items = beforeSending(latest.doc, totals, { forSend: false, linked: !!got.estimate.job_id });
     const held = sendingHeld(items);
@@ -123,6 +134,41 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ ok: true, status, changed: !!r.changed });
   }
 
+  if (action === "cancel") {
+    const standing = standingRevision(got.revisions);
+    if (!standing || standing.status === "draft") return databaseRefusal("not_issued");
+    const on = ref.revision === null ? standing : got.revisions.find((r) => r.revision === ref.revision);
+    if (!on) return NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
+    const reason = String(body.reason ?? "").trim().replace(/\s+/g, " ");
+    if (!reason || reason.length > 500) return databaseRefusal("cancel_reason");
+    const { data, error } = await supabase.rpc("estimate_cancel", { p_number: ref.number, p_revision: on.revision,
+      p_was: typeof body.was === "string" ? body.was : null, p_reason: reason, p_by: me.id, p_by_name: me.name });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const r = data as { ok: boolean; reason?: string; job_id?: string | null; was?: string; status?: string; by?: string | null } & Record<string, unknown>;
+    const onText = estimateRef(ref.number, on.revision);
+    if (!r.ok) {
+      if (r.reason === "changed") {
+        return NextResponse.json({ error: "changed", status: r.status, message: r.status === "approved" ? `${deciderName(r.by ?? null) || "The customer"} accepted ${onText} after you opened it, so nothing was changed. Look again, then cancel it if it still should be.`
+          : `${onText} changed after you opened it, so nothing was done.` }, { status: 409 });
+      }
+      return databaseRefusal(r.reason ?? "refused", r);
+    }
+    const draft = draftOver(got.revisions), copy = body.copy === true;
+    await jobTrail(r.job_id ?? null, `Estimate ${onText} canceled by ${me.name}: ${reason}`);
+    await notifyCanceled({ number: ref.number, revision: on.revision, by: me.name, reason, next: copy ? "copy" : "none" });
+    if (!copy) return NextResponse.json({ ok: true, status: "canceled" });
+    // The revised copy: the draft in progress, or the next revision made now. ⚠ The cancel stands whatever becomes of it.
+    if (draft) return NextResponse.json({ ok: true, status: "canceled", path: estimatePath(ref.number, draft.revision), revision: draft.revision, copy: "existing" });
+    const again = await loadEstimate(ref.number, "newest");
+    if (!again || "error" in again || !again.rev) return NextResponse.json({ ok: true, status: "canceled", copy_error: "It is canceled; the revised copy could not be made. Press Make a revised copy." });
+    const made = await revise(ref.number, again.rev, again.estimate.job_id, me);
+    if (made instanceof NextResponse) {
+      const b = await made.json().catch(() => null) as { message?: string } | null;
+      return NextResponse.json({ ok: true, status: "canceled", copy_error: `It is canceled; the revised copy was not made: ${b?.message ?? "try Make a revised copy"}` });
+    }
+    return NextResponse.json({ ok: true, status: "canceled", path: made.path, revision: made.revision, copy: "made" });
+  }
+
   if (action === "archive" || action === "restore") {
     const { data, error } = await supabase.rpc("estimate_archive", { p_number: ref.number, p_archive: action === "archive", p_by: me.id, p_by_name: me.name });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -134,19 +180,33 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // Revise: the next revision, from the latest sent one.
   if (latest.status === "draft") return databaseRefusal("draft_exists", { revision: latest.revision });
   if (ref.revision !== null && ref.revision !== latest.revision) return databaseRefusal("not_latest");
+  const held = acceptedOther(got.revisions, -1);
+  if (held) return databaseRefusal("accepted_exists", { number: ref.number, accepted: { revision: held.revision } });
+  const made = await revise(ref.number, latest, got.estimate.job_id, me);
+  if (made instanceof NextResponse) return made;
+  return NextResponse.json({ ok: true, ref: made.ref, path: made.path, revision: made.revision, version: made.version }, { status: 201 });
+}
+
+/**
+ * ⚠ THE NEXT REVISION of the same number, a draft from `latest` -- Revise, and the
+ * revised copy after a cancel (§6.38 point 3): the same custom quote and the one
+ * claim of its measuring credit; today's date, a new Valid through, the settings
+ * as they are now. Nothing decided on the revision before comes with it.
+ */
+async function revise(number: number, latest: RevisionRow, jobId: string | null, me: EstimatesMe): Promise<{ ref: string; path: string; revision: number; version: number } | NextResponse> {
   const ctxNow = await loadContext(null);
   if ("error" in ctxNow) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
   const today = arizonaToday();
   const days = latest.doc.valid_days ?? ctxNow.settings.valid_days_default;
   const raw2 = { ...structuredClone(latest.doc), date: today, valid_days: days, valid_until: addDays(today, days), valid_note: "" };
-  const ready = await prepareDoc(raw2, latest.doc, me, ref.number);
+  const ready = await prepareDoc(raw2, latest.doc, me, number);
   if (ready instanceof NextResponse) return ready;
-  const { data, error } = await supabase.rpc("estimate_revise", { p_number: ref.number, p_doc: ready.doc, p_totals: ready.stored, p_by: me.id, p_by_name: me.name });
+  const { data, error } = await supabase.rpc("estimate_revise", { p_number: number, p_doc: ready.doc, p_totals: ready.stored, p_by: me.id, p_by_name: me.name });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const r = data as { ok: boolean; reason?: string; revision?: number; version?: number } & Record<string, unknown>;
   if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
-  const newRef = estimateRef(ref.number, r.revision!);
-  await recordKindChange(ref.number, r.revision!, latest.doc, ready.doc, me);
-  await jobTrail(got.estimate.job_id, `Estimate ${newRef} (a revision of ${refText}) made by ${me.name}`);
-  return NextResponse.json({ ok: true, ref: newRef, path: estimatePath(ref.number, r.revision!), revision: r.revision, version: r.version }, { status: 201 });
+  const newRef = estimateRef(number, r.revision!);
+  await recordKindChange(number, r.revision!, latest.doc, ready.doc, me);
+  await jobTrail(jobId, `Estimate ${newRef} (a revision of ${estimateRef(number, latest.revision)}) made by ${me.name}`);
+  return { ref: newRef, path: estimatePath(number, r.revision!), revision: r.revision!, version: r.version! };
 }

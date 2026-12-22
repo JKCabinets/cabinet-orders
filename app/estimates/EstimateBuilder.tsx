@@ -46,15 +46,25 @@
  * price ("Original accepted Dec 21 by … for $2,450.00. R1 is an unsent draft
  * totaling $2,675.00 (+$225.00)."); while a revision is ACCEPTED no other can be
  * sent, the draft kept. The latest SENT revision is accepted, declined, put back
- * or archived with a draft in progress or not; undoing an acceptance is asked
- * first, and the customer's own is an Estimates Manager's.
+ * or archived with a draft in progress or not.
+ *
+ * ⚠ ACCEPTED IS FINAL (2026-12-22, Deploy 2; §6.38 point 2): no Revise, no Mark
+ * declined; a team member's own Mark accepted can be put Back to sent (asked
+ * first), the customer's own never. The one way on is CANCEL (CancelDialog), for
+ * any sent estimate, with a reason -- and then a revised copy: the next revision.
+ * What the customer accepted is shown as it was recorded (AcceptanceRecord). Each
+ * emailed line shows its link -- live to its 90th day, expired, or revoked -- with
+ * Revoke link.
+ *
+ * ⚠ A DRAFT KEPT AT AN OLDER VERSION IS SAVED AGAIN when its editor opens it, so
+ * what is sent is always this version's document (§6.38 point 6).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Archive, ArchiveRestore, Check, ChevronLeft, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
-  ThumbsDown, ThumbsUp, Trash2,
+  Archive, ArchiveRestore, Ban, Check, ChevronLeft, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
+  ThumbsDown, ThumbsUp, Trash2, Unlink,
 } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { EstimateStatus } from "@/components/EstimateStatus";
@@ -66,9 +76,13 @@ import { STATUS_LABEL } from "@/lib/estimateStanding";
 import { acceptedOther, deciderName, draftOver, draftWords, holdText, revisionName, standingRevision, standingWords, type RevisionFacts } from "@/lib/estimateRevisions";
 import { SendDialog, type SendResult } from "./SendDialog";
 import { CustomerCard } from "./CustomerCard";
-import { NotesScope, type EstimateEvent } from "./NotesScope";
+import { CUSTOM_STAGES } from "@/lib/data";
+import { AcceptanceRecord, type AcceptAnswer } from "./AcceptanceRecord";
+import { CancelDialog } from "./CancelDialog";
+import type { EstimateEvent } from "@/lib/estimateTimeline";
+import { NotesScope } from "./NotesScope";
 import { PdfPages } from "./PdfPreview";
-import { RoomsEditor, type MakerOptions } from "./RoomsEditor";
+import { RoomsEditor, type MakerOptions, type Reveal } from "./RoomsEditor";
 import { ChecklistCard, SummaryCard, TermsCard, type BuilderContext, type CustomerBooking, type Purchase } from "./SidePanels";
 import { MENU_ITEM, Menu, Modal } from "./ui";
 
@@ -87,14 +101,16 @@ type Member = { id: string; name: string; active: boolean };
 type Me = { id: string; name: string; access: "estimates" | "manager" };
 type Revision = RevisionFacts & { saved_at: string; ref: string; path: string };
 /** One email of the estimate (1c). */
-type SendInfo = { id: number; revision: number; ref: string; to: string; cc: string[]; state: "pending" | "sent"; attempts: number; last_error: string | null;
+type SendInfo = { id: number; revision: number; ref: string; to: string; cc: string[]; state: "pending" | "sent" | "stopped"; attempts: number; last_error: string | null;
   created_at: string; sent_at: string | null; by_name: string; conversation_url: string | null; new_conversation: boolean;
-  hide_state: "pending" | "done" | null; hide_error: string | null };
-type Answer = { id: number; revision: number; kind: "accept" | "question" | "changes" | "pricing"; name: string; message: string; at: string; hs_state: string; hs_last_error: string | null };
+  hide_state: "pending" | "done" | null; hide_error: string | null;
+  link: { state: "live" | "expired" | "revoked"; until: string; revoked_at: string | null; revoked_by_name: string | null } | null };
+type Answer = AcceptAnswer & { revision: number; kind: "accept" | "question" | "changes" | "pricing"; message: string; hs_state: string; hs_last_error: string | null };
 type Loaded = {
   ctx: BuilderContext; booking: EstimateContext["booking"];
   team: Member[]; me: Me; today: string; number: number; ref: string; path: string; revision: number; latest: number; status: string; storedStatus: string;
-  job: { id: string; name: string } | null; events: EstimateEvent[]; revisions: Revision[]; blank: boolean; archived: boolean;
+  storedV: number; canceledAt: string | null; canceledBy: string | null; cancelReason: string | null; eventsMore: boolean;
+  job: { id: string; name: string; stage: string } | null; events: EstimateEvent[]; revisions: Revision[]; blank: boolean; archived: boolean;
   sentAt: string | null; sentBy: string | null; decidedAt: string | null; decidedBy: string | null;
   sends: SendInfo[]; answers: Answer[]; viewedAt: string | null; lastIssued: number;
 };
@@ -125,7 +141,10 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [rechecking, setRechecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [undo, setUndo] = useState<"undecide" | "decline" | null>(null);
+  const [undo, setUndo] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const [revoking, setRevoking] = useState<SendInfo | null>(null);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
 
   const docRef = useRef<EstimateDoc | null>(null);
   const dirtyRef = useRef(false);
@@ -175,6 +194,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         status: body.rev.status, storedStatus: body.rev.stored_status, job: body.estimate.job, events: body.events, revisions: body.revisions,
         blank: !!body.rev.blank, archived: !!body.estimate.archived_at, sentAt: body.rev.sent_at, sentBy: body.rev.sent_by_name,
         decidedAt: body.rev.decided_at, decidedBy: body.rev.decided_by_name,
+        storedV: Number(body.rev.stored_v ?? 4), canceledAt: body.rev.canceled_at ?? null, canceledBy: body.rev.canceled_by_name ?? null, cancelReason: body.rev.cancel_reason ?? null,
+        eventsMore: !!body.events_more,
         sends: body.sends ?? [], answers: body.answers ?? [], viewedAt: body.viewed?.[body.revision] ?? null,
         lastIssued: Math.max(-1, ...(body.revisions as Revision[]).filter((r) => r.status !== "draft").map((r) => r.revision)),
       };
@@ -198,7 +219,10 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     let live = true;
     (async () => {
       const l = await load();
-      if (live && l && l.storedStatus === "draft" && l.revision === l.latest) await takeLease(l.path);
+      if (live && l && l.storedStatus === "draft" && l.revision === l.latest && await takeLease(l.path)) {
+        // ⚠ Kept at an older version: saved again in this one (nothing changes but its shape), so it can be sent.
+        if (l.storedV < 4 && !l.blank) setDirty(true);
+      }
     })();
     return () => { live = false; };
   }, [load, takeLease]);
@@ -408,6 +432,42 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     await status("mark_sent", async () => { leaseMineRef.current = false; setLease("none"); await load(loadedRef.current!.path); setNotice({ text: "Marked sent. Its PDF is kept as it is now.", tone: "info" }); });
   };
   const revise = () => status("revise", (b) => router.push(`/estimates/${String(b.path)}`));
+  /** Cancel (§6.38 point 2): alone, or with the revised copy -- the draft in progress, or the next revision made now. */
+  const cancel = (reason: string, copy: boolean) => act(async () => {
+    const l = loadedRef.current;
+    if (!l) return;
+    const { res, body } = await post(`/api/estimates/${l.path}/status`, { action: "cancel", reason, was: l.storedStatus, copy });
+    setCanceling(false);
+    if (!res.ok) {
+      if (["changed", "canceled", "not_latest", "archived"].includes(String(body?.error))) await load(l.path);
+      setNotice({ text: body?.message ?? body?.error ?? `Not canceled (${res.status}).`, tone: "error" });
+      return;
+    }
+    if (body?.path) { router.push(`/estimates/${String(body.path)}`); return; }
+    await load(l.path);
+    setNotice(body?.copy_error ? { text: String(body.copy_error), tone: "error" } : { text: `${l.ref} is canceled. The customer's link says so from now on.`, tone: "info" });
+  });
+  /** Revoke one email's link (§6.36 point 5). */
+  const revoke = (x: SendInfo) => act(async () => {
+    const l = loadedRef.current;
+    if (!l) return;
+    const { res, body } = await post(`/api/estimates/${l.path}/links`, { action: "revoke", send_id: x.id });
+    setRevoking(null);
+    await load(l.path);
+    setNotice(res.ok ? { text: `The link emailed to ${x.to} no longer works.`, tone: "info" } : { text: body?.message ?? `Not revoked (${res.status}).`, tone: "error" });
+  });
+  /** The whole activity history, on request. */
+  const allHistory = async () => {
+    const l = loadedRef.current;
+    if (!l) return;
+    try {
+      const res = await fetch(`/api/estimates/${l.path}/history`, { cache: "no-store" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(body?.events)) { setNotice({ text: body?.message ?? "The earlier entries could not be read. Try again.", tone: "error" }); return; }
+      const next = { ...loadedRef.current!, events: body.events as EstimateEvent[], eventsMore: false };
+      loadedRef.current = next; setLoaded(next);
+    } catch { setNotice({ text: "The earlier entries could not be read. Check your connection.", tone: "error" }); }
+  };
   const archive = () => {
     if (loaded?.storedStatus === "approved" && !window.confirm(`${loaded.ref} is accepted. Archive it? It leaves the list and its custom quote, and the customer's link stops working, until it is restored.`)) return;
     void status("archive");
@@ -469,10 +529,20 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     window.location.href = `${pdfUrl()}?download=1`;
     if (draft && l.revision === l.latest) setReminder(true);
   };
+  /** To the field a Before-sending item is about; its room and category opened first when they are folded. */
   const jump = (target: string) => {
+    const [what, id] = target.split(".");
+    const room = !["room", "quantity", "finish", "category", "groupdiscount", "line"].includes(what) ? undefined : docRef.current?.rooms.find((r) => r.id === id
+      || r.finishes.some((f) => f.id === id) || r.categories.some((c) => c.id === id || c.lines.some((l) => l.id === id)));
+    if (!room) { land(target); return; }
+    const cat = room.categories.find((c) => c.id === id || c.lines.some((l) => l.id === id));
+    setReveal((v) => ({ room: room.id, category: cat?.id ?? null, n: (v?.n ?? 0) + 1 }));
+    setTimeout(() => land(target), 60);
+  };
+  const land = (target: string) => {
     const fold0 = target.split(".")[0];
     if (["discount", "delivery", "measuring", "tax"].includes(fold0)) { setFold(fold0); document.querySelector(`[data-panel="terms"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-    const sel = target.startsWith("room.") || target.startsWith("finish.") || target.startsWith("line.") || target.startsWith("category.")
+    const sel = ["room", "finish", "line", "category", "groupdiscount", "quantity"].includes(fold0)
       ? `[data-field^="${target.split(".").slice(0, 2).join(".")}"]` : `[data-field="${target}"], [data-panel="${fold0 === "customer" ? "customer" : fold0}"]`;
     // The custom quote's line lives in the customer card: opened when folded.
     const el = document.querySelector(sel) ?? (fold0 === "job" ? document.querySelector(`[data-panel="customer"]`) : null)
@@ -515,13 +585,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const isStanding = issued && loaded.revision === loaded.lastIssued;
   const hold = accepted ? holdText(loaded.number, accepted.revision) : null;
   // Send: the latest draft (yours to edit), or the latest sent revision again.
-  const sendable = !loaded.archived && !hold && ((sent === "draft" && latest && !readOnly) || isStanding);
+  const sendable = !loaded.archived && !hold && ((sent === "draft" && latest && !readOnly) || (isStanding && sent !== "canceled"));
   const sendHeld = sent === "draft" ? held : !loaded.job ? { text: "Link to a custom quote" } : null;
   const markHeld = hold ?? (loaded.archived ? "Archived: restore it first" : held ? `Before sending: ${held.text}` : null);
-  // Undoing the acceptance: the customer's own is a Manager's (the database holds it).
+  // ⚠ ACCEPTED IS FINAL: a team member's own mark goes back to sent; the customer's own acceptance never does (the database holds it).
   const mine = loaded.revisions.find((r) => r.revision === loaded.revision);
-  const undoHeld = sent === "approved" && !!mine?.online && !manager ? `${deciderName(loaded.decidedBy) || "The customer"} accepted it online: only an Estimates Manager can undo that` : null;
-  const decide = (action: "undecide" | "decline") => { if (sent === "approved") setUndo(action); else void status(action); };
+  const canceled = sent === "canceled", decided = deciderName(loaded.decidedBy);
+  const cancelable = isStanding && !canceled && !loaded.archived;
+  const reviseName = `R${loaded.latest + 1}`;
+  const jobLate = !!loaded.job && CUSTOM_STAGES.indexOf(loaded.job.stage as (typeof CUSTOM_STAGES)[number]) >= CUSTOM_STAGES.indexOf("Ordered");
+  const cancelWords = sent === "approved"
+    ? `${decided || "Someone"} ${mine?.online ? "accepted" : "marked"} ${loaded.ref}${mine?.online ? " online" : " accepted"}${loaded.decidedAt ? ` on ${longDay(loaded.decidedAt)}` : ""}, for ${money(mine?.total_cents ?? totals.total)}.`
+    : `${loaded.ref} was sent${loaded.sentAt ? ` on ${longDay(loaded.sentAt)}` : ""} for ${money(mine?.total_cents ?? totals.total)}${sent === "declined" ? " and declined" : ", and is not accepted"}.`;
   const mySends = loaded.sends.filter((x) => x.revision === loaded.revision);
 
   const editorMain = (
@@ -529,9 +604,9 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
         onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob}
         kept={loaded.revisions.some((r) => r.status === "approved") ? estimateRef(loaded.number, loaded.revisions.find((r) => r.status === "approved")!.revision) : null} />
-      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options}
+      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} reveal={reveal}
         onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
-      <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} />
+      <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} number={loaded.number} revision={loaded.revision} more={loaded.eventsMore} onMore={allHistory} />
     </div>
   );
   const sideColumn = (
@@ -545,7 +620,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
 
   return (
     <>
-      <PageHeader eyebrow="Estimates" title={loaded.ref} right={
+      <PageHeader eyebrow="Estimates" title={loaded.ref} whole right={
         <div className="flex flex-wrap items-center gap-2">
           <EstimateStatus status={loaded.archived ? "archived" : loaded.status} />
           <span className="text-[12px] text-cream/65 min-w-[64px] inline-flex items-center gap-1" data-save-state title={savedAt ? `Saved ${clock(savedAt)}` : undefined}>
@@ -562,7 +637,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               {VIEWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
           <button type="button" className={PILL_MAIN} disabled={!sendable || !!sendHeld || busy} data-action="send"
-            title={hold ? hold : !sendable ? (loaded.archived ? "Archived: restore it first" : issued ? "A later revision was sent" : "Read-only here") : sendHeld ? `Before sending: ${sendHeld.text}` : undefined}
+            title={hold ? hold : !sendable ? (loaded.archived ? "Archived: restore it first" : canceled ? "Canceled: send the revised copy" : issued ? "A later revision was sent" : "Read-only here") : sendHeld ? `Before sending: ${sendHeld.text}` : undefined}
             onClick={() => void openSend()}>
             <Send className="w-3.5 h-3.5" />{issued ? "Send again" : "Send estimate"}
           </button>
@@ -579,11 +654,11 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                 )}
                 {isStanding && (
                   <>
-                    {sent !== "approved" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("approve"); }}><ThumbsUp className="w-4 h-4" />Mark accepted</button>}
-                    {sent !== "declined" && <button type="button" className={MENU_ITEM} disabled={!!undoHeld} title={undoHeld ?? undefined} onClick={() => { close(); decide("decline"); }}><ThumbsDown className="w-4 h-4" />Mark declined</button>}
-                    {sent !== "sent" && <button type="button" className={MENU_ITEM} disabled={!!undoHeld} title={undoHeld ?? undefined} onClick={() => { close(); decide("undecide"); }}><RotateCcw className="w-4 h-4" />Back to sent</button>}
-                    {undoHeld && <p className="pl-10 pr-3.5 pb-1.5 text-[11.5px] leading-snug text-cream/55" data-undo-held>{undoHeld}.</p>}
-                    {latest && <button type="button" className={MENU_ITEM} onClick={() => { close(); void revise(); }}><FileText className="w-4 h-4" />Revise (R{loaded.latest + 1})</button>}
+                    {(sent === "sent" || sent === "declined") && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("approve"); }}><ThumbsUp className="w-4 h-4" />Mark accepted</button>}
+                    {sent === "sent" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("decline"); }}><ThumbsDown className="w-4 h-4" />Mark declined</button>}
+                    {(sent === "declined" || (sent === "approved" && !mine?.online)) && <button type="button" className={MENU_ITEM} onClick={() => { close(); if (sent === "approved") setUndo(true); else void status("undecide"); }}><RotateCcw className="w-4 h-4" />Back to sent</button>}
+                    {latest && sent !== "approved" && <button type="button" className={MENU_ITEM} data-action="revise" onClick={() => { close(); void revise(); }}><FileText className="w-4 h-4" />{canceled ? `Make a revised copy (${reviseName})` : `Revise (${reviseName})`}</button>}
+                    {cancelable && <button type="button" className={MENU_ITEM} data-action="cancel" onClick={() => { close(); setCanceling(true); }}><Ban className="w-4 h-4" />Cancel estimate</button>}
                     {loaded.archived
                       ? <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("restore"); }}><ArchiveRestore className="w-4 h-4" />Restore</button>
                       : <button type="button" className={MENU_ITEM} onClick={() => { close(); archive(); }}><Archive className="w-4 h-4" />Archive</button>}
@@ -625,7 +700,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         {!issued && standing && standing.status !== "draft" && (
           <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/85 flex flex-wrap items-center gap-3" data-banner="standing">
             <span className="flex-1">{standingWords(standing, loaded.today)}. {draftWords(loaded.revision, totals.total, standing.total_cents)}.
-              {hold && <span className="block text-[12.5px] mt-0.5" style={{ color: "#e8b56a" }} data-hold>A change to an accepted estimate cannot be sent yet; the draft is kept.</span>}</span>
+              {hold && <span className="block text-[12.5px] mt-0.5" style={{ color: "#e8b56a" }} data-hold>An accepted estimate is not replaced: cancel it first, and this draft becomes the revised copy.</span>}</span>
             <Link className={PILL} href={`/estimates/${standing.path}`}>Open the {standing.revision === 0 ? "Original" : revisionName(standing.revision)}</Link>
           </div>
         )}
@@ -634,11 +709,15 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
             <span className="flex-1">
               {loaded.status === "expired" ? "Expired: " : loaded.status === "superseded" ? "Superseded: " : ""}{`Sent${loaded.sentAt ? ` ${longDay(loaded.sentAt)}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
               {loaded.viewedAt ? ` · viewed ${day(loaded.viewedAt)}` : ""}
-              {loaded.decidedAt ? ` · ${sent === "approved" ? (mine?.online ? "accepted" : "marked accepted") : sent} ${longDay(loaded.decidedAt)}${deciderName(loaded.decidedBy) ? ` by ${deciderName(loaded.decidedBy)}` : ""}${mine?.online ? ", online" : ""}` : ""}. This revision is kept as it was sent and cannot change.
-              {isStanding && draft && <span className="block text-[12.5px] text-cream/65 mt-0.5" data-draft-over>{draftWords(draft.revision, draft.total_cents, mine?.total_cents ?? 0)}. The customer still has this one.</span>}
+              {loaded.decidedAt ? ` · ${mine?.online ? "accepted" : sent === "declined" ? "declined" : canceled ? "decided" : "marked accepted"} ${longDay(loaded.decidedAt)}${decided ? ` by ${decided}` : ""}${mine?.online ? ", online" : ""}` : ""}
+              {canceled ? ` · canceled${loaded.canceledAt ? ` ${longDay(loaded.canceledAt)}` : ""}${loaded.canceledBy ? ` by ${loaded.canceledBy}` : ""}` : ""}. This revision is kept as it was sent and cannot change.
+              {canceled && <span className="block text-[12.5px] text-cream/65 mt-0.5" data-cancel-reason>Why: {loaded.cancelReason}</span>}
+              {sent === "approved" && isStanding && <span className="block text-[12.5px] text-cream/65 mt-0.5" data-final>Accepted is final. Small changes go on the purchase order or contract; cancel it if the project needs a new estimate.</span>}
+              {isStanding && draft && <span className="block text-[12.5px] text-cream/65 mt-0.5" data-draft-over>{draftWords(draft.revision, draft.total_cents, mine?.total_cents ?? 0)}. {canceled ? "Send it, and the customer has their revised estimate." : "The customer still has this one."}</span>}
             </span>
             {isStanding && draft && <Link className={PILL} href={`/estimates/${draft.path}`}>Open {revisionName(draft.revision)}</Link>}
-            {latest && <button type="button" className={PILL_MAIN} onClick={() => void revise()} disabled={busy}><FileText className="w-3.5 h-3.5" />Revise</button>}
+            {cancelable && sent === "approved" && <button type="button" className={PILL} disabled={busy} data-action="cancel-banner" onClick={() => setCanceling(true)}><Ban className="w-3.5 h-3.5" />Cancel estimate</button>}
+            {latest && sent !== "approved" && <button type="button" className={PILL_MAIN} data-action="revise-banner" onClick={() => void revise()} disabled={busy}><FileText className="w-3.5 h-3.5" />{canceled ? "Make a revised copy" : "Revise"}</button>}
           </div>
         )}
         {(mySends.length > 0 || loaded.answers.some((a) => a.revision === loaded.revision)) && (
@@ -651,13 +730,24 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                   ? <span className="flex-1">Emailed to {x.to}{x.cc.length ? ` (cc ${x.cc.join(", ")})` : ""} {x.sent_at ? when(x.sent_at) : ""} by {x.by_name}{x.new_conversation ? ", a new conversation" : ""}
                       {x.conversation_url && <> · <a className="underline" href={x.conversation_url} target="_blank" rel="noreferrer">Help Scout</a></>}
                       {x.hide_state === "done" ? " · hidden from later emails" : ""}</span>
+                  : x.state === "stopped" ? <span className="flex-1 text-cream/65">Never emailed to {x.to}: {canceled ? "it was canceled" : "a newer revision was sent"} first.</span>
                   : <span className="flex-1" style={{ color: "#e89090" }}>Not emailed to {x.to} yet{x.last_error ? `: ${x.last_error}` : ""}. The OMS tries again every 15 minutes.</span>}
+                {x.link && (
+                  <span className="inline-flex items-center gap-2 text-[11.5px] text-cream/60" data-link-state={x.link.state}>
+                    {x.link.state === "live" ? (canceled ? "Its link says it is canceled" : !isStanding ? "Its link says it is outdated" : `Link works through ${day(`${x.link.until}T19:00:00Z`)}`) : x.link.state === "expired" ? "Link expired after 90 days"
+                      : `Link revoked${x.link.revoked_at ? ` ${day(x.link.revoked_at)}` : ""}${x.link.revoked_by_name ? ` by ${x.link.revoked_by_name}` : ""}`}
+                    {x.link.state === "live" && isStanding && !canceled && <button type="button" className={PILL} disabled={busy} data-action="revoke" onClick={() => setRevoking(x)}><Unlink className="w-3 h-3" />Revoke link</button>}
+                  </span>
+                )}
                 {x.hide_state === "pending" && x.hide_error && <span className="w-full text-[11.5px]" style={{ color: "#e8b56a" }}>Not hidden from later emails yet: {x.hide_error}. Retried every 15 minutes.</span>}
               </div>
             ))}
-            {loaded.answers.filter((a) => a.revision === loaded.revision).slice(0, 5).map((a) => (
+            {loaded.answers.filter((a) => a.revision === loaded.revision).slice(0, 5).map((a) => a.kind === "accept" ? (
+              <div key={`a${a.id}`} data-answer="accept"><AcceptanceRecord a={a} customer={doc.customer.name} />
+                {a.hs_state === "pending" && a.hs_last_error ? <span className="ml-5 text-[11.5px]" style={{ color: "#e8b56a" }}>Not in Help Scout yet ({a.hs_last_error})</span> : null}</div>
+            ) : (
               <div key={`a${a.id}`} className="flex flex-wrap gap-2" data-answer={a.kind}>
-                <span className="flex-1">{a.kind === "accept" ? `Accepted online by ${a.name}` : `${a.name || "The customer"} ${a.kind === "changes" ? "requested changes" : a.kind === "pricing" ? "asked for updated pricing" : "asked a question"}: “${a.message.slice(0, 200)}”`} · {when(a.at)}
+                <span className="flex-1">{`${a.name || "The customer"} ${a.kind === "changes" ? "requested changes" : a.kind === "pricing" ? "asked for updated pricing" : "asked a question"}: “${a.message.slice(0, 200)}”`} · {when(a.at)}
                   {a.hs_state === "pending" && a.hs_last_error ? <span style={{ color: "#e8b56a" }}> · not in Help Scout yet ({a.hs_last_error})</span> : ""}</span>
               </div>
             ))}
@@ -726,15 +816,30 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       )}
       {sending && <SendDialog refText={loaded.ref} path={loaded.path} onClose={(refused) => { setSending(false); if (refused) void load(loaded.path); }} onDone={(r) => void sendDone(r)} />}
       {undo && (
-        <Modal title={undo === "undecide" ? "Back to sent" : "Mark declined"} kicker={loaded.ref} onClose={() => setUndo(null)} footer={
+        <Modal title="Back to sent" kicker={loaded.ref} onClose={() => setUndo(false)} footer={
           <>
-            <button type="button" className={PILL} onClick={() => setUndo(null)}>Cancel</button>
-            <button type="button" className={PILL_MAIN} disabled={busy} data-action="undo-acceptance" onClick={() => { const a = undo; setUndo(null); void status(a); }}>
-              <RotateCcw className="w-3.5 h-3.5" />{undo === "undecide" ? "Undo the acceptance" : "Undo it and mark declined"}</button>
+            <button type="button" className={PILL} onClick={() => setUndo(false)}>Keep it accepted</button>
+            <button type="button" className={PILL_MAIN} disabled={busy} data-action="undo-acceptance" onClick={() => { setUndo(false); void status("undecide"); }}>
+              <RotateCcw className="w-3.5 h-3.5" />Back to sent</button>
           </>
         }>
-          <p className="text-[13.5px] text-cream/85 mb-2">{deciderName(loaded.decidedBy) || "Someone"} {mine?.online ? "accepted" : "marked"} {loaded.ref}{mine?.online ? " online" : " accepted"}{loaded.decidedAt ? ` on ${longDay(loaded.decidedAt)}` : ""}, for {money(mine?.total_cents ?? totals.total)}. {undo === "undecide" ? "Put it back to sent?" : "Mark it declined?"}</p>
-          <p className="text-[12.5px] text-cream/65">What was accepted, by whom and when stays on the activity history. The job&rsquo;s follow-up closes, and a later revision can be sent again.</p>
+          <p className="text-[13.5px] text-cream/85 mb-2">{decided || "Someone"} marked {loaded.ref} accepted{loaded.decidedAt ? ` on ${longDay(loaded.decidedAt)}` : ""}, for {money(mine?.total_cents ?? totals.total)}. If that was a mistake, put it back to sent.</p>
+          <p className="text-[12.5px] text-cream/65">Who marked it and when stay on the activity history. The job&rsquo;s follow-up closes. If the project needs a new estimate, cancel this one instead.</p>
+        </Modal>
+      )}
+      {canceling && (
+        <CancelDialog refText={loaded.ref} standing={cancelWords} accepted={sent === "approved"} job={loaded.job} late={jobLate} draft={draft ? revisionName(draft.revision) : null}
+          busy={busy} onClose={() => setCanceling(false)} onCancel={(reason, copy) => void cancel(reason, copy)} />
+      )}
+      {revoking && (
+        <Modal title="Revoke link" kicker={loaded.ref} onClose={() => setRevoking(null)} footer={
+          <>
+            <button type="button" className={PILL} onClick={() => setRevoking(null)}>Keep it</button>
+            <button type="button" className={PILL_MAIN} disabled={busy} data-action="revoke-confirm" onClick={() => void revoke(revoking)}><Unlink className="w-3.5 h-3.5" />Revoke link</button>
+          </>
+        }>
+          <p className="text-[13.5px] text-cream/85 mb-2">Revoke the link emailed to {revoking.to}? It stops working at once. Send again makes a new one.</p>
+          <p className="text-[12.5px] text-cream/65">The email itself stays in their inbox; it shows no amounts and has no file.{sent === "approved" ? " The acceptance stays." : ""}</p>
         </Modal>
       )}
       {confirmSent && (

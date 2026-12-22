@@ -1,10 +1,10 @@
 /**
  * ⚠ AN ESTIMATE'S SAVE, ON THE SERVER, IN ONE PLACE (2026-12-17, item 18; part
- * 1a, revised for parts 1b and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 and
- * §6.33). The routes
+ * 1a, revised for parts 1b, 1c and 1d -- SESSION-HANDOFF-2026-11-06.md §6.28,
+ * §6.33 and §6.38). The routes
  * that create, save, duplicate and revise an estimate all go through
  * prepareDoc, so the rules hold the same way everywhere:
- *   1. the document read strictly (lib/estimateDoc readDoc; 1a's and 1b's shapes upgraded);
+ *   1. the document read strictly (lib/estimateDoc readDoc; an older shape upgraded);
  *   2. retail or trade: a Manager's setting kept (a Manager's change only), else
  *      Shopify's answer for the email or phone -- asked again when they change,
  *      after a day, or when the builder asks (lib/estimateShopify);
@@ -26,7 +26,7 @@ import { shopifyGraphql } from "@/lib/shopify";
 import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
-  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, estimateRef, storedDoc, importFromJob,
+  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, docVersion, estimateRef, filledLines, storedDoc, importFromJob,
   type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
   type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
@@ -84,19 +84,23 @@ export async function loadContext(bookingId: number | null): Promise<EstimateCon
 }
 
 // ── A revision ─────────────────────────────────────────────────────────────
-export const REVISION_COLUMNS = "number, revision, status, doc, subtotal_cents, discount_cents, delivery_cents, tax_cents, credit_cents, total_cents, version, lease_holder, lease_holder_name, lease_since, lease_until, saved_by, saved_by_name, saved_at, sent_at, sent_by_name, decided_at, decided_by, decided_by_name, pdf_path, pdf_sha256, created_at";
+export const REVISION_COLUMNS = "number, revision, status, doc, subtotal_cents, discount_cents, delivery_cents, tax_cents, credit_cents, total_cents, version, lease_holder, lease_holder_name, lease_since, lease_until, saved_by, saved_by_name, saved_at, sent_at, sent_by_name, decided_at, decided_by, decided_by_name, canceled_at, canceled_by_name, cancel_reason, pdf_path, pdf_sha256, created_at";
 export type RevisionRow = {
-  number: number; revision: number; status: "draft" | "sent" | "approved" | "declined"; doc: EstimateDoc;
+  number: number; revision: number; status: "draft" | "sent" | "approved" | "declined" | "canceled"; doc: EstimateDoc;
+  /** The version its document is STORED in: how a sent revision is presented (lib/estimateDoc docVersion). `doc` is in the code's own shape. */
+  stored_v: number;
   subtotal_cents: number; discount_cents: number; delivery_cents: number; tax_cents: number; credit_cents: number; total_cents: number;
   version: number; lease_holder: string | null; lease_holder_name: string | null; lease_since: string | null; lease_until: string | null;
   saved_by: string | null; saved_by_name: string | null; saved_at: string; sent_at: string | null; sent_by_name: string | null;
   decided_at: string | null; decided_by: string | null; decided_by_name: string | null; pdf_path: string | null; pdf_sha256: string | null; created_at: string;
+  canceled_at: string | null; canceled_by_name: string | null; cancel_reason: string | null;
 };
-/** Accepted by the customer on their page: no team member decided it. */
-export const acceptedOnline = (r: { status: string; decided_by: string | null }): boolean => r.status === "approved" && r.decided_by === null;
+/** Accepted by the customer on their page: no team member decided it. A canceled one keeps that it was. */
+export const acceptedOnline = (r: { status: string; decided_by: string | null; decided_at?: string | null }): boolean =>
+  r.decided_by === null && (r.status === "approved" || (r.status === "canceled" && !!r.decided_at));
 /** Every revision of an estimate, as the screens speak of them (lib/estimateRevisions). */
 export type RevisionBrief = { revision: number; status: string; total_cents: number; saved_at: string; valid_until: string | null; sent_at: string | null;
-  decided_at: string | null; decided_by_name: string | null; online: boolean };
+  decided_at: string | null; decided_by_name: string | null; online: boolean; canceled_at: string | null; canceled_by_name: string | null; cancel_reason: string | null };
 export type EstimateRow = {
   number: number; job_id: string | null; booking_id: number | null; archived_at: string | null; order_id: string | null;
   created_by: string; created_by_name: string; created_at: string; deleted_at: string | null; deleted_by_name: string | null;
@@ -107,7 +111,7 @@ export type EstimateRow = {
  * progress included -- what a save, a lease or Revise works on); or the
  * `standing` one -- what the customer has (lib/estimateRevisions). ⚠ An older
  * document comes back in the new shape (storedDoc): every reader works with
- * version 3.
+ * version 4, and `stored_v` says which it is kept in.
  */
 export async function loadEstimate(number: number, which: number | "newest" | "standing"):
     Promise<{ estimate: EstimateRow; rev: RevisionRow | null; revisions: RevisionBrief[] } | null | { error: string }> {
@@ -115,12 +119,13 @@ export async function loadEstimate(number: number, which: number | "newest" | "s
     .eq("number", number).maybeSingle();
   if (e.error) return { error: e.error.message };
   if (!e.data) return null;
-  const list = await supabase.from("estimate_revisions").select("revision, status, total_cents, saved_at, valid_until, sent_at, decided_at, decided_by, decided_by_name").eq("number", number).order("revision", { ascending: true });
+  const list = await supabase.from("estimate_revisions").select("revision, status, total_cents, saved_at, valid_until, sent_at, decided_at, decided_by, decided_by_name, canceled_at, canceled_by_name, cancel_reason").eq("number", number).order("revision", { ascending: true });
   if (list.error) return { error: list.error.message };
   const revisions = (list.data ?? []).map((r) => ({ revision: Number(r.revision), status: String(r.status), total_cents: Number(r.total_cents),
     saved_at: String(r.saved_at), valid_until: (r.valid_until as string | null) ?? null, sent_at: (r.sent_at as string | null) ?? null,
     decided_at: (r.decided_at as string | null) ?? null, decided_by_name: (r.decided_by_name as string | null) ?? null,
-    online: acceptedOnline({ status: String(r.status), decided_by: (r.decided_by as string | null) ?? null }) }));
+    online: acceptedOnline({ status: String(r.status), decided_by: (r.decided_by as string | null) ?? null, decided_at: (r.decided_at as string | null) ?? null }),
+    canceled_at: (r.canceled_at as string | null) ?? null, canceled_by_name: (r.canceled_by_name as string | null) ?? null, cancel_reason: (r.cancel_reason as string | null) ?? null }));
   const want = typeof which === "number" ? which
     : which === "standing" ? standingRevision(revisions)?.revision ?? null
     : revisions.length ? revisions[revisions.length - 1].revision : null;
@@ -128,7 +133,7 @@ export async function loadEstimate(number: number, which: number | "newest" | "s
   if (want !== null) {
     const r = await supabase.from("estimate_revisions").select(REVISION_COLUMNS).eq("number", number).eq("revision", want).maybeSingle();
     if (r.error) return { error: r.error.message };
-    rev = r.data ? { ...(r.data as RevisionRow), doc: storedDoc((r.data as { doc: unknown }).doc) } : null;
+    rev = r.data ? { ...(r.data as RevisionRow), doc: storedDoc((r.data as { doc: unknown }).doc), stored_v: docVersion((r.data as { doc: unknown }).doc) } : null;
   }
   return { estimate: e.data as EstimateRow, rev, revisions };
 }
@@ -356,8 +361,15 @@ export function databaseRefusal(reason: string, extra: Record<string, unknown> =
     // 1d: an accepted estimate protected (the database refuses; these are its words).
     case "archived": return fail(409, "archived", "It is archived: restore it first.");
     case "accepted_exists": return fail(409, "accepted_exists", holdText(Number(extra.number), acceptedIn(extra)), extra);
-    case "customer_accepted": return fail(403, "customer_accepted",
-      `${deciderName(extra.accepted_by as string | null) || "The customer"} accepted it online: only an Estimates Manager can undo that.`, extra);
+    // 1d, Deploy 2: accepted is final (§6.38 point 2).
+    case "customer_accepted": return fail(409, "customer_accepted",
+      `${deciderName(extra.accepted_by as string | null) || "The customer"} accepted it online, which is never undone. Cancel the estimate if the project needs a new one.`, extra);
+    case "accepted_final": return fail(409, "accepted_final", "It is accepted, so it is not marked declined. Cancel the estimate if the project needs a new one.", extra);
+    case "canceled": return fail(409, "canceled", `${estimateRef(Number(extra.number), Number(extra.revision ?? 0))} is canceled, so nothing about it changes.`, extra);
+    case "cancel_reason": return fail(422, "cancel_reason", "Say why it is canceled, in at most 500 characters. The customer never sees it.");
+    case "no_access": return fail(403, "no_access", "You do not have access to Estimates. An admin can give it on the Team page.");
+    case "not_emailed": return fail(409, "not_emailed", "That email has not been sent yet, so it has no link to revoke.");
+    case "old_document": return fail(409, "old_document", "This draft was last saved before an update. Open it, wait for Saved, then send it.");
     case "accepted_linked": return fail(409, "accepted_linked",
       `${estimateRef(Number(extra.number), acceptedIn(extra))} is accepted, so it stays with its custom quote ${String(extra.job ?? "")}.`, extra);
     case "draft_exists": return fail(409, "draft_exists", `Revision ${String(extra.revision ?? "")} is already a draft: open that one.`, extra);
@@ -448,6 +460,10 @@ export const pdfFileName = (number: number, revision: number): string => `${esti
 /** Where a sent revision's PDF is kept: by number, the revision and its hash (a retried send never collides). */
 export const pdfPath = (number: number, revision: number, sha256: string): string => `${number}/${estimateRef(number, revision)}-${sha256.slice(0, 16)}.pdf`;
 
+/** A document as it is sent: its empty rows taken out (§6.39 point 6), as the database does when it freezes it. */
+export const withoutEmptyRows = (d: EstimateDoc): EstimateDoc =>
+  ({ ...d, rooms: d.rooms.map((r) => ({ ...r, categories: r.categories.map((c) => ({ ...c, lines: filledLines(c.lines) })) })) });
+
 /**
  * ⚠ THE PDF A REVISION IS SENT WITH, MADE AND KEPT (1b's Mark as sent; 1c's
  * Send too): made from the saved document, kept by number, revision and hash,
@@ -459,7 +475,8 @@ export async function keepPdf(number: number, revision: number, doc: EstimateDoc
   try {
     // Loaded here, not at the top: the PDF renderer is heavy and most callers of this file never make one.
     const { renderEstimatePdf } = await import("@/lib/estimatePdf");
-    bytes = await renderEstimatePdf({ doc, number, revision });
+    // ⚠ Without its empty rows: the document the database freezes has none (estimate_doc_filled).
+    bytes = await renderEstimatePdf({ doc: withoutEmptyRows(doc), number, revision });
   } catch (e) {
     return fail(500, "pdf_failed", "The PDF could not be made, so nothing changed. Try again.", { detail: e instanceof Error ? e.message.slice(0, 200) : "" });
   }

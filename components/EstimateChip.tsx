@@ -6,7 +6,7 @@
  * with a clickable estimate number"). On the Custom Jobs list and on the job.
  *
  *   ⚪ Draft · 🔵 Estimate sent · 🟣 Estimate viewed · 🟠 Changes requested ·
- *   🟢 Estimate accepted · 🔴 Estimate declined or expired
+ *   🟢 Estimate accepted · 🔴 Estimate declined, expired or canceled (1d)
  *
  * Which estimate shows, and "+N" for the others: lib/estimateStanding's
  * jobChip, from the job's own row (orders.estimate_standing, kept by the

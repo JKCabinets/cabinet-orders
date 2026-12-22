@@ -3,8 +3,8 @@
 /**
  * An estimate's status, as a small badge (2026-12-17, item 18; parts 1a, 1b and
  * 1c). One look for the list, the builder and a job's Estimates section.
- * Only Draft, Sent, Accepted (stored `approved`) and Declined are stored; the
- * rest are READ (lib/estimateStanding): Viewed and Changes requested from the
+ * Only Draft, Sent, Accepted (stored `approved`), Declined and Canceled (1d) are
+ * stored; the rest are READ (lib/estimateStanding): Viewed and Changes requested from the
  * customer's page, Expired from the date, Superseded from a later revision,
  * Archived from the estimate.
  */
@@ -17,6 +17,8 @@ const STYLE: Record<ShownStatus, { bg: string; border: string; color: string }> 
   changes_requested: { bg: "rgba(232,150,74,0.16)", border: "rgba(232,150,74,0.50)", color: "#f0b47c" },
   approved: { bg: "rgba(143,190,112,0.16)", border: "rgba(143,190,112,0.45)", color: "#a0cc7a" },
   declined: { bg: "rgba(184,130,106,0.18)", border: "rgba(184,130,106,0.50)", color: "#d9a888" },
+  // 1d: canceled by the team; what it was, and who accepted it, are kept.
+  canceled: { bg: "rgba(216,106,106,0.14)", border: "rgba(216,106,106,0.50)", color: "#eaa0a0" },
   expired: { bg: "rgba(232,181,106,0.14)", border: "rgba(232,181,106,0.45)", color: "#e8b56a" },
   superseded: { bg: "rgba(255,255,255,0.04)", border: "rgba(255,255,255,0.12)", color: "rgba(232,227,218,0.60)" },
   // 1b: an archived estimate, hidden from the list until asked for.

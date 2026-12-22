@@ -12,6 +12,7 @@
  * latest SENT revision, its status and total -- it opens that revision. A draft
  * in progress over it is a tag beside the number ("R1 draft"), which opens the
  * draft; the Draft filter finds those too. An estimate never sent is its draft.
+ * Canceled (1d) stays Canceled, its copy's draft beside it, until the copy is sent.
  */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ type Row = {
   estimate_date: string | null; valid_until: string | null; total_cents: number; prepared_by: string; saved_at: string; saved_by_name: string | null;
   job_id: string | null; archived: boolean;
 };
-const STATUSES = ["all", "draft", "sent", "viewed", "changes_requested", "approved", "declined", "expired"] as const;
+const STATUSES = ["all", "draft", "sent", "viewed", "changes_requested", "approved", "declined", "expired", "canceled"] as const;
 const PHOENIX = "America/Phoenix";
 const edited = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: PHOENIX });
 const digits = (s: string) => s.replace(/\D/g, "");

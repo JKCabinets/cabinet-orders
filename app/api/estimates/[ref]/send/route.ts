@@ -4,8 +4,9 @@ import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import { databaseRefusal, dropPdf, keepPdf, loadEstimate, pdfFileName, pdfPageCount, PDF_BUCKET } from "@/lib/estimateServer";
 import { estimatePath, estimateRef, parseEstimateRef } from "@/lib/estimateDoc";
-import { acceptedOther, holdText } from "@/lib/estimateRevisions";
-import { estimateTotals } from "@/lib/estimateMath";
+import { acceptedOther, holdText, replacedBy } from "@/lib/estimateRevisions";
+import { contactFound } from "@/lib/estimateContact";
+import { estimateTotals, money } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
 import { conversationDetail, helpScoutConfigured, listUsers, mailboxId, type ConversationDetail, type HelpScoutUser } from "@/lib/helpscout";
 import { emailFacts, estimateEmailHtml, estimateSubject } from "@/lib/estimateEmail";
@@ -16,6 +17,10 @@ import { deliverSends, quoteConversation } from "@/lib/estimateSend";
  * /api/estimates/JK-EST-1042[-R1]/send (2026-12-19, item 18 part 1c;
  * SESSION-HANDOFF-2026-11-06.md §6.33 point 5) -- an estimate EMAILED through
  * Help Scout. Estimates access.
+ *
+ * ⚠ THE EMAIL CARRIES NO ESTIMATE (1d, §6.36 point 3): no attachment, no amount.
+ * The PDF is still made and kept at Send -- the snapshot -- and the customer
+ * views and downloads it on their estimate page.
  *
  * GET   the Review (the mockup's page 12): To, Cc, Subject, From, the email as
  *       the customer will read it, the PDF (its name, view and pages), the
@@ -34,7 +39,7 @@ import { deliverSends, quoteConversation } from "@/lib/estimateSend";
  * sent -- nor marked sent.
  * ⚠ AN ACCEPTED ESTIMATE IS NOT COVERED (1d, §6.36 R4): while a revision is
  * accepted no other is sent -- held here, refused by the database; the accepted
- * one itself can be sent again.
+ * one itself can be sent again. A canceled one is never sent again.
  * ⚠ FROM THE SENDER'S HELP SCOUT USER, matched by their OMS email; none matched,
  * the Review says so and nothing is sent until one is chosen.
  * ⚠ IN THE QUOTE'S CONVERSATION, To is that conversation's customer and the
@@ -97,9 +102,11 @@ async function target(number: number, revision: number | null) {
   const draft = rev.status === "draft";
   const accepted = acceptedOther(got.revisions, rev.revision);
   const why = got.estimate.archived_at ? "It is archived: restore it first."
+    : rev.status === "canceled" ? "It is canceled. Make a revised copy and send that one."
     : accepted ? holdText(number, accepted.revision)
     : draft && rev.revision !== latest ? "A later revision exists."
     : !draft && rev.revision !== lastIssued ? `A later revision (R${lastIssued}) was sent: send that one.`
+    : draft && rev.stored_v < 4 ? "This draft was last saved before an update: open it, wait for Saved, then send it."
     : null;
   return { got, rev, draft, why };
 }
@@ -133,7 +140,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const items = beforeSending(rev.doc, totals, { forSend: true, linked: !!got.estimate.job_id });
   const conv = where.kind === "conversation" ? where.conversation : null;
   const to = conv ? conv.customer!.email : rev.doc.customer.email.trim();
-  const facts = emailFacts(rev.doc, number, revision);
+  const facts = emailFacts(rev.doc, number, revision, replacedBy(got.revisions, revision)?.revision ?? null);
   const sender = { name: String(me.data?.name ?? auth.me.name), title: String(me.data?.role_title ?? "") };
   const firstName = firstWord(rev.doc.customer.name);
 
@@ -162,10 +169,10 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     from: { name: sender.name, title: sender.title, email: myEmail, hs_user: matched.length === 1 ? { id: matched[0].id, name: userName(matched[0]), email: matched[0].email } : null,
       users: users.map((u) => ({ id: u.id, name: userName(u), email: u.email })) },
     from_name: "JK Cabinets 2 You",
-    email_html: estimateEmailHtml({ ...facts, firstName, link: `${estimatesOrigin()}/e/…`, pdfName: pdfFileName(number, revision), sender }),
+    email_html: estimateEmailHtml({ ...facts, firstName, link: `${estimatesOrigin()}/e/…`, sender }),
     pdf: { name: pdfFileName(number, revision), url: `/api/estimates/${estimatePath(number, revision)}/pdf`, kept: !draft, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view, pages },
     details: { prepared_by: rev.doc.prepared_by.name, valid_through: facts.validThrough, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view,
-      total_label: facts.beforeDelivery ? "Total before delivery" : "Estimate total", total: facts.total },
+      total_label: rev.doc.delivery.mode === "pending" ? "Total before delivery" : "Estimate total", total: money(totals.total) },
     customer_link: `${estimatesOrigin()}/e/…`,
   });
 }
@@ -237,6 +244,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const cc = Array.from(new Set(ccRaw.map((x) => String(x ?? "").trim().toLowerCase()).filter(Boolean))).filter((x) => x !== to);
   if (cc.length > 10 || cc.some((x) => !EMAIL_RE.test(x) || x.length > 320)) return fail(422, "bad_cc", "Not sent: Cc takes up to 10 email addresses.");
   const firstName = String(body.first_name ?? "").trim().slice(0, 120);
+  // ⚠ What is typed HERE is read by the customer too (§6.36 point 4). A new conversation's subject; the greeting.
+  for (const [what, text] of [["greeting", firstName], ...(conv ? [] : [["subject", subject]])] as [string, string][]) {
+    const found = contactFound(text, rev.doc.customer);
+    if (found) return fail(422, "contact_details", `Not sent: the ${what} holds ${found}. Take it out first.`);
+  }
 
   // The PDF: a draft's made and kept now; a sent revision's, as kept.
   let pdf = { path: rev.pdf_path ?? "", sha256: rev.pdf_sha256 ?? "" };

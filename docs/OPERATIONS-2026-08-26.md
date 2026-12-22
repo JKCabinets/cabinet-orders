@@ -1,6 +1,11 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-21 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-22 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-22 (item 18, estimates part 1d, its second deploy).** §1:
+sending, accepting, canceling and revising an estimate as they are now; a discount
+on one group; a link sent to the wrong person. §5: the GHCR token renewed. §10:
+estimates decided for 1d.
 
 ⚠ **AMENDED 2026-12-21 (item 18, estimates part 1d, its first deploy).** §1: a
 draft revision beside the estimate the customer has; an accepted estimate
@@ -346,14 +351,21 @@ Help Scout user, found by your OMS email (none found: choose one before
 sending; so keep each member's OMS email their Help Scout email), the
 greeting, the email as the customer reads it, the PDF and the sending
 details. **Send** locks the revision exactly as Mark as sent, keeps its PDF,
-and emails it as you, the conversation assigned to you and Pending. If Help
+and emails it as you, the conversation assigned to you and Pending. ⚠ **The email
+shows no amount and has no attachment** (Garrett, 2026-12-21: customers get
+scams) — it says so, and points to the estimate page. If Help
 Scout does not take it, the estimate says **Not emailed** with **Retry**; it
-is tried again every 15 minutes, never twice. **Send again** re-sends the same
-PDF. A later revision's email hides the earlier ones of that estimate from the
-history the customer sees quoted. **The customer** opens their own link on
-`estimates.jkcabinets2you.com` (§4): Download PDF, **Accept** (their name and
-a tick), or a question or change request — which lands in the conversation as
-their message. On acceptance the job's owner (the sender, when the job was
+is tried again every 15 minutes, never twice — and never once the estimate has
+been canceled or a newer revision sent. **Send again** sends a new link to the
+same estimate. A later revision's email hides the earlier ones of that estimate
+from the history the customer sees quoted. **The customer** opens their own link on
+`estimates.jkcabinets2you.com` (§4), which works for 90 days: the whole estimate,
+Download PDF, **Accept** (a screen with what it covers and the terms; their first
+and last name and a tick), or a question or change request — which lands in the
+conversation as their message. The page and the PDF print "Prepared for Garrett
+B.", never the full name, address, email or phone, so **Before sending** holds an
+estimate with contact details typed in a note or a line. **Sent to the wrong
+person:** Revoke link, on that email's line — it stops at once. On acceptance the job's owner (the sender, when the job was
 unclaimed — it is claimed for them) gets a follow-up — on the job ("…
 accepted: review the project and move it to its next stage", **Done**), in
 My work, in Help Scout (a note) and in Teams; moving the job to any stage
@@ -369,13 +381,31 @@ progress; each opens what it names. The draft's page says where things stand:
 "Original accepted Dec 21 by Garrett Battles for $2,450.00. R1 is an unsent
 draft totaling $2,675.00 (+$225.00)." ⚠ **Once a customer or a team member has
 accepted a revision, no other revision of that estimate can be sent** — not by
-Send, not by Mark as sent, not by a Manager. The draft is kept. (Sending a
-change to an accepted estimate is its own workflow, still to come.) Mark
+Send, not by Mark as sent, not by a Manager. The draft is kept. Mark
 accepted, Mark declined, Back to sent and Archive work with a draft in
-progress. **Undoing an acceptance is asked first**, and when the customer
-accepted online only an **Estimates Manager** can undo it; the history keeps
-whose acceptance it was. An accepted estimate stays with its custom quote: it
+progress. An accepted estimate stays with its custom quote: it
 is not unlinked or moved to another job.
+
+**Accepted is final; Cancel** (2026-12-22, part 1d's second deploy). An accepted
+estimate is never revised or declined. Small changes — a door style, accessories,
+measurements — go on the purchase order or contract. When the project needs a new
+estimate: **Cancel estimate** (anyone with Estimates access; say why — only your
+team sees it), alone or **Cancel and make a revised copy**, which is the next
+revision with the same number, the same custom quote and the measuring credit.
+From that moment the customer's link says the estimate is canceled and points them to
+their most recent estimate email, so send the copy soon. A canceled estimate is never
+reopened; who accepted it, when and for how much are kept, with its PDF, under
+**History** on the custom job (team only). Any estimate that was sent can be
+canceled. A team member's own Mark accepted, made by mistake, still goes **Back to
+sent**; the customer's own acceptance never does. ⚠ An order already placed is not
+stopped by it: Cancel says so when the custom quote is at Ordered or later.
+
+**A discount on one group** (2026-12-22): open the category, **Add a discount** —
+a name the customer reads ("Hardware sale"), a percent or a flat amount off once,
+for the whole group or, in a room of several door styles, for one. **Estimates
+Managers only.** It comes off first, so First order's 5% and its $5,000 minimum are
+of the reduced price. **How many cabinets:** each room prints its quantities;
+counted from its lines, or typed when a category is priced as one amount.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
@@ -653,7 +683,7 @@ Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 | Credential | Lives in | Expiry | Symptom when it dies |
 |---|---|---|---|
 | **Microsoft Graph client secret** | Entra only — **not on the box**: no Graph credential in `.env.kamal` or `.kamal/secrets` (checked 2026-09-08 and 2026-10-13). App **"JK Cabinets OMS — transactional email"**, client ID `e8560b8d-6d3c-4547-8c2e-d01eb2986069` | **17 August 2028** (recorded 2026-10-21; reminder 17 July 2028) | Nothing on the box uses it, and nothing will: Graph is NOT the notification channel (2026-10-29, §8) |
-| **GHCR token** (GitHub PAT, classic) | `.env.kamal` | Expired 2026-08-18 **and again 2026-09-16**; renewed 2026-11-03, **expires 2027-01-02 21:39:50 UTC** (the check goes red from its 2026-12-21 run; renewing: below). **Checked weekly since 2026-09-16** — `check-registry-token.sh` logs the expiry date and alarms 14 days ahead (§6) | `kamal deploy` → **`denied: denied`** at docker login |
+| **GHCR token** (GitHub PAT, classic) | `.env.kamal` | Expired 2026-08-18 **and again 2026-09-16**; renewed 2026-11-03 and **2026-12-22** (Garrett). ⚠ **Its date is the check's log, not written here**: `grep ' registry-token ' ~/cron-jobs/cron.log \| tail -1`. Renewing: below. **Checked weekly since 2026-09-16** — `check-registry-token.sh` logs the expiry date and alarms 14 days ahead (§6) | `kamal deploy` → **`denied: denied`** at docker login |
 | **`SHOPIFY_WEBHOOK_SECRET`** | `.env.kamal` | No expiry | Webhook HMAC fails closed — **orders stop ingesting** |
 | **`SHOPIFY_WEBHOOK_SECRET_FALLBACK`** | `.env.kamal` | Empty when idle | Rotation slot — see below |
 | **`SHOPIFY_CLIENT_ID` / `_SECRET`** | `.env.kamal` | — | Shopify API calls fail; stage sync stops — and once feature 9's phase 1 ships, cabinet FULFILMENTS stop, and with them Shopify's shipping emails to customers. The app's permissions: §8 |
@@ -808,7 +838,7 @@ third failure); has GHCR accept it with `docker login` BEFORE writing; replaces
 the one line in `.env.kamal` in place (its mode and every other line kept);
 then runs the check, which turns healthchecks.io green. Expect `Login
 Succeeded`, `REPLACED`, `check rc=0` and a log line with the new expiry — then
-record the date here, in the start-point handoff and in the system map, and
+write the day it was renewed in the table above (the expiry is the log's), and
 re-copy `.env.kamal` to the laptop (`RECOVERY.md`, "Keeping the copies off the
 box current"; since 2026-11-23 — the laptop's copy is the only one off the
 box). No
@@ -1594,6 +1624,12 @@ is its own choice in an offer, Waypoint ticked on both; an estimate is sent
 only from a custom quote; it is emailed through Help Scout as the sender's own
 user, and the customer answers on `estimates.jkcabinets2you.com`; the job's
 stages stay manual, its estimate's status shown beside them.
+⚠ **Decided 2026-12-21 and 22 for 1d** (handoff §6.36, §6.38, §6.39, §6.41):
+nothing of an estimate in the email, so a forged one is easy to tell; the terms a
+customer accepts are Garrett's four paragraphs, his legal review done; accepted is
+final, and only canceled; a canceled link shows only the notice, an outdated one
+names the newer; quantities by room in every format; SKUs only in Itemized; a
+discount on one group is a Manager's, and an offer is taken of what is left.
 
 **A refund blocks forward movement but not backward.** A refunded order usually
 needs walking *back*; blocking that would strand it exactly when someone is

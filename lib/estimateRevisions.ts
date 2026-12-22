@@ -5,12 +5,14 @@
  * disagree with each other -- nor with the database, which refuses the same.
  *
  *   the STANDING revision   what the customer has: the latest SENT one (sent,
- *                           accepted or declined); the draft only when nothing
- *                           was sent. A draft never covers it.
+ *                           accepted, declined or canceled); the draft only when
+ *                           nothing was sent. A draft never covers it.
  *   the HOLD                while a revision is accepted, no OTHER revision of the
- *                           estimate can be sent (the 1d migration: Send, Mark as
- *                           sent and a trigger behind them) -- until phase 2, the
- *                           change after acceptance, replaces it.
+ *                           estimate can be made or sent (the 1d migrations: Revise,
+ *                           Send, Mark as sent and a trigger behind them). ⚠ ACCEPTED
+ *                           IS FINAL (§6.38 point 2): the one way out is to CANCEL
+ *                           it, which keeps who accepted it and when, and frees
+ *                           the next revision -- the revised copy.
  */
 import { estimateRef } from "@/lib/estimateDoc";
 import { money } from "@/lib/estimateMath";
@@ -37,7 +39,7 @@ export const acceptedOther = <T extends Rev>(revisions: readonly T[], revision: 
 
 /** The hold, in words: why another revision cannot be sent. */
 export const holdText = (number: number, accepted: number): string =>
-  `${estimateRef(number, accepted)} is accepted. A change to an accepted estimate cannot be sent yet; the draft is kept.`;
+  `${estimateRef(number, accepted)} is accepted, so no other revision can be sent. Cancel it first; the draft is kept.`;
 
 // ── The banner's words (Garrett, 2026-12-21) ───────────────────────────────
 /** One revision, as the banner speaks of it. */
@@ -48,6 +50,10 @@ export interface RevisionFacts extends Rev {
   decided_by_name: string | null;
   /** Accepted by the customer on their page. */
   online: boolean;
+  canceled_at: string | null;
+  canceled_by_name: string | null;
+  /** Internal: never shown to the customer. */
+  cancel_reason: string | null;
 }
 const PHOENIX = "America/Phoenix";
 /** "Dec 21"; with its year when it is not this year's. `at` a moment, or a date (YYYY-MM-DD). */
@@ -66,6 +72,10 @@ export function standingWords(r: RevisionFacts, today: string): string {
   if (r.status === "approved") {
     return `${what} ${r.online ? "accepted" : "marked accepted"}${r.decided_at ? ` ${shortDay(r.decided_at, today)}` : ""}${who ? ` by ${who}` : ""} for ${total}`;
   }
+  if (r.status === "canceled") {
+    const was = r.decided_at && who ? `, ${r.online ? "accepted" : "decided"} ${shortDay(r.decided_at, today)} by ${who}` : "";
+    return `${what} ${sent} for ${total}${was}, canceled${r.canceled_at ? ` ${shortDay(r.canceled_at, today)}` : ""}${r.canceled_by_name ? ` by ${r.canceled_by_name}` : ""}`;
+  }
   if (r.status === "declined") return `${what} ${sent} for ${total}, declined${r.decided_at ? ` ${shortDay(r.decided_at, today)}` : ""}${who ? ` (${who})` : ""}`;
   const more = [
     r.viewed_at ? `viewed ${shortDay(r.viewed_at, today)}` : "",
@@ -73,6 +83,10 @@ export function standingWords(r: RevisionFacts, today: string): string {
     r.shown === "expired" && r.valid_until ? `expired ${shortDay(r.valid_until, today)}` : "",
   ].filter(Boolean);
   return `${what} ${sent} for ${total}${more.length ? `, ${more.join(", ")}` : ""}`;
+}
+/** The revision a later one replaces: the latest SENT before it ("This is a revised estimate. It replaces JK-EST-1003…"); null for the first. */
+export function replacedBy<T extends Rev>(revisions: readonly T[], revision: number): T | null {
+  return revisions.filter((r) => r.status !== "draft" && r.revision < revision).reduce<T | null>((a, r) => (a === null || r.revision > a.revision ? r : a), null);
 }
 /** "(+$225.00)", "(−$100.00)", "(no change)". */
 export function differenceWords(cents: number): string {

@@ -5,7 +5,8 @@
  * part 1b, and 1c -- SESSION-HANDOFF-2026-11-06.md §6.28 points 4-7 and 9, §6.33
  * points 2 and 4; the mockup's pages 1, 6 and 7), kept in view while scrolling:
  *   - the summary -- the totals, live (lib/estimateMath, the same function the
- *     server and the PDF use); "Total before delivery" while delivery is pending;
+ *     server and the PDF use), each discount by its name: a group's own (1d), an
+ *     offer's, a Manager's; "Total before delivery" while delivery is pending;
  *   - Discount, Delivery, Measuring, Est. tax -- folded, each showing its value;
  *   - Before sending -- the same checklist the server holds Send and Mark as
  *     sent to (lib/estimateChecklist); each item opens its field.
@@ -14,7 +15,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, Calculator, CheckCircle2, ChevronRight, Info, Ruler, Tag, Truck } from "lucide-react";
 import { promotionTerms, type EstimateContext, type EstimateDoc, type Promotion } from "@/lib/estimateDoc";
 import {
-  eligibleMakersText, longDate, minus, money, percentText, rateText, shortDate, taxTreatmentWords, type EstimateTotals,
+  discountRows, eligibleMakersText, longDate, minus, money, percentText, rateText, shortDate, taxTreatmentWords, type EstimateTotals,
 } from "@/lib/estimateMath";
 import { CATEGORY_KINDS, CATEGORY_LABELS } from "@/lib/estimateDoc";
 import type { CheckItem } from "@/lib/estimateChecklist";
@@ -42,16 +43,13 @@ export function SummaryCard({ doc, totals }: { doc: EstimateDoc; totals: Estimat
       <span className="tabular-nums" style={{ color: tone === "credit" ? GREEN : tone === "pending" ? AMBER : undefined }}>{value}</span>
     </div>
   );
-  const offers = totals.offers.filter((o) => o.applies && o.cents > 0);
-  const manualCents = totals.discount - offers.reduce((n, o) => n + o.cents, 0);
   const pending = doc.delivery.mode === "pending";
   return (
     <section className="glass-sage rounded-panel px-5 py-4" data-panel="summary">
       <h2 className="font-display text-[21px] text-cream mb-2.5">Estimate summary</h2>
       <div className="flex flex-col gap-1.5">
         {row("Rooms subtotal", money(totals.subtotal), "subtotal")}
-        {offers.map((o) => row(`${o.label} · ${percentText(o.percent_bp)}`, minus(o.cents), `offer-${o.promotion_id}`, "credit"))}
-        {doc.discounts.manual && manualCents > 0 && row(`${doc.discounts.manual.label || "Discount"} · ${percentText(doc.discounts.manual.percent_bp)}`, minus(manualCents), "manual", "credit")}
+        {discountRows(doc, totals).map((r) => row(r.label, minus(r.cents), r.key, "credit"))}
         {row("Delivery", doc.delivery.mode === "priced" ? money(totals.delivery) : doc.delivery.mode === "included" ? "Included" : "Pending", "delivery", pending ? "pending" : undefined)}
         {row(doc.tax.exempt ? "Estimated tax · exempt" : `Estimated tax · ${rateText(doc.tax.rate_milli)}`, money(totals.tax), "tax")}
         {totals.credit > 0 && row("Measuring credit", minus(totals.credit), "credit", "credit")}
@@ -141,7 +139,7 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
             <span>{WHO[p.customers]} · {p.counts === "cabinets" ? "cabinetry" : "every category"} of {eligibleMakersText(p.eligible_makers)}{p.minimum_cents ? ` · ${money(p.minimum_cents)} or more` : ""}
               {p.starts_on ? ` · from ${shortDate(p.starts_on)}` : ""}{p.ends_on ? ` · to ${shortDate(p.ends_on)}` : ""}</span>
             {o && (o.applies
-              ? <span style={{ color: GREEN }} data-saves>Saves {money(o.cents)} — {percentText(o.percent_bp)} of {money(o.qualifying)} qualifying {p.counts === "cabinets" ? "cabinetry" : "products"}</span>
+              ? <span style={{ color: GREEN }} data-saves>Saves {money(o.cents)} — {percentText(o.percent_bp)} of {money(o.qualifying)} qualifying {p.counts === "cabinets" ? "cabinetry" : "products"}{totals.groupDiscount > 0 ? ", after its groups' discounts" : ""}</span>
               : <span style={{ color: AMBER }} data-why>{o.reason}</span>)}
             {p.first_time_only && (
               <>
@@ -164,7 +162,7 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
             <PercentInput value={doc.discounts.manual.percent_bp} disabled={readOnly || !manager} aria-label="Its percent"
               onChange={(v) => edit((x) => { if (x.discounts.manual && v >= 1) x.discounts.manual.percent_bp = v; })} />
           </div>
-          <span className="text-[11.5px] text-cream/55">A Manager's own discount: {percentText(doc.discounts.manual.percent_bp)} of the rooms subtotal, never with a promotion.</span>
+          <span className="text-[11.5px] text-cream/55">A Manager's own discount: {percentText(doc.discounts.manual.percent_bp)} of the rooms subtotal{totals.groupDiscount > 0 ? " after the groups' discounts" : ""}, never with a promotion.</span>
           {!readOnly && manager && <button type="button" className="text-[11.5px] text-cream/55 hover:text-cream self-start" onClick={() => edit((x) => { x.discounts.manual = null; })}>Remove</button>}
         </div>
       )}

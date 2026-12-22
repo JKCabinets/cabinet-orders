@@ -20,6 +20,10 @@
  *     category may list its items -- SKU, description, quantity (and finish) --
  *     printed without a price in every view; its one amount is its only figure.
  *     Its items ARE its lines: switching to Lines prices them again.
+ *   - ⚠ (1d) QUANTITIES by room, printed in every format (RoomQuantities), and A
+ *     DISCOUNT ON ONE GROUP, a Manager's (GroupDiscounts; §6.41 A). An EMPTY row
+ *     is counted by nothing (lib/estimateDoc filledLines): the "2 items" beside
+ *     one cabinet, found 2026-12-21.
  *   - What counts toward an offer (a one-amount category's part, a line's own
  *     setting) is folded under More options.
  *
@@ -29,13 +33,15 @@
 import { useState } from "react";
 import { ChevronDown, Home, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
-  CATEGORY_KINDS, CATEGORY_LABELS, categoryName, newCategory, newFinish, newLine, newRoom,
+  CATEGORY_KINDS, CATEGORY_LABELS, categoryName, filledLines, newCategory, newFinish, newLine, newRoom,
   type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
 import { APPLIES_TO, MAKERS, MAKER_LABEL, type Maker } from "@/lib/estimateMakers";
 import { categoryCents, categoryCentsBy, lineCents, longDate, money, roomCents } from "@/lib/estimateMath";
 import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
+import { GroupDiscounts } from "./GroupDiscounts";
 import { MoneyInput, QtyInput } from "./inputs";
+import { RoomQuantities } from "./RoomQuantities";
 import { Card, Combo, FIELD, KICKER, LABEL, Modal } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
@@ -47,12 +53,21 @@ const fromMakerText = (t: string): { maker: Maker | ""; maker_other: string } =>
   const m = MAKERS.find((x) => x.key !== "other" && x.label === t);
   return m ? { maker: m.key, maker_other: "" } : t ? { maker: "other", maker_other: t.slice(0, 120) } : { maker: "other", maker_other: "" };
 };
+// ⚠ The rows of finishes, lines and items are laid out by the WIDTH OF THEIR OWN CARD (app/globals.css, .est-row): a room of two
+// finishes ran past its card, under the summary, at 1280 px and in Split view (1d, §6.38 point 7).
 const finishLabel = (f: EstimateFinish, i: number) => f.applies_to.trim() || makerText(f) || `Finish ${i + 1}`;
 
-export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes }: {
-  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void;
+/** A room, and a category in it, to open: what a Before-sending item is about (`n` counts the asks). */
+export interface Reveal { room: string; category: string | null; n: number }
+const withOne = (s: Set<string>, id: string): Set<string> => (s.has(id) ? s : new Set(s).add(id));
+
+export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, reveal }: {
+  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void; reveal: Reveal | null;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(doc.rooms.length === 1 ? [doc.rooms[0].id] : []));
+  // A new ask opens its room (and, below, its category): a field inside a folded one is not on the page to go to.
+  const [asked, setAsked] = useState(0);
+  if (reveal && reveal.n !== asked) { setAsked(reveal.n); setOpen((s) => withOne(s, reveal.room)); }
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const addRoom = () => {
     const r = newRoom("");
@@ -76,7 +91,8 @@ export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes }: 
   return (
     <div className="flex flex-col gap-3" data-rooms>
       {doc.rooms.map((room, ri) => (
-        <RoomCard key={room.id} room={room} index={ri} open={open.has(room.id)} onToggle={() => toggle(room.id)} edit={edit} readOnly={readOnly} manager={manager} options={options} />
+        <RoomCard key={room.id} room={room} index={ri} open={open.has(room.id)} onToggle={() => toggle(room.id)} edit={edit} readOnly={readOnly} manager={manager} options={options}
+          reveal={reveal?.room === room.id ? reveal : null} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
         {!readOnly && doc.rooms.length < 30 && <button type="button" className={PILL} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
@@ -87,12 +103,14 @@ export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes }: 
   );
 }
 
-function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, options }: {
-  room: EstimateRoom; index: number; open: boolean; onToggle: () => void; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null;
+function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, options, reveal }: {
+  room: EstimateRoom; index: number; open: boolean; onToggle: () => void; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; reveal: Reveal | null;
 }) {
   const R = (fn: (r: EstimateRoom) => void) => edit((d) => { const r = d.rooms.find((x) => x.id === room.id); if (r) fn(r); });
   const cents = roomCents(room);
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
+  const [asked, setAsked] = useState(0);
+  if (reveal && reveal.n !== asked) { const c = reveal.category; setAsked(reveal.n); if (c) setOpenCats((s) => withOne(s, c)); }
   const [adding, setAdding] = useState<"finish" | "category" | null>(null);
   const [naming, setNaming] = useState(false);
   const toggleCat = (id: string) => setOpenCats((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -133,11 +151,11 @@ function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, option
 
       {/* Finishes: four dropdowns each, edited in the row. */}
       {room.finishes.length > 0 && (
-        <div className="flex flex-col gap-2 mb-2">
-          <div className="grid grid-cols-[1fr_1.2fr_1fr_1fr_24px] gap-2">
+        <div className="est-rows flex flex-col gap-2 mb-2">
+          <div className="est-row est-finish est-head">
             {["Applies to", "Manufacturer", "Door style", "Finish"].map((h) => <span key={h} className={KICKER}>{h}</span>)}<span />
           </div>
-          {room.finishes.map((f) => <FinishRow key={f.id} room={room} f={f} R={R} readOnly={readOnly} options={options} />)}
+          {room.finishes.map((f) => <FinishRow key={f.id} room={room} f={f} R={R} readOnly={readOnly} manager={manager} options={options} />)}
         </div>
       )}
       {!readOnly && room.finishes.length < 20 && (
@@ -177,6 +195,7 @@ function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, option
           </div>
         )}
       </div>
+      <RoomQuantities room={room} R={R} readOnly={readOnly} />
       {adding === "finish" && <FinishModal room={room} index={index} options={options} onClose={() => setAdding(null)}
         onAdd={(f) => { R((r) => { r.finishes.push(f); }); setAdding(null); }} />}
     </section>
@@ -193,19 +212,22 @@ function FinishFields({ f, set, options, disabled }: { f: EstimateFinish; set: (
   };
 }
 
-function FinishRow({ room, f, R, readOnly, options }: { room: EstimateRoom; f: EstimateFinish; R: (fn: (r: EstimateRoom) => void) => void; readOnly: boolean; options: MakerOptions | null }) {
+function FinishRow({ room, f, R, readOnly, manager, options }: { room: EstimateRoom; f: EstimateFinish; R: (fn: (r: EstimateRoom) => void) => void; readOnly: boolean; manager: boolean; options: MakerOptions | null }) {
   const set = (p: Partial<EstimateFinish>) => R((r) => { const x = r.finishes.find((y) => y.id === f.id); if (x) Object.assign(x, p); });
   const used = room.categories.some((c) => c.finish_id === f.id || c.lines.some((l) => l.finish_id === f.id));
+  // A discount for this door style goes with it: a Manager's to take off.
+  const discounted = room.categories.some((c) => c.discounts.some((g) => g.finish_id === f.id));
   const parts = FinishFields({ f, set, options, disabled: readOnly });
   return (
-    <div className="grid grid-cols-[1fr_1.2fr_1fr_1fr_24px] gap-2 items-center" data-finish={f.applies_to || f.id} data-field={`finish.${f.id}`}>
+    <div className="est-row est-finish" data-finish={f.applies_to || f.id} data-field={`finish.${f.id}`}>
       {parts.applies}{parts.maker}{parts.door}{parts.finish}
       {!readOnly ? (
-        <button type="button" className={PILL_ICON} aria-label="Remove finish" onClick={() => {
-          if (used && !window.confirm(`Lines are under ${f.applies_to || "this finish"}. Remove it? They will be under no finish.`)) return;
+        <button type="button" className={PILL_ICON} aria-label="Remove finish" disabled={discounted && !manager}
+          title={discounted && !manager ? "It has a discount: only an Estimates Manager can remove it." : undefined} onClick={() => {
+          if ((used || discounted) && !window.confirm(`${used ? `Lines are under ${f.applies_to || "this finish"}. ` : ""}${discounted ? "Its discount goes with it. " : ""}Remove it?${used ? " They will be under no finish." : ""}`)) return;
           R((r) => {
             r.finishes = r.finishes.filter((x) => x.id !== f.id);
-            for (const c of r.categories) { if (c.finish_id === f.id) c.finish_id = null; for (const l of c.lines) if (l.finish_id === f.id) l.finish_id = null; }
+            for (const c of r.categories) { c.discounts = c.discounts.filter((g) => g.finish_id !== f.id); if (c.finish_id === f.id) c.finish_id = null; for (const l of c.lines) if (l.finish_id === f.id) l.finish_id = null; }
           });
         }}><X className="w-3.5 h-3.5" /></button>
       ) : <span />}
@@ -251,7 +273,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
       : `Count the lines (${money(lines)}) instead of the one amount (${money(amount)})? Its items become priced lines again; the one amount is kept.`)) return;
     C((c) => { c.method = method; });
   };
-  const n = cat.lines.length;
+  const n = filledLines(cat.lines).length;
   const summary = cat.method === "lines" ? `${n} line${n === 1 ? "" : "s"}  ·  ${money(total)}` : n ? `${n} item${n === 1 ? "" : "s"}  ·  ${money(total)}` : money(total);
   if (!open) {
     return (
@@ -263,12 +285,11 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
     );
   }
   const finishOpts = room.finishes.map((f, i) => <option key={f.id} value={f.id}>{finishLabel(f, i)}</option>);
-  const cols = two ? "grid-cols-[110px_90px_1fr_56px_96px_90px_24px]" : "grid-cols-[96px_1fr_60px_100px_92px_24px]";
-  const itemCols = two ? "grid-cols-[110px_90px_1fr_56px_24px]" : "grid-cols-[96px_1fr_60px_24px]";
+  const cols = `est-row est-line${two ? " est-two" : ""}`, itemCols = `est-row est-item${two ? " est-two" : ""}`;
   const addLine = () => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? (room.finishes.length === 1 ? room.finishes[0].id : null))); });
   return (
-    <div className="rounded-xl border border-white/12 bg-black/10 px-3.5 py-3" data-category={categoryName(cat)} data-open>
-      <div className="flex items-center gap-2 mb-2.5">
+    <div className="rounded-xl border border-white/12 bg-black/10 px-3.5 py-3" data-category={categoryName(cat)} data-field={`category.${cat.id}`} data-open>
+      <div className="flex flex-wrap items-center gap-2 mb-2.5">
         {cat.kind === "other" ? (
           <input className={`${FIELD} w-[190px]`} value={cat.label} disabled={readOnly} placeholder="Other (name it)" aria-label="Category name" maxLength={120}
             onChange={(e) => { const v = e.target.value; C((c) => { c.label = v; }); }} />
@@ -286,7 +307,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
           <button type="button" className={PILL_ICON} aria-label="Remove category" onClick={() => {
             const both = categoryCentsBy(cat, "lines") + categoryCentsBy(cat, "amount");
             if (both > 0 && !window.confirm(`Remove ${categoryName(cat)} (${money(total)})?`)) return;
-            R((r) => { r.categories = r.categories.filter((x) => x.id !== cat.id); });
+            R((r) => { r.categories = r.categories.filter((x) => x.id !== cat.id); delete r.quantities[cat.id]; });
           }}><Trash2 className="w-3.5 h-3.5" /></button>
         )}
         <button type="button" className={PILL_ICON} aria-label="Fold the category" onClick={onToggle}><ChevronDown className="w-3.5 h-3.5 rotate-180" /></button>
@@ -306,29 +327,29 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
             )}
           </div>
           {/* Its items (optional): printed with their quantities, never a price -- the one amount is the price. */}
-          <div className="flex flex-col gap-1.5" data-items>
+          <div className="est-rows flex flex-col gap-1.5" data-items>
             <div className="flex items-baseline justify-between gap-2">
               <span className={KICKER}>Items (optional)</span>
               <span className="text-[11.5px] text-cream/50">Printed with their quantities; the one amount is the price.</span>
             </div>
             {cat.lines.length > 0 && (
-              <div className={`grid ${itemCols} gap-2 ${KICKER} px-0.5`}>
-                {two && <span>Finish</span>}<span>SKU</span><span>Description</span><span className="text-right">Qty</span><span />
+              <div className={`${itemCols} est-head ${KICKER} px-0.5`}>
+                {two && <span className="c-fin">Finish</span>}<span className="c-sku">SKU</span><span className="c-desc">Description</span><span className="c-qty text-right">Qty</span><span className="c-del" />
               </div>
             )}
             {cat.lines.map((l) => (
-              <div key={l.id} className={`grid ${itemCols} gap-2 items-center`} data-item={l.item || l.description} data-field={`line.${l.id}`}>
+              <div key={l.id} className={itemCols} data-item={l.item || l.description} data-field={`line.${l.id}`}>
                 {two && (
-                  <select className={FIELD} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Item finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
+                  <select className={`${FIELD} c-fin`} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Item finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
                     <option value="">No finish</option>{finishOpts}
                   </select>
                 )}
-                <input className={FIELD} value={l.item} disabled={readOnly || l.source.kind === "catalogue"} placeholder="SKU" aria-label="Item SKU" maxLength={120}
+                <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || l.source.kind === "catalogue"} placeholder="SKU" aria-label="Item SKU" maxLength={120}
                   onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
-                <input className={FIELD} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Item description" maxLength={500}
+                <input className={`${FIELD} c-desc`} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Item description" maxLength={500}
                   onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
-                <QtyInput value={l.qty_h} disabled={readOnly} aria-label="Item quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
-                {!readOnly ? <button type="button" className={PILL_ICON} aria-label="Remove item" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
+                <QtyInput className="c-qty" value={l.qty_h} disabled={readOnly} aria-label="Item quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
+                {!readOnly ? <button type="button" className={`${PILL_ICON} c-del`} aria-label="Remove item" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
               </div>
             ))}
             {!readOnly && cat.lines.length < 200 && (
@@ -337,10 +358,10 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="est-rows flex flex-col gap-1.5">
           {cat.lines.length > 0 && (
-            <div className={`grid ${cols} gap-2 ${KICKER} px-0.5`}>
-              {two && <span>Finish</span>}<span>SKU</span><span>Description</span><span className="text-right">Qty</span><span className="text-right">Unit price</span><span className="text-right">Amount</span><span />
+            <div className={`${cols} est-head ${KICKER} px-0.5`}>
+              {two && <span className="c-fin">Finish</span>}<span className="c-sku">SKU</span><span className="c-desc">Description</span><span className="c-qty text-right">Qty</span><span className="c-unit text-right">Unit price</span><span className="c-amt text-right">Amount</span><span className="c-del" />
             </div>
           )}
           {cat.lines.map((l) => {
@@ -348,22 +369,22 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
             const changed = fromCatalogue && l.unit_cents !== fromCatalogue.price_cents;
             return (
               <div key={l.id} className="flex flex-col" data-line={l.item} data-field={`line.${l.id}`}>
-                <div className={`grid ${cols} gap-2 items-center`}>
+                <div className={cols}>
                   {two && (
-                    <select className={FIELD} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Line finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
+                    <select className={`${FIELD} c-fin`} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Line finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
                       <option value="">No finish</option>{finishOpts}
                     </select>
                   )}
-                  <input className={FIELD} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="SKU" maxLength={120}
+                  <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="SKU" maxLength={120}
                     onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
-                  <input className={FIELD} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Description" maxLength={500}
+                  <input className={`${FIELD} c-desc`} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Description" maxLength={500}
                     onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
-                  <QtyInput value={l.qty_h} disabled={readOnly} aria-label="Quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
-                  <MoneyInput value={l.unit_cents} disabled={readOnly || (!!fromCatalogue && !manager)} aria-label="Unit price"
+                  <QtyInput className="c-qty" value={l.qty_h} disabled={readOnly} aria-label="Quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
+                  <MoneyInput className="c-unit" value={l.unit_cents} disabled={readOnly || (!!fromCatalogue && !manager)} aria-label="Unit price"
                     title={fromCatalogue && !manager ? "The catalogue's price: only a Manager changes it." : undefined}
                     onChange={(v) => L(l.id, (x) => { x.unit_cents = v ?? 0; })} />
-                  <span className="text-right tabular-nums text-[13.5px] font-medium text-cream">{money(lineCents(l))}</span>
-                  {!readOnly ? <button type="button" className={PILL_ICON} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
+                  <span className="c-amt text-right tabular-nums text-[13.5px] font-medium text-cream">{money(lineCents(l))}</span>
+                  {!readOnly ? <button type="button" className={`${PILL_ICON} c-del`} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
                 </div>
                 {fromCatalogue && (
                   <span className="text-[11px] text-cream/50 mt-0.5">Catalogue {money(fromCatalogue.price_cents)} on {longDate(fromCatalogue.taken_on)}{changed ? " — price changed by a Manager" : ""}</span>
@@ -378,6 +399,8 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
           )}
         </div>
       )}
+
+      <GroupDiscounts room={room} cat={cat} C={C} readOnly={readOnly} manager={manager} finishName={finishLabel} />
 
       {cat.kind === "cabinets" && (
         <div className="mt-2.5">
