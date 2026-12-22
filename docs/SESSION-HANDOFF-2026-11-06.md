@@ -29,8 +29,9 @@ look: part 1d, designed with his adjustments and decided, in two deploys
 (§6.36); Deploy 1 — an accepted estimate protected, the Estimates page — built,
 migrated, deployed and LIVE (§6.37); Deploy 2 amended by him and decided — to
 build (§6.38), and amended once more (§6.39); then item 22, estimates imported
-from 2020 Design with Manufacturers & Spec Books: designed, ⚠ PROPOSED, his to
-agree (§6.40).
+from 2020 Design with Manufacturers & Spec Books, designed (§6.40). On
+2026-12-22: both agreed, with a discount on one group added to Deploy 2 and
+pricing by manufacturer (§6.41) — Deploy 2 next, to build.
 
 ## 0. A new session, first
 
@@ -39,8 +40,8 @@ agree (§6.40).
    cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo43.tar.gz HEAD && cd ~ && sha256sum repo43.tar.gz > repo43_tar_gz.sha256
    ```
 2. **Upload** `repo43.tar.gz`, `repo43_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-21f.tar.gz` with its
-   `harness-2026-12-21f_tar_gz.sha256` (handed over together, 2026-12-21) —
+   harness archive `harness-2026-12-22a.tar.gz` with its
+   `harness-2026-12-22a_tar_gz.sha256` (handed over together, 2026-12-22) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
@@ -53,29 +54,31 @@ agree (§6.40).
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*,
-`HEAD~1` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~2`
-*"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~3` *"Item 18 part
-1d, Deploy 1: an accepted estimate protected (2026-12-21)"* (deployed; their
-hashes: `git log -4`), `HEAD~4` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~5` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+items 18 and 22 agreed; group discounts, pricing by manufacturer
+(2026-12-22)"* (its hash: `git log -1`), `HEAD~1` `588ca8a` *"Docs: item 18
+Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~2`
+`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~3`
+`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~4`
+`2c90a50` *"Item 18 part 1d, Deploy 1: an accepted estimate protected
+(2026-12-21)"* (deployed), `HEAD~5` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~6` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~6` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~7` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~8` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~9` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~10` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~11` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~12` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~13` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~14` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~15` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~16` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~17`
+`HEAD~7` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~8` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~9` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~10` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~11` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~12` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~13` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~14` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~15` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~16` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~17` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~18`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~18` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~19` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~3`, part 1d's first deploy** (§6.37); against
+running image is `HEAD~4`, part 1d's first deploy** (§6.37); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -317,8 +320,8 @@ being added is how 16.4.0's critical advisories were found.
      (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
      2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
-     deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38, §6.39) — to
-     build; 19 (measuring
+     deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38, §6.39,
+     §6.41) — to build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -391,7 +394,8 @@ being added is how 16.4.0's critical advisories were found.
      has, staff's decisions with a draft in progress, and an accepted estimate
      protected from a later revision, by the database first. ⚠ **Next:
      Deploy 2**, the core, as he amended and decided it 2026-12-21 (§6.38,
-     and §6.39, which wins where they differ):
+     §6.39 and §6.41, the later winning where they differ; §6.41 adds a
+     discount on one group):
      the legal review done and the wording his; an accepted estimate canceled,
      never revised, its copy the next revision; each link its own revision's;
      quantities by room; what was sent kept as sent. Then, in his order: the
@@ -427,8 +431,9 @@ being added is how 16.4.0's critical advisories were found.
      Cabinet List CSV read, checked against the manufacturer's published
      price book, its exceptions settled by the designer, and made a draft
      estimate; an admin page for the books. Waypoint first, then Superior and
-     Primary. Designed 2026-12-21, ⚠ **PROPOSED — his to agree (§6.40)**;
-     after Deploy 2 of item 18, whose document it writes to.
+     Primary. Designed 2026-12-21 (§6.40), ✅ **agreed 2026-12-22 with
+     pricing by manufacturer (§6.41)**; after Deploy 2 of item 18, whose
+     document it writes to.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -579,8 +584,9 @@ Garrett's four changes to it, designed (§6.31), and as built and live
 (§6.32), part 1c, designed and decided (§6.33) and as built and live
 (§6.34), its live test and fix (§6.35), part 1d, designed and decided
 (§6.36), its first deploy as built and live (§6.37), and its second, amended
-and decided (§6.38, §6.39); and item 22, estimates imported from 2020 Design,
-proposed (§6.40).
+and decided (§6.38, §6.39); item 22, estimates imported from 2020 Design
+(§6.40); and both agreed, with group discounts and pricing by manufacturer
+(§6.41).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -5189,6 +5195,9 @@ RLS), its chain. ⚠ Nothing of it is built before this is committed.
 
 ### 6.39 Item 18, part 1d, Deploy 2 — amended again: a canceled link closed, an outdated one naming the newer, any sent estimate canceled, an empty row never counted (2026-12-21)
 
+✅ **AGREED by Garrett 2026-12-22; §6.41 adds to it** (a discount on one group;
+version 4's `discounts`; a manufacturer checked by its key's shape).
+
 ⚠ **Amends §6.38 and supersedes it where they differ.** Garrett, 2026-12-21:
 *"Canceled estimates should be marked as outdated and have a newer revision
 clearly visible. I don't want customers to get confused and accidentally accept
@@ -5254,9 +5263,11 @@ moment as each; the newer revision's amount absent from every earlier link; a
 document with empty rows counted the same in the header, the quantities, the
 page and the PDF; JK-EST-1003's own document (a copy) reads "1 item".
 
-### 6.40 Item 22 — estimates imported from 2020 Design; Manufacturers & Spec Books: the design, PROPOSED (2026-12-21)
+### 6.40 Item 22 — estimates imported from 2020 Design; Manufacturers & Spec Books: the design (2026-12-21; agreed 2026-12-22)
 
-⚠ **Proposed, for Garrett to agree. Nothing is built.** His brief, 2026-12-21,
+✅ **AGREED by Garrett 2026-12-22, AMENDED BY §6.41, which wins where they
+differ:** pricing by manufacturer, a manufacturer added in Import A, rounding up
+to .99, Add from the spec book. **Nothing is built.** His brief, 2026-12-21,
 with a package (`OMS-Waypoint-team.zip`: two real exports, the Waypoint book, a
 reference importer in Python with 20 tests, a 4-page brief) and the spec books
 of the three lines he wants (Waypoint, Superior, Primary): *"The ultimate goal
@@ -5397,7 +5408,7 @@ two artifacts.
     and `counts_as` (§6.39 point 7). Always a draft: sending stays its own
     step. In Itemized the customer reads a cabinet with its modifications named
     under it, one price; in the other formats, amounts and quantities only.
-11. **Four prices, never mixed:** the file's list, the book's list, the dealer
+11. ⚠ **Its pricing: §6.41 B.** **Four prices, never mixed:** the file's list, the book's list, the dealer
     cost, the customer's price. Only the last is in the estimate. ⚠ The cost and
     the multiplier live in the import's own tables, answered to Estimates
     Managers only (§6.24 point 3's rule) and never to the customer's host. A
@@ -5416,7 +5427,7 @@ two artifacts.
 13. ⚠ **A new manufacturer is not automatic.** Each book has its own layout, so
     each needs a reader made and tested once (Waypoint's first; Superior's and
     Primary's after). Until then a manufacturer's prices come in as a sheet (CSV
-    or Excel). The eight manufacturers an estimate can name are fixed in the code
+    or Excel). ⚠ SUPERSEDED: added in Import A (§6.41 B5). The eight manufacturers an estimate can name are fixed in the code
     and the database; adding one here adds it there, in the third deploy.
 14. **Design files** on the job, each optionally of one revision: the .kit, the
     Cabinet List, the design PDF, the quote. Private, for the team; kept with
@@ -5469,10 +5480,116 @@ nothing of them changed; cost searched for in everything a member without
 Manager access, and the customer's host, is sent — absent; the preview, the
 estimate, the page and the PDF showing one count.
 
-**Needed from Garrett:** a Cabinet List with a quantity of 2, with its quote;
+**Needed from Garrett** (⚠ now §6.41's list: no pricing beforehand)**:** a Cabinet List with a quantity of 2, with its quote;
 whether March 2025 is Waypoint's current list, what WPT1025 means, and whether
 Waypoint gives its prices in Excel; for each line, how list becomes the
 customer's price (multiplier, markup, surcharge, rounding) with one worked
 example; a Cabinet List and quote from Superior and from Primary, if Primary
 has a 2020 catalog; one design per room or a whole house in one file; the
 Supabase project's file limit.
+
+### 6.41 Garrett's answer to §6.39 and §6.40: both agreed; a discount on one group, in Deploy 2; one multiplier and one markup per manufacturer (2026-12-22)
+
+⚠ **Amends §6.39 and §6.40 and supersedes them where they differ.** Garrett,
+2026-12-22, on the design and its screens: *"This looks perfect. One change id
+make. The prices in the spec book are list prices. I would like to add a
+multiplier input section on the admin page for each manufacturer that I add.
+Each spec book should be grouped by manufacturer and each manufacturer has their
+own multiplier. There should also be a markup line as well for each. This is
+similar to how the Product studio app works. This would generate the correct
+prices on the estimate sheet."* And: *"On the estimates, group discounts should
+be able to be applied per line group. So if there's a sale on hardware, of that
+specific door style you can apply a percentage or a flat amount off with an
+option name/tag for the discount."* ✅ **§6.39 is agreed, to build; §6.40 is
+agreed as amended here.** His answers to three questions, the same day: an offer
+is taken from the price **after** the group's discount; **Managers only** add
+one; spec-book prices round **up to .99, like Price Studio**.
+
+*"On the export is shows qty 1 but on the oms screen it shows qty 2"*: §6.39
+point 6's empty row. The PDF is right; the builder's header counts the row.
+Fixed in Deploy 2.
+
+**A. A discount on one group (Deploy 2, version 4 of the document).** In
+Deploy 2 because it changes the same document and the same totals.
+
+1. **On a category** (Cabinets, Hardware…) of one room: a name, printed; and a
+   percent (0.01 to 100) or a flat amount. In the open category, **Add a
+   discount**. `discounts` on the category: `{id, label, kind: percent | amount,
+   percent_bp, cents, finish_id}`.
+2. ⚠ **"Of that specific door style":** in a room with two or more finishes it
+   covers every line of the group, or only those under one door style, chosen.
+   No line is ever under two group discounts: one for the whole group, or one per
+   door style. A one-amount group is its one finish's.
+3. **A flat amount is off the group, once** — not off each piece — and never
+   takes the group below $0.00: it is held to the group's amount, and the
+   checklist says so.
+4. ⚠ **The order the money is taken in, one place (`estimateTotals`):** each
+   group's own discount, from the lines it covers, rounded once → each offer, its
+   percent of its qualifying amount AFTER those → or a Manager's whole-estimate
+   discount, of the rooms subtotal after them → delivery, tax, the measuring
+   credit as today. A group's discount falls on its lines in proportion, so an
+   offer that counts only some of them is reduced by their share. ⚠ **An offer's
+   minimum is tested on the reduced amount too:** $5,100.00 of cabinets with
+   $200.00 off is $4,900.00, under First order's $5,000.00, and the panel says
+   why. The credit's own minimum stays on the rooms subtotal before any discount.
+   Worked: Laundry Room Cabinets $2,889.00 and Hardware $250.00, Office Cabinets
+   $3,806.00; "Hardware sale" 10% on the hardware, −$25.00; "Floor model" $200.00
+   off the Office's; First order 5% of ($2,889.00 + $3,606.00) = −$324.75;
+   subtotal $6,945.00, discounts $549.75.
+5. **Tax:** its part on taxed categories comes off the taxable amount when
+   "Discounts reduce the taxable amount" is on, as every discount's does. In the
+   database it is inside `discount_cents`: the totals check is unchanged.
+6. **What the customer reads.** The rooms show their amounts before discounts, as
+   today, so they add up to the subtotal; under the group, in By room and
+   Itemized, its words ("Hardware sale, 10% off"); in every format, its line in
+   the totals ("Hardware sale · 10%  −$25.00"). The same name and percent in
+   several rooms is one line; so is the same name of flat amounts.
+7. **Managers only** (§6.24's rule for a discount that is not a promotion), kept
+   by the server: `managerChanges` gains "a group's discount". Anyone with
+   Estimates access sees it. No name: required before sending. Kept by Duplicate
+   and by a revised copy; an estimate already sent has none.
+
+**B. Pricing by manufacturer (Import A). Amends §6.40 points 11 to 13.**
+
+1. **The page is by manufacturer:** choose one, and its **Pricing** is at the
+   top — **Multiplier** and **Markup %** — with its **spec books** under it, each
+   with its editions. One multiplier and one markup per manufacturer, for all its
+   books; an optional surcharge, as in Price Studio.
+2. **The price:** list × multiplier = the dealer cost; cost × (1 + markup) +
+   surcharge = the customer's price, rounded up to .99, once per cabinet WITH its
+   modifications, then times the quantity. Integers, Price Studio's formula.
+   ⚠ Groups then end as their count does (six cabinets end in .94).
+3. **Before saving, real items of its own book priced both ways** (now and with
+   what was typed). A markup under 5% asks a second time (45 is 45%, not 1.45),
+   as Price Studio does. Every save kept: who, when, from what to what.
+4. ⚠ **A change of pricing, like a new edition, reaches only what is priced after
+   it.** A draft keeps its prices and offers **Update prices**; nothing sent
+   moves. A manufacturer with no multiplier or markup: its file can be read and
+   checked, the draft not made, and it says so.
+5. **Adding a manufacturer moves from Import C to Import A:** its name, then its
+   pricing and books, and it is in the estimate's Manufacturer list and in the
+   promotions' choices. ⚠ The eight are fixed in `MAKER_KEYS` and in the
+   database's checks; so version 4's check (Deploy 2) takes a manufacturer by its
+   key's SHAPE, and the save function asks whether it exists. Still true: a new
+   manufacturer's PDF needs its own reader (§6.40 point 13); until then a CSV or
+   Excel price sheet.
+6. **In the builder (Import B), Add from the spec book:** a code typed under a
+   manufacturer with a published edition offers its description and its price. For
+   the odd cabinet not drawn in 2020.
+7. Dealer cost and the multiplier: admins on the page, Estimates Managers on an
+   estimate; never in the document, never to the customer's host.
+
+**The deploys now:** Deploy 2 (§6.36, §6.38, §6.39, A above) → Import A (with B)
+→ Import B → Import C → Superior → Primary. Pricing is no longer needed from
+Garrett beforehand: he enters it on the page. Still needed: a Cabinet List with a
+quantity of 2 and its quote; whether March 2025 is Waypoint's current list; one
+file per room or per house; samples for Superior and Primary; the Supabase file
+limit.
+
+**The proof, added for A:** the worked example to the cent; percent and flat,
+one amount and lines, one and two door styles; a flat amount over its group; an
+offer at its minimum before and after a group's discount; a mix of taxed and
+untaxed groups; the builder, the server, the page and the PDF equal on random
+documents; every document of versions 1 to 3 with the totals it has today; a
+member who is not a Manager refused by the server; planted faults (the offer
+taken first, the flat amount per piece, the tax forgetting it) each caught.
