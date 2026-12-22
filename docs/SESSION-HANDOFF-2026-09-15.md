@@ -1626,7 +1626,8 @@ the open list from now on; the entries below are the record of each.
     note, and the website's workflow sent one confirmation within a minute.
     Two Help Scout settings passed to the website team: Outlook flags the
     confirmation as unverified ("via helpscout.net" — jkcabinets2you.com needs
-    Help Scout's DKIM and SPF records), and Help Scout's "How would you rate my
+    Help Scout's DKIM and SPF records — ⚠ in place since: both DKIM records
+    in DNS and passing at Yahoo, checked 2026-12-22, 11-06 §6.43), and Help Scout's "How would you rate my
     reply?" sits under an automatic message. **The website removed its
     honeypot from both forms on 2026-10-06** (Chrome autofilled it with the
     company name, as CR-1004's stored value showed): the OMS check stays and

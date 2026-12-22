@@ -32,17 +32,18 @@ build (§6.38), and amended once more (§6.39); then item 22, estimates imported
 from 2020 Design with Manufacturers & Spec Books, designed (§6.40). On
 2026-12-22: both agreed, with a discount on one group added to Deploy 2 and
 pricing by manufacturer (§6.41); then Deploy 2 built, migrated, deployed and
-LIVE (§6.42) — item 22's Import A next.
+LIVE (§6.42); Garrett's look at it, four changes and the email in spam,
+designed and decided (§6.43) — to build next, then item 22's Import A.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo44.tar.gz HEAD && cd ~ && sha256sum repo44.tar.gz > repo44_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo45.tar.gz HEAD && cd ~ && sha256sum repo45.tar.gz > repo45_tar_gz.sha256
    ```
-2. **Upload** `repo44.tar.gz`, `repo44_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-22b.tar.gz` with its
-   `harness-2026-12-22b_tar_gz.sha256` (handed over together, 2026-12-22) —
+2. **Upload** `repo45.tar.gz`, `repo45_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-22c.tar.gz` with its
+   `harness-2026-12-22c_tar_gz.sha256` (handed over together, 2026-12-22) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
@@ -55,34 +56,35 @@ LIVE (§6.42) — item 22's Import A next.
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1d, Deploy 2 live (2026-12-22)"*, `HEAD~1` *"Item 18 part 1d,
-Deploy 2: the estimate on its page, accepted is final, group discounts
-(2026-12-22)"* (deployed; their hashes: `git log -2`), `HEAD~2` `05b6f9b`
+item 18, four changes after Deploy 2, decided (2026-12-22)"* (its hash: `git
+log -1`), `HEAD~1` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
+(2026-12-22)"*, `HEAD~2` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
+its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~3` `05b6f9b`
 *"Docs: items 18 and 22 agreed; group discounts, pricing by manufacturer
-(2026-12-22)"*, `HEAD~3` `588ca8a` *"Docs: item 18
-Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~4`
-`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~5`
-`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~6`
+(2026-12-22)"*, `HEAD~4` `588ca8a` *"Docs: item 18
+Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~5`
+`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~6`
+`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~7`
 `2c90a50` *"Item 18 part 1d, Deploy 1: an accepted estimate protected
-(2026-12-21)"* (deployed), `HEAD~7` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~8` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+(2026-12-21)"* (deployed), `HEAD~8` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~9` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~9` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~10` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~11` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~12` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~13` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~14` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~15` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~16` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~17` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~18` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~19` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~20`
+`HEAD~10` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~11` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~12` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~13` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~14` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~15` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~16` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~17` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~18` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~19` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~20` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~21`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~21` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~22` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~1`, part 1d's second deploy** (§6.42); against
+running image is `HEAD~2`, `e587010`, part 1d's second deploy** (§6.42); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -325,7 +327,8 @@ being added is how 16.4.0's critical advisories were found.
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
      2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
      deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38, §6.39,
-     §6.41), LIVE 2026-12-22 (§6.42); 19 (measuring
+     §6.41), LIVE 2026-12-22 (§6.42), four changes to it decided (§6.43);
+     19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -401,7 +404,9 @@ being added is how 16.4.0's critical advisories were found.
      §6.39 and §6.41): the whole estimate on the customer's page and nothing of
      it in the email; an accepted estimate canceled, never revised, its copy the
      next revision; each link its own revision's; the acceptance's full record;
-     quantities by room; a discount on one group; what was sent kept as sent. Then, in his order: the
+     quantities by room; a discount on one group; what was sent kept as sent.
+     ⚠ **Next: Garrett's four changes to it, and the email's pictures (§6.43)**,
+     decided 2026-12-22 — to build. Then, in his order: the
      acceptance receipt, Converted to Order, the terms and expiration as
      settings, the one-time code. Later, not scheduled: **protected design
      layouts** (§6.38).
@@ -435,8 +440,8 @@ being added is how 16.4.0's critical advisories were found.
      price book, its exceptions settled by the designer, and made a draft
      estimate; an admin page for the books. Waypoint first, then Superior and
      Primary. Designed 2026-12-21 (§6.40), ✅ **agreed 2026-12-22 with
-     pricing by manufacturer (§6.41)**. ⚠ **Next: Import A** — Deploy 2 of item
-     18, whose document it writes to, is live (§6.42).
+     pricing by manufacturer (§6.41)**. **Import A follows item 18's four
+     changes (§6.43)**; Deploy 2, whose document it writes to, is live (§6.42).
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -589,7 +594,8 @@ Garrett's four changes to it, designed (§6.31), and as built and live
 (§6.36), its first deploy as built and live (§6.37), and its second, amended
 and decided (§6.38, §6.39); item 22, estimates imported from 2020 Design
 (§6.40); both agreed, with group discounts and pricing by manufacturer
-(§6.41); and Deploy 2 as built and live (§6.42).
+(§6.41); Deploy 2 as built and live (§6.42); and four changes to it, decided
+(§6.43).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -5659,10 +5665,11 @@ from a made-up estimate, before the deploy.
   your estimate page, or ask us a question there. We confirm your final layout,
   measurements and selections with you before an order is placed."* New estimates take
   it; a draft keeps its own words.
-- **The live look:** to do — a fresh estimate sent to Garrett's own address, opened on
-  his phone, accepted, canceled with a revised copy, the copy sent; JK-EST-1003
-  unchanged (its page as it was sent).
-- **Next: item 22, Import A** (§6.40, §6.41 B). Then, in his order: the acceptance
+- **The live look:** Garrett used it the same day — JK-EST-1006 sent to his Yahoo
+  (delivered to spam) and one to Gmail (the inbox) — and asked four changes: §6.43.
+  Still to see: an acceptance, a cancel with a revised copy; JK-EST-1003 unchanged.
+- **Next: his four changes (§6.43), then item 22, Import A** (§6.40, §6.41 B). Then, in
+  his order: the acceptance
   receipt, Converted to Order, the terms and expiration as settings, the one-time
   code.
 - **Found, not changed:** switching Editor, Split view and Preview folds the rooms
@@ -5683,3 +5690,166 @@ from a made-up estimate, before the deploy.
   moment, whether it should still go.
 - **The version a document is stored in is a fact about it.** It says how it was shown
   to its customer; reading it into today's shape must not lose it.
+
+### 6.43 Item 18, part 1d — Garrett's look at Deploy 2: quantity in the group, a discount's three fields, lit buttons, one estimate number for each custom quote; and the email in spam: the design, decided (2026-12-22)
+
+Deploy 2 is live (`e587010`, docs `be89418`). Garrett, the same day, having used it:
+
+> *"The Cabinet qty should be up and inside the group and next to finish and
+> amount."* — *"When adding discount, you can just enter in a number. Should be
+> three fields (Tag/Name of discount, Flat amount, Or Percentage Off)"* — *"the
+> send email and other terracotta button looked greyed out. These should be more
+> vibrant and lit up."* — *"When creating a custom quote from the estimate form the
+> button says create custom quote and took too attempts to actually create. This
+> should be a green button that says Save & Create Custom Quote (This would save the
+> customer details entered above and create and link a new custom quote). Another
+> button next to it should say link to custom quote, This would be for when a custom
+> quote already exists and a designer is trying to create a new estimate. If a
+> estimate already exists a prompt should say an estimate already exists would you
+> like to replace. This would make it a -R1. All estimates just stack and the older
+> versions are still available for team member to view and open when the custom quote
+> is opened."* — *"Got the emailed estimate to my email, but it went to spam"*.
+
+✅ **Agreed, on boards 8 to 12 of the design canvas:** *"Nope, everything looks
+good."* One number for each custom quote: *"Yes, Lets go with your
+recommendation"*. Where the lit buttons go: *"Go with your recommendations, a good
+rule is anywhere where its a next step or to save or send content."* The outlines
+(point 6): *"Show me an example first"* — shown, his answer awaited.
+
+**1. How many, in the group.**
+- An open group has its number beside what prices it. One amount: **Amount, Finish,
+  Cabinets how many**. Lines: the same field, showing what its lines count, typed
+  over at will. Panels & fillers has two, finished panels and fillers. Folded, a
+  group says its number and its amount.
+- The room's **Quantities, printed** section goes. One line takes its place: what
+  the customer reads.
+- ⚠ **Each group its own number.** A room may have two Cabinets groups (main,
+  island), each with its finish and amount. Kept in the room's `quantities` under the
+  GROUP'S id, which the database already takes for any group (`c_…`), so no document
+  change; the room prints their sum. A number typed before this, under the room's
+  kind, goes to its one group; in a room of two it stands until either is typed.
+- Decorative doors: under a Cabinets group's More options. What prints does not
+  change, so nothing sent changes.
+- Before sending still holds each priced Cabinets group with no number, and opens it.
+
+**2. A discount: three fields.** Tag / name, Flat amount off, or Percent off, all
+shown. ⚠ It starts EMPTY (it started at 10%); typing in one clears the other. In a
+room of two door styles priced by lines, Applies to stays.
+- **The whole-estimate discount too** (a Manager's own): it was a name and a percent.
+  `discounts.manual` gains `kind` and `cents`; one without them is a percent. A flat
+  amount comes off after the groups' discounts, never more than what is left, its tax
+  part in proportion, as the percent's. Still never with a promotion.
+- A half-filled one saves with the draft; Before sending holds it (*name it*, *it
+  takes nothing off*). Today the save itself is refused.
+- ⚠ The database's version-4 check asks version 3's for this part, and that one wants
+  a percent of 1 or more: version 4 checks it itself (the migration).
+- Managers only, as now.
+
+**3. Lit buttons.** Garrett's rule: *a next step, or to save or send content.*
+- **Terracotta, filled** (`#e08a62`, dark words): the next step, or sends. **Green,
+  filled** (`#86c873`): saves or creates. An ordinary action keeps its outline.
+  Measured on today's: words 2.8 to 1 against their own fill, 1.5 when disabled.
+- ⚠ **Send estimate is never greyed for something missing.** Pressed, it lists what
+  is missing, each opening its field. Archived, canceled, held by an accepted one,
+  read-only: it says why, where a hover tip said it.
+- **First, Estimates and the custom quote's own pages** — terracotta: Send, Send
+  again, New estimate, Add room, Mark as sent, Revise, Make a revised copy, Take
+  over, Claim, the move to the next stage, New custom job. Green: Save & Create, Save
+  on Estimate settings, specs, notes, the order's details and receipts, Replace. ⚠ A
+  custom quote opens in the window EVERY order opens in, so its Save, Claim and
+  next-stage buttons are lit for every order.
+- **Not the order lists' rows** (a Claim on nearly every one), nor the bulk bar.
+- Kept in one place, `components/pill` — the hand-written ones on these pages move
+  to it.
+
+**4. Save & Create, and Link.**
+- ⚠ **Why it took two tries (reproduced in Chrome on the live code,
+  `tests/two_attempts.py`):** an action first saves what is typed (`flush`), and
+  `save` answers "no" at once while the autosave is still under way — several seconds,
+  when it asks Shopify who the customer is. Create asked its question and then
+  stopped, with no word. **Send, Mark as sent, Duplicate, Link, Download and Print do
+  the same.** `flush` waits for the save under way, saves what is left, and every
+  action that cannot go on says why.
+- **Save & Create Custom Quote**, green: one press, no browser question. It says
+  *Saving…*, then *Creating…*. With no customer's name, it goes to that field.
+- **Link to Custom Quote**, beside it: a window with one search, opened on this
+  customer's own quotes (by email, else phone, else name). Each shows its rooms and
+  its estimate. Linking imports as Link & import does.
+
+**5. ⚠ One custom quote, one estimate number; its versions stack.**
+- **The quote has an estimate already** — linking, or New estimate on the quote:
+  *"An estimate already exists. Would you like to replace it?"*, with its number,
+  status and amount. **Replace** or **Go back**; never both kept.
+- **Replace:** this draft becomes the next revision of THAT number. Its own number is
+  let go, never used again, and both trails say so. From New estimate on the quote,
+  the next revision is made from the quote's rooms.
+- **Whatever it was, it stays, for the team to open:**
+  - *sent, viewed, declined, expired or canceled* — as it is. The customer keeps it
+    until the new one is sent; then its link says outdated (§6.39);
+  - *an unsent draft* — kept as it was, read-only, "Replaced, never sent". ⚠ This is
+    READ, not stored: a draft with a later revision. Should a Manager delete the later
+    one, it is the draft again;
+  - *accepted* — accepted is final (§6.38): the same window asks why it is canceled,
+    and does both in one step, or neither. The acceptance's record is kept;
+  - *archived* — counted, and restored by it.
+- **Refused, in words:** someone else has its draft open; it changed since the window
+  opened; this estimate was itself sent already (it keeps its number); its measuring
+  credit is another booking's.
+- **One function, `estimate_replace`**, holds both estimates, the lower number first.
+  `estimate_link` and `estimate_create` refuse a second number on a quote, so two
+  people at once cannot make two. `estimate_save`, `_lease` and `_mark_sent` refuse a
+  draft that is not the latest.
+- **Duplicate** starts with no quote: linking it asks the same question.
+- A quote with two numbers from before keeps both; Replace takes the one the quote
+  shows (its chip).
+- **On the custom quote:** the draft in progress, what the customer has, then the
+  older versions, open to see; each opens, each sent one with its kept PDF.
+
+**6. The outlines — OPEN, his to choose.** Found measuring the buttons: twelve shades
+the screens ask for (`border-white/12`, `/14`, `border-cream/18`, `bg-white/4`, `/8`,
+`/12`…; 157 uses) are not in Tailwind's opacity scale, so they were NEVER BUILT. An
+outline falls to the browser's near-white, and a pressed choice, the current page in
+the menu and a hover show no fill. The fix is eight steps in `tailwind.config.ts` and
+no screen's file. ⚠ It changes the look of the whole OMS: he was shown the same
+screens both ways. Not built unless he says so.
+
+**7. The email in spam: Yahoo's own judgment, not the setup.**
+- **The setup is right**, by the message's own headers at Yahoo: DKIM passed for
+  `jkcabinets2you.com`, SPF passed, DMARC passed. Help Scout's two DKIM records are
+  in GoDaddy (⚠ this corrects 2026-10-06's note that they were needed). **The same
+  email to Gmail reached the inbox.**
+- **What can be bettered:** its logo and photo load from Shopify's CDN, in an email
+  Shopify did not send — a known mark of a scam, and the one point against our own
+  part in SpamAssassin. Both go to `estimates.jkcabinets2you.com/mail/…`, files of the
+  app; `CUSTOMER_FILES` lets those two through and nothing else. Emails sent before
+  keep Shopify's.
+- His Yahoo inbox had several near-identical tests in four days, and the address in
+  the link was three days old. ⚠ No promise that the pictures alone settle it: the
+  next send to Yahoo is the test.
+
+**The build:** one migration, run before the deploy (`estimate_replace`; the guards;
+version 4's own check of the whole-estimate discount), then one deploy. The running
+code must work between the two; a second number on a quote is refused there, in the
+OMS's plain refusal. ⚠ Rolled back after a flat whole-estimate discount is used, the
+older code would read it as nothing off: say so in the chain's notes.
+
+**Its proof:** the two attempts, before and after, in Chrome; every action pressed
+during a save; Replace against each state above, twice, and by two people at once;
+nothing lost of the draft that moves; the number let go never used; the credit
+claimed once; each group's number and the room's sum; every estimate stored before,
+its PDF the same to the picture; both discounts, flat and percent, to the cent; a
+member who is not a Manager; the lit buttons read for contrast; the two pictures on
+the customer's host and nothing else there.
+
+**Read whole for it:** the builder and its cards (`EstimateBuilder`, `CustomerCard`,
+`RoomsEditor`, `RoomQuantities`, `GroupDiscounts`, `SidePanels`, `SendDialog`,
+`CancelDialog`, `ui`, `inputs`), `pill`, `JobEstimatesPanel`, `EstimateChip`,
+`NewEstimate`, `EstimatesClient`; the estimate routes but `send`, `pdf`, `links`,
+`history`, `options`, `customer` and `settings`; `createCustomJob`; `estimateDoc`,
+`_Math`, `_Quantities`, `_Revisions`, `_Standing`, `_Checklist`, `_View`, `_Timeline`,
+`_Server`, `_Email`, `customerHost`; every live function it remakes. ⚠ **Before the
+code, still to read whole:** `estimateSend`, `estimatePdf`, `estimateContact`, the
+`send` route, `OrderModal`, `NextActionPanel`, `NewOrderModal`, `CustomSpecsPanel`,
+`OrdersHubClient`.
+
+**After it:** item 22's Import A.
