@@ -28,7 +28,9 @@ fault found in it, held, fixed, deployed and LIVE (§6.35); then Garrett's
 look: part 1d, designed with his adjustments and decided, in two deploys
 (§6.36); Deploy 1 — an accepted estimate protected, the Estimates page — built,
 migrated, deployed and LIVE (§6.37); Deploy 2 amended by him and decided — to
-build (§6.38).
+build (§6.38), and amended once more (§6.39); then item 22, estimates imported
+from 2020 Design with Manufacturers & Spec Books: designed, ⚠ PROPOSED, his to
+agree (§6.40).
 
 ## 0. A new session, first
 
@@ -37,41 +39,43 @@ build (§6.38).
    cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo43.tar.gz HEAD && cd ~ && sha256sum repo43.tar.gz > repo43_tar_gz.sha256
    ```
 2. **Upload** `repo43.tar.gz`, `repo43_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-21e.tar.gz` with its
-   `harness-2026-12-21e_tar_gz.sha256` (handed over together, 2026-12-21) —
+   harness archive `harness-2026-12-21f.tar.gz` with its
+   `harness-2026-12-21f_tar_gz.sha256` (handed over together, 2026-12-21) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
    first deploy's files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
-   §6.29, §6.30, §6.32, §6.34, §6.35, §6.37). Check both hashes — by VALUE: an upload
+   §6.29, §6.30, §6.32, §6.34, §6.35, §6.37), and item 22's package and
+   readers (§6.40). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~1` *"Docs: item 18
-part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~2` *"Item 18 part 1d, Deploy 1:
-an accepted estimate protected (2026-12-21)"* (deployed; their hashes: `git
-log -3`), `HEAD~3` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~4` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+item 18 Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*,
+`HEAD~1` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~2`
+*"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~3` *"Item 18 part
+1d, Deploy 1: an accepted estimate protected (2026-12-21)"* (deployed; their
+hashes: `git log -4`), `HEAD~4` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~5` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~5` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~6` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~7` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~8` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~9` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~10` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~11` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~12` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~13` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~14` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~15` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~16`
+`HEAD~6` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~7` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~8` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~9` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~10` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~11` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~12` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~13` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~14` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~15` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~16` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~17`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~17` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~18` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~2`, part 1d's first deploy** (§6.37); against
+running image is `HEAD~3`, part 1d's first deploy** (§6.37); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -313,7 +317,8 @@ being added is how 16.4.0's critical advisories were found.
      (§6.31) and LIVE (§6.32), 1c designed and decided (§6.33), built,
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
      2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
-     deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38) — to build; 19 (measuring
+     deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38, §6.39) — to
+     build; 19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
    - **13. The enrichment hook hides a failed request** (Garrett, designing
@@ -385,7 +390,8 @@ being added is how 16.4.0's critical advisories were found.
      and LIVE 2026-12-21 (§6.37)**: the Estimates page by what the customer
      has, staff's decisions with a draft in progress, and an accepted estimate
      protected from a later revision, by the database first. ⚠ **Next:
-     Deploy 2**, the core, as he amended and decided it 2026-12-21 (§6.38):
+     Deploy 2**, the core, as he amended and decided it 2026-12-21 (§6.38,
+     and §6.39, which wins where they differ):
      the legal review done and the wording his; an accepted estimate canceled,
      never revised, its copy the next revision; each link its own revision's;
      quantities by room; what was sent kept as sent. Then, in his order: the
@@ -415,6 +421,14 @@ being added is how 16.4.0's critical advisories were found.
      18 part 1a, §6.27). Item 19's **Mark measured** and **Undo** are plain
      buttons; OMS-STATE §1: every action is a pill. A small change, if
      wanted. Not yet chosen.
+   - **22. Estimates imported from 2020 Design; Manufacturers & Spec Books**
+     (Garrett, 2026-12-21: *"I'd like to move forward with implementing
+     automated cabinet quote imports into our OMS estimate system."*). The
+     Cabinet List CSV read, checked against the manufacturer's published
+     price book, its exceptions settled by the designer, and made a draft
+     estimate; an admin page for the books. Waypoint first, then Superior and
+     Primary. Designed 2026-12-21, ⚠ **PROPOSED — his to agree (§6.40)**;
+     after Deploy 2 of item 18, whose document it writes to.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -565,7 +579,8 @@ Garrett's four changes to it, designed (§6.31), and as built and live
 (§6.32), part 1c, designed and decided (§6.33) and as built and live
 (§6.34), its live test and fix (§6.35), part 1d, designed and decided
 (§6.36), its first deploy as built and live (§6.37), and its second, amended
-and decided (§6.38).
+and decided (§6.38, §6.39); and item 22, estimates imported from 2020 Design,
+proposed (§6.40).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -4911,6 +4926,11 @@ and nothing the customer sees changed. What the system does now is OMS-STATE's
 
 ### 6.38 Item 18, part 1d, Deploy 2 — amended after Deploy 1: the wording, Cancel, quantities, a link's own revision: the design, decided (2026-12-21)
 
+⚠ **AMENDED BY §6.39, which wins where they differ:** any sent estimate can be
+canceled; a canceled link shows only its notice; an earlier link names the
+newer revision; an empty row is never counted; the document's version 4 also
+holds modifications.
+
 ⚠ **Amends §6.36 for Deploy 2 and supersedes it where they differ.** What is
 not named here stands as §6.36 has it: the whole estimate on the page, no
 estimate in the email, *"Prepared for Garrett B."*, the contact-details check,
@@ -5013,7 +5033,8 @@ estimate."*
      estimate**, and **Cancel and make a revised copy** (or *"Cancel and open
      R1"* when a draft is there).
    - ⚠ **NOTHING OF THE ACCEPTANCE IS ERASED.** A new stored status,
-     `canceled`, reached only from Accepted and never left. The row keeps who
+     `canceled`, reached only from Accepted (⚠ SUPERSEDED: from any sent
+     estimate, §6.39 point 1) and never left. The row keeps who
      accepted, when, the amount and the acceptance record; beside them, who
      canceled, when and why. On the timeline, the job's trail, and a Teams
      card ("Estimate canceled: …").
@@ -5047,7 +5068,8 @@ estimate."*
      estimate has been replaced and is no longer available for acceptance.
      Please refer to your most recent estimate email."* — his words, one
      changed.
-   - Under either banner the estimate can still be read and a question asked;
+   - ⚠ **SUPERSEDED: §6.39 points 2 and 3 — the notice only, and it names the
+     newer revision.** Under either banner the estimate can still be read and a question asked;
      no Accept and no Download (a PDF would carry no word of it).
    - Which message wins: revoked, then past 90 days (§6.36 point 5), then
      canceled, then replaced, then accepted, declined, expired pricing.
@@ -5164,3 +5186,293 @@ No package.
 **Garrett's steps, in order:** this design committed; the samples looked at;
 then **Deploy 2** — its patch, its migration pasted in Supabase (Run without
 RLS), its chain. ⚠ Nothing of it is built before this is committed.
+
+### 6.39 Item 18, part 1d, Deploy 2 — amended again: a canceled link closed, an outdated one naming the newer, any sent estimate canceled, an empty row never counted (2026-12-21)
+
+⚠ **Amends §6.38 and supersedes it where they differ.** Garrett, 2026-12-21:
+*"Canceled estimates should be marked as outdated and have a newer revision
+clearly visible. I don't want customers to get confused and accidentally accept
+an old estimate. A team member should be able to mark an estimate and
+canceled. Which just removes it from view of customers and becomes history for
+the designer on the custom job."* And his brief the same day: *"Canceled
+estimates immediately lose customer access. Superseded estimates clearly
+indicate that a newer revision exists. Previous revisions cannot be accepted.
+Complete estimate history remains available to staff on the custom job …
+Customer-facing quantities remain consistent throughout the OMS, estimate page
+and PDF."*
+
+1. **Any estimate that was sent can be canceled**, not only an accepted one:
+   Sent, Viewed, Changes requested, Expired, Accepted, Declined, by anyone with
+   Estimates access, a reason required. A draft is deleted as today. The stored
+   status `canceled` is reached from `sent`, `approved` and `declined`, and
+   never left. Everything else of §6.38 point 2 stands (nothing of an
+   acceptance is erased; an accepted estimate is never revised).
+2. ⚠ **Canceling closes the customer's link at that moment.** Replaces §6.38
+   point 4's *"can still be read and a question asked"*: the page shows only
+   the notice — no rooms, no amounts, no PDF, no form — and the server sends
+   none of them. Before a newer revision is sent, Garrett's sentence exactly
+   (§6.38 point 4); how to reach the team stays under it.
+3. ⚠ **Once a newer revision is sent, every earlier link says it is outdated
+   and names the newer one** — canceled or simply replaced, the same page:
+   *"This estimate is outdated. It has been replaced and can no longer be
+   accepted. Your current estimate: JK-EST-1003-R1, emailed to you on December
+   22, 2026. Please open the link in that email."* Nothing of the old estimate
+   is shown. ⚠ **It names the newer one and does not link to it**, and never
+   shows its amount: whoever holds the old link (forwarded, say) would
+   otherwise be given the new one; Garrett ruled out the redirect (§6.38). A
+   newer revision marked as sent without an email reads *"Please contact us for
+   it"*. A newer DRAFT changes nothing for the customer.
+4. **Accept asks the database again as it is pressed:** this revision sent, not
+   canceled, not revoked, and the newest one sent — else refused, and the page
+   turns into the notice. A tab left open since yesterday cannot accept.
+5. **On the custom job:** the current revision first, by itself; the others
+   under **History, for the team only**: status, amount, who accepted, who
+   canceled, when and why, and the files of each.
+6. ⚠ **"2 items" beside one cabinet — found.** Garrett's screenshot: JK-EST-1003,
+   Laundry Room, Cabinets. The stored document has two rows: B24 × 1, and an
+   EMPTY one left by **Add item** (no SKU, no description, quantity 1);
+   JK-EST-1001 has the same. `RoomsEditor` line 254 counts rows
+   (`cat.lines.length`); the PDF already skips an empty row (`itemsOf`), so no
+   customer has seen it. The fix: ONE rule for what a row is
+   (`filledLines`, in `lib/estimateDoc`: a SKU, a description or a price), used
+   by the category's header, the quantities, the checklist and the PDF; an empty
+   row is taken out when the estimate is SENT, never while someone types.
+   1003's stored document stays as it is; its header reads "1 item".
+7. ⚠ **Version 4 of the document takes what the 2020 import needs (§6.40), so
+   its shape changes once, not twice:** on each line, `mods` — the cabinet's
+   modifications, each with its code, words and amount, all of them INSIDE the
+   line's unit price, so every sum already written stays right — and
+   `counts_as` (cabinet, finished panel, filler, decorative door, trim,
+   hardware, accessory, not counted; or by its category). Empty until the
+   import ships. §6.38 point 5's quantities gain **decorative doors**, and a
+   modification is never counted as anything.
+
+**The proof, added to §6.38's:** cancel from each sent state; a canceled and an
+outdated link searched whole for any room, SKU, amount or PDF — absent; Accept
+from a tab opened before the cancel, before the newer send, and in the same
+moment as each; the newer revision's amount absent from every earlier link; a
+document with empty rows counted the same in the header, the quantities, the
+page and the PDF; JK-EST-1003's own document (a copy) reads "1 item".
+
+### 6.40 Item 22 — estimates imported from 2020 Design; Manufacturers & Spec Books: the design, PROPOSED (2026-12-21)
+
+⚠ **Proposed, for Garrett to agree. Nothing is built.** His brief, 2026-12-21,
+with a package (`OMS-Waypoint-team.zip`: two real exports, the Waypoint book, a
+reference importer in Python with 20 tests, a 4-page brief) and the spec books
+of the three lines he wants (Waypoint, Superior, Primary): *"The ultimate goal
+is for our designers to complete their work once in 2020 Design, import it into
+our OMS, resolve any exceptions and generate an accurate, professionally
+presented customer estimate without manually recreating the entire project."*
+And: *"Nothing should be silently omitted, substituted or incorrectly matched."*
+*"New manufacturer pricing should never retroactively change previously sent or
+accepted estimates."* The readable copy, and the screens, were given to him as
+two artifacts.
+
+**Found, each checked here (2026-12-21):**
+- **The package holds up.** Its 20 tests pass; its totals reproduce: as
+  exported 6 cabinets, 8 modifications, 2 accessories, $7,180.20; without RTKB
+  7 modifications, **$7,036.00** ($5,621.00 + $1,041.00 + $374.00). His detailed
+  quote PDF (`Test_Quote_2.pdf`) agrees with the CSV line for line: $3,860.40 +
+  $3,319.80. `Design1.csv` is the parts export (its first line is `Usercode,…`,
+  not `Cabinet List`).
+- **The Cabinet List already carries each line's LIST price**, percent charges
+  included as lines of their own. The book is needed to say what a code IS and
+  to check the price, not to find it.
+- **The price group names up to four door styles, never the one chosen, and
+  never the finish or the room** ("G6- 410F/S, 470F/S Maple/Painted").
+- ⚠ **The Waypoint book can be read by machine, exactly.** Two independent
+  readers (poppler; `pdfjs-dist` 6.5.438, already in the OMS) got the same
+  answer: 107 price pages (P-2 to P-108) in two table layouts, 2,888 rows of
+  amounts, **2,885 taken, 3 not** (P-60, and two amounts misprinted on P-100:
+  157.855, 103.3). All 121 rows of ProductStudio's own Waypoint test sheet match
+  it. The whole book in 3 seconds.
+- ⚠ **The book itself has errors, so what is read must be reviewed — 21 rows.**
+  On P-60 the narrowest linen cabinet's code is cut off in four rows: three read
+  only "SD", "AS" and "AS SD" (⚠ taken as codes by both readers: a code that is
+  only an ending must be flagged), and one has no code and its prices one column
+  to the left. 9 codes printed twice at different prices (B36 1TD BUTT CD on P-23, $1,133 and $887
+  in 400 Series, the second under spice drawer inserts; eight range-hood liners,
+  P-75 against P-107) and 6 rows where a lower series costs more than a higher
+  one (W3918 X 24 DP on P-9: 500 Series $744, 400 Series $799).
+- **The sample's own conflicts, by the book's pages:** W939R $457.00 against
+  $456.00 (P-7), its ID-19 following ($91.40, $91.20) — the $1.20. RTKL with
+  RTKR: the book has ONE code for both sides, RTKB, at 10% (P-1, p. 66); the
+  export charges 10% twice, $288.40 for $144.20. A wall cabinet 19" deep must be
+  stacked, floor mounted or over a refrigerator (p. 65). DMDB {L} with BEP34
+  {R}: the panel, or furniture ends, is recommended on the side the door goes
+  (p. 198). A recessed toe kick needs BTK8 for the front and each exposed side
+  (p. 66): none in the file. VTK, RD and FE together are allowed (pp. 63–66).
+  The 2020 catalog calls itself WPT1025 while the book is March 2025: the
+  catalog may be newer. To ask Waypoint.
+- **Superior** (May 2025, 408 pages; a first pass, one reader): 2,790 codes, in
+  four columns (case
+  only, price levels 1 to 3) — but a price there is the level's price AND the
+  finish's percent (−15% to +35%), species and plywood (15%) premiums. 7 rows
+  look wrong. **Primary** (April 2025, 423 pages; a first pass): 7,888 codes in
+  four price groups, and percent and per-square-foot charges. ⚠ Its guide has orders
+  entered in Primary's own online system and never mentions a 2020 catalog:
+  whether a 2020 export of it exists is not known.
+- **JK ProductStudio** (the Shopify app he calls Price Studio,
+  `Documents\jk-pricing` on his laptop, read whole):
+
+  | What it has | For this |
+  |---|---|
+  | The formula, approved 2026-10-19: list × multiplier × (1 + adjustment) = cost; cost × markup + surcharge = price | **Used**, in whole cents, in one place (`lib/catalogPricing`) |
+  | Rules from broad to specific, two that tie refused; a second look at a markup under 5%; big changes flagged | **Used** |
+  | The price-sheet reader (CSV, a pasted sheet) and its "rows to check" | **Used**, beside the PDF reader |
+  | Review, exact counts, then apply; a history of runs | **The pattern used** |
+  | Its storage: values kept by the app inside Shopify, 128 KB a piece, one book per line, no editions, unreadable to anything else | **Not usable**: the OMS's own tables |
+  | Its screens (Shopify's components), and three lines fixed in its code, Waypoint as one 400 Series column | **Not usable** |
+
+  It goes on pricing the store. ⚠ Two places then hold a Waypoint book. Later,
+  if wanted: ProductStudio loads its 400 Series column from the OMS's published
+  edition, so a new book is reviewed once.
+- **In the OMS already:** estimates, revisions, the freeze of what was sent, the
+  measuring credit; private file storage with groups; `sku_mappings` (Waypoint's
+  style and colour codes); the same modification codes in `lib/waypointAck`
+  (RD-, ID-, RTKL/R/B), so an acknowledgment can later be checked against the
+  imported cabinets.
+- ⚠ **"An acknowledgment or an attachment" is satisfied by any file but an
+  acknowledgment** (`app/api/orders/enrichment` line 141 and the stage gates): a
+  design file stored as an ordinary attachment would let an order into Entered.
+  Design files need kinds of their own, left out of that count.
+- ⚠ **Sizes:** the app takes requests up to 64 MB and staff files up to 20;
+  Waypoint's book is 35.9 MB, Primary's 17.8, **Superior's 71.5**. A book goes
+  straight from the browser to storage on a one-time signed address, and the
+  Supabase project's file limit must allow it (50 MB is the most on its free
+  plan).
+
+**The design:**
+1. **Three steps kept apart, each pure and tested alone.** Read the file
+   (`lib/import2020/read`: rows as printed, nothing judged) → match it to a
+   published edition (`match`: what each line is, its price in the book, what is
+   wrong) → price it (`lib/catalogPricing`). Then one database call makes the
+   draft. Ported from the package's `review.py`; ⚠ where that stops at the first
+   problem, this keeps every line and lists every problem at once.
+2. **Reading the file.** By its first line, never its name; a parts export, or
+   anything else, refused with how to export the right one (Presentation ›
+   Reports › Cabinet List › View › Export › CSV). Amounts and group names split
+   by unquoted commas rejoined only by known patterns; line numbers kept as text
+   (2.1 is not 2.10); a size on a modification's row never replaces its
+   cabinet's; the footer's count checked. A line that cannot be read is SHOWN,
+   as printed, to correct or leave out by name and reason.
+3. **Which book.** The file's catalog and price group (WPT1025A_7, G6) against
+   the published editions. Not known: held, *"This file is from a catalog the
+   OMS does not have"*; an admin attaches it to an edition once.
+4. **Matching a code, in this order, and never by likeness:** exactly as the
+   book prints it; an approved match; ⚠ a last L or R dropped only when the full
+   code is not in the book, the shorter one is, AND the file's hinge column says
+   the same side (B12R, Right → B12). {L} and {R} are placement. Anything else is
+   **unknown**, held, with likely codes offered and a person choosing. An admin
+   may save that choice for this edition or for the manufacturer; a designer's
+   choice is for this import alone.
+5. **A cabinet and its modifications are one thing.** B36 1TD BUTT with VTK,
+   RD-23 and FE: one cabinet, three modifications, $1,551.00 list, each charge
+   once. A percent charge is taken from the cabinet's list price, not from other
+   charges. A matching door or panel under a cabinet is its own line. A
+   modification with no cabinet is held.
+6. **What holds the draft, and what is only pointed out.** Held until answered:
+   an unreadable line; an unknown code or catalog; a price that differs from the
+   book; a modification the book does not allow with the cabinet or with another
+   one (both sides, reduced AND increased depth, AH with RTK or VTK); an unclear
+   quantity; a door style, finish or room not chosen. Pointed out, one press to
+   confirm: placement the file cannot show (19" deep), a door and panel on
+   opposite sides, something usually ordered with it (BTK8). ⚠ Every answer keeps
+   who, when, what it was and what it became.
+7. ⚠ **Quantity above one, settled by the book.** No sample has one, so whether
+   Price is for one or for all is unknown. Per line: the price equals one × the
+   book → for one; quantity × the book → for all; neither, or no book price →
+   held. A real export with a quantity of 2 must confirm it before the first
+   deploy that prices one.
+8. **The same file twice.** The file's own fingerprint: on the same job it opens
+   the import already there; on another it says where it was used. Create draft
+   pressed twice makes one draft. Two identical cabinets in one file stay two.
+9. ⚠ **A new export of the same design** (designs change; not in the brief):
+   **Update from 2020** on a draft compares the new file with the last — added,
+   removed, changed — and replaces only what came from 2020; lines typed by hand
+   stay. A sent revision is never touched: Revise first.
+10. **What the draft holds.** Each price group becomes a finish of its room
+    (manufacturer, door style, finish, applies to); cabinets in Cabinets,
+    doors and panels in Panels & fillers, and so on, by lines; version 4's `mods`
+    and `counts_as` (§6.39 point 7). Always a draft: sending stays its own
+    step. In Itemized the customer reads a cabinet with its modifications named
+    under it, one price; in the other formats, amounts and quantities only.
+11. **Four prices, never mixed:** the file's list, the book's list, the dealer
+    cost, the customer's price. Only the last is in the estimate. ⚠ The cost and
+    the multiplier live in the import's own tables, answered to Estimates
+    Managers only (§6.24 point 3's rule) and never to the customer's host. A
+    changed price on an imported line is a Manager's, as a catalogue line's is.
+12. **Manufacturers & Spec Books** (`/admin/spec-books`, a card on Admin;
+    admins). Per manufacturer: its books, editions, products, door styles and
+    finishes, modifications and what each excludes, the 2020 names matched,
+    pricing, history. Upload a book → it is read in the admin's own browser
+    (3 to 6 seconds; nothing heavy on the server) → **Review**: rows not
+    understood, a code cut short, a code at two prices, prices out of order, and,
+    against the
+    edition before, every added, removed and changed price → **Publish**, with
+    its date. A published edition is frozen by the database; a correction is a
+    new edition. ⚠ **An estimate keeps its own prices**: a new edition is offered
+    to drafts, never applied to them, and cannot reach anything sent.
+13. ⚠ **A new manufacturer is not automatic.** Each book has its own layout, so
+    each needs a reader made and tested once (Waypoint's first; Superior's and
+    Primary's after). Until then a manufacturer's prices come in as a sheet (CSV
+    or Excel). The eight manufacturers an estimate can name are fixed in the code
+    and the database; adding one here adds it there, in the third deploy.
+14. **Design files** on the job, each optionally of one revision: the .kit, the
+    Cabinet List, the design PDF, the quote. Private, for the team; kept with
+    their revision's history; not counted as an attachment by any stage gate. The
+    CSV of an import is filed by itself. The protected customer viewer (§6.38)
+    later reads from here.
+
+**The database** (each migration run before its deploy; RLS on, no browser
+policy, functions for the service role only):
+
+| Table | Holds |
+|---|---|
+| `manufacturers` | The list, seeded with today's names; its vendor; whether 2020 files are read |
+| `spec_books` | Each uploaded book: file, fingerprint, pages, who, when |
+| `catalog_editions` | A manufacturer's edition: draft, published, retired; from and to; frozen once published |
+| `catalog_price_groups`, `catalog_2020_groups` | The price columns; which 2020 catalog and group each is |
+| `catalog_styles` | Door styles, finishes, which go together |
+| `catalog_items`, `catalog_prices` | Codes, what each counts as, its page; its list price per group (about 14,000 for Waypoint) |
+| `catalog_options` | Modifications: charge, limits, what each excludes |
+| `catalog_matches` | Approved matches: from, to, edition or all, by whom, why; ended, never deleted |
+| `catalog_pricing` | Multipliers, markups, surcharge, rounding: each save a new version |
+| `catalog_events` | Who changed what |
+| `estimate_imports`, `estimate_import_lines`, `estimate_import_answers` | The file as read, each line's match and prices, every answer; the draft it made |
+
+And: `order_attachments` gains four kinds and an optional estimate and
+revision; `order_file_groups` a role, `design_files`; a private bucket,
+`spec-books`. Functions: `catalog_publish`, `estimate_import_apply` (one
+transaction, one draft per import).
+
+**The deploys, in order:**
+1. **Deploy 2 of estimates** (§6.36, §6.38, §6.39): the import writes to its
+   version 4, and its quantities.
+2. **Import A — Manufacturers & Spec Books**, Waypoint read, reviewed by
+   Garrett and published; pricing; matches; two editions compared.
+3. **Import B — Import from 2020**: the button on the custom job and in the
+   builder, the preview, the draft, Update from 2020, design files; the general
+   modification rules (pp. 61–67).
+4. **Import C** — which products take which modification, from the spec pages'
+   own option boxes (⚠ not tried yet); the quote PDF read as a second check;
+   adding a manufacturer anywhere.
+5. **Superior, then Primary**, each when its sample export has been read.
+Then the rest of item 18 as §6.38 orders it, unless Garrett puts it first.
+
+**The proof:** the package's 20 tests and both expected files, to the cent, in
+the OMS's own code; every price of the book against the page it is on, by two
+readers; planted faults (a dropped line, a doubled charge, a wrong column, a
+swapped side) each caught; the same file twice and two presses at once; a new
+edition published while a draft, a sent and an accepted estimate stand —
+nothing of them changed; cost searched for in everything a member without
+Manager access, and the customer's host, is sent — absent; the preview, the
+estimate, the page and the PDF showing one count.
+
+**Needed from Garrett:** a Cabinet List with a quantity of 2, with its quote;
+whether March 2025 is Waypoint's current list, what WPT1025 means, and whether
+Waypoint gives its prices in Excel; for each line, how list becomes the
+customer's price (multiplier, markup, surcharge, rounding) with one worked
+example; a Cabinet List and quote from Superior and from Primary, if Primary
+has a 2020 catalog; one design per room or a whole house in one file; the
+Supabase project's file limit.
