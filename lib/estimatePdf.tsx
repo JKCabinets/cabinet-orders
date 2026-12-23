@@ -30,6 +30,10 @@
  * prints its items (SKU, description, quantity) and its one amount only -- no
  * item's price in any view; a LINES category's prices print in Itemized.
  *
+ * ⚠ A LINE FROM 2020 (2026-12-23, §6.46): a room with one has a "#" column of 2020's own
+ * numbers, and under each item what it was priced with, "Included". A room without one is
+ * drawn as it always was, to the byte.
+ *
  * Server only: React PDF (`@react-pdf/renderer`, next.config's
  * serverExternalPackages) and the brand's fonts from public/estimate-pdf/.
  */
@@ -37,7 +41,7 @@ import path from "path";
 import { Document, Page, View, Text, Svg, G, Path, Font, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
 import { ESTIMATE_LOGO } from "@/lib/estimateLogo";
 import type { EstimateDoc } from "@/lib/estimateDoc";
-import { estimateView, type EstimateView, type ViewGroup, type ViewItem, type ViewRoom } from "@/lib/estimateView";
+import { INCLUDED, estimateView, type EstimateView, type ViewGroup, type ViewItem, type ViewMod, type ViewRoom } from "@/lib/estimateView";
 
 // ── The brand's own fonts (Brand Guide › Fonts; SIL Open Font License, beside them) ──
 const FONT_DIR = path.join(process.cwd(), "public", "estimate-pdf");
@@ -204,11 +208,16 @@ function RoomsTable({ v }: { v: EstimateView }) {
 
 const W = { sku: 70, qty: 34, unit: 70, amount: 74 };
 const DESC_W = CW - 12 - W.sku - W.qty - W.unit - W.amount;
-function ItemHead() {
+/** The "#" of a room with lines from 2020, and its SKUs' own width ("P-WVALSTR36T-LH"): out of the description's. */
+const NO_W = 30, SKU_W = 98;
+const widths = (numbered: boolean) => (numbered ? { sku: SKU_W, desc: DESC_W - NO_W - (SKU_W - W.sku) } : { sku: W.sku, desc: DESC_W });
+function ItemHead({ numbered }: { numbered: boolean }) {
+  const w = widths(numbered);
   return (
     <View style={s.tHead}>
-      <Text style={[s.th, { width: W.sku }]}>SKU</Text>
-      <Text style={[s.th, { width: DESC_W }]}>Description</Text>
+      {numbered ? <Text style={[s.th, { width: NO_W }]}>#</Text> : null}
+      <Text style={[s.th, { width: w.sku }]}>SKU</Text>
+      <Text style={[s.th, { width: w.desc }]}>Description</Text>
       <Text style={[s.th, s.right, { width: W.qty }]}>Qty</Text>
       <Text style={[s.th, s.right, { width: W.unit }]}>Unit</Text>
       <Text style={[s.th, s.right, { width: W.amount }]}>Amount</Text>
@@ -216,11 +225,13 @@ function ItemHead() {
   );
 }
 /** One row. `unit` and `amount` null: no price printed (a one-amount category's item, §6.31 point 2). */
-function ItemRow({ i }: { i: ViewItem }) {
-  return (
-    <View style={[s.tRow, { paddingVertical: 4.4 }]} wrap={false}>
-      <Text style={[s.td, { width: W.sku, color: C.moss }]}>{i.sku}</Text>
-      <View style={{ width: DESC_W }}>
+function ItemRow({ i, numbered }: { i: ViewItem; numbered: boolean }) {
+  const w = widths(numbered), under = i.mods.length > 0;
+  const row = (
+    <View style={[s.tRow, { paddingVertical: 4.4 }, ...(under ? [{ borderBottomWidth: 0, paddingBottom: 2 }] : [])]} wrap={false} {...(under ? { minPresenceAhead: 16 } : {})}>
+      {numbered ? <Text style={[s.td, { width: NO_W, color: C.moss }]}>{i.no}</Text> : null}
+      <Text style={[s.td, { width: w.sku, color: C.moss }]}>{i.sku}</Text>
+      <View style={{ width: w.desc }}>
         <Text style={s.td}>{i.description}</Text>
         {i.note ? <Text style={[s.sel, { marginTop: 1 }]}>{i.note}</Text> : null}
       </View>
@@ -229,13 +240,30 @@ function ItemRow({ i }: { i: ViewItem }) {
       <Text style={[s.td, s.right, { width: W.amount, color: C.green }]}>{i.amount ?? ""}</Text>
     </View>
   );
+  return under ? <>{row}{i.mods.map((m, n) => <ModRow key={m.no || n} m={m} last={n === i.mods.length - 1} w={w} />)}</> : row;
+}
+/** What an item was priced with, under it: ⚠ "Included", never a price -- the item's one price holds it. */
+function ModRow({ m, last, w }: { m: ViewMod; last: boolean; w: { sku: number; desc: number } }) {
+  const small = { fontSize: 8, color: C.moss };
+  return (
+    <View style={{ flexDirection: "row", paddingHorizontal: 6, paddingTop: 1.2, paddingBottom: last ? 4.4 : 1.2, ...(last ? { borderBottomWidth: 0.75, borderBottomColor: C.hair } : {}) }} wrap={false}>
+      <Text style={[small, { width: NO_W }]}>{m.no}</Text>
+      <View style={{ width: w.sku, flexDirection: "row" }}>
+        <View style={{ width: 5, height: 5.5, marginLeft: 2, marginRight: 4, borderLeftWidth: 0.75, borderBottomWidth: 0.75, borderColor: C.moss }} />
+        <Text style={[small, { width: w.sku - 13 }]}>{m.sku}</Text>
+      </View>
+      <Text style={[small, { width: w.desc, paddingLeft: 9, paddingRight: 4 }]}>{m.description}</Text>
+      <Text style={[small, s.right, { width: W.qty }]}>{m.qty}</Text>
+      <Text style={[small, s.right, { width: W.unit + W.amount }]}>{INCLUDED}</Text>
+    </View>
+  );
 }
 // A room is kept whole only when it fits a fresh page (the 1a samples' lesson);
 // a longer one runs on, its headings repeated on each page.
 const BODY_H = 792 - 38 - 70;
 const roomHeight = (r: ViewRoom) => 56 + 11 * (r.selections.length + (r.quantities.length ? 1 : 0))
-  + r.groups.reduce((h, g) => h + 20 + 11 * g.discounts.length + 19 * Math.max(1, g.items.length), 0);
-function Group({ g }: { g: ViewGroup }) {
+  + r.groups.reduce((h, g) => h + 20 + 11 * g.discounts.length + 19 * Math.max(1, g.items.length) + 13 * g.items.reduce((n, i) => n + i.mods.length, 0), 0);
+function Group({ g, numbered }: { g: ViewGroup; numbered: boolean }) {
   return (
     <View>
       <View style={[s.between, { paddingTop: 7, paddingBottom: 2.5, paddingHorizontal: 6 }]} minPresenceAhead={28}>
@@ -243,12 +271,13 @@ function Group({ g }: { g: ViewGroup }) {
         <Text style={[KICK, { letterSpacing: 0.3 }]}>{g.amount}</Text>
       </View>
       {g.discounts.map((t) => <Text key={t} style={[s.sel, { width: CW - 12, marginLeft: 6, marginBottom: 2 }]}>{t}</Text>)}
-      {g.items.map((i, n) => <ItemRow key={n} i={i} />)}
+      {g.items.map((i, n) => <ItemRow key={n} i={i} numbered={numbered} />)}
     </View>
   );
 }
 /** `runsOn`: the first room, under the header -- pushed whole to a page of its own, it left the first page empty (2026-12-22). */
 function ItemizedRoom({ r, runsOn }: { r: ViewRoom; runsOn: boolean }) {
+  const numbered = r.groups.some((g) => g.items.some((i) => i.no !== ""));
   return (
     <View wrap={runsOn || roomHeight(r) > BODY_H - 60} style={{ marginTop: 12 }}>
       <View style={[s.between, { alignItems: "flex-end", paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: C.green }]} minPresenceAhead={60}>
@@ -256,8 +285,8 @@ function ItemizedRoom({ r, runsOn }: { r: ViewRoom; runsOn: boolean }) {
         <Text style={{ fontWeight: 500, fontSize: 10, color: C.green }}>{r.total}</Text>
       </View>
       <View style={{ paddingTop: 1, paddingBottom: 4 }}><Selections r={r} width={CW} /></View>
-      <View fixed><ItemHead /></View>
-      {r.groups.map((g) => <Group key={g.id} g={g} />)}
+      <View fixed><ItemHead numbered={numbered} /></View>
+      {r.groups.map((g) => <Group key={g.id} g={g} numbered={numbered} />)}
     </View>
   );
 }

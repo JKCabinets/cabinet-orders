@@ -325,11 +325,14 @@ export default function AdminPage() {
             <p className="text-sm font-medium text-[#e8e3da] mb-1">Vendors</p>
             <p className="text-[11px] text-[rgba(232,227,218,0.40)]">Manage vendor RMA contact emails for damage report drafts.</p>
           </a>
-          {/* Manufacturers & Spec Books (2026-12-22, item 22, Import A). */}
-          <a href="/admin/spec-books"
+          {/* Cabinet Pricing (2026-12-23, item 22; §6.46), in place of Manufacturers & Spec Books,
+              which is kept at /admin/spec-books and no longer linked: an estimate's prices come
+              from 2020's own export now. ⚠ An Estimates Manager's page: an admin without that
+              access is told so there. */}
+          <a href="/estimates/cabinet-pricing"
             className="group p-4 bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.10)] rounded-xl hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(86,100,72,0.35)] transition-all">
-            <p className="text-sm font-medium text-[#e8e3da] mb-1">Manufacturers &amp; Spec Books</p>
-            <p className="text-[11px] text-[rgba(232,227,218,0.40)]">Each manufacturer&apos;s multiplier and markup, its spec books and their list prices.</p>
+            <p className="text-sm font-medium text-[#e8e3da] mb-1">Cabinet Pricing</p>
+            <p className="text-[11px] text-[rgba(232,227,218,0.40)]">Each cabinet line&apos;s 2020 catalogs, dealer cost multiplier and selling markup. Estimates Managers only.</p>
           </a>
           <a href="/admin/mappings"
             className="group p-4 bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.10)] rounded-xl hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(86,100,72,0.35)] transition-all">

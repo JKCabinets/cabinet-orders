@@ -22,6 +22,8 @@
  *     change of version 3 (§6.33 point 2);
  *   - 1c's (`upgradeV3`): a room gains `quantities`, a category `discounts`, a
  *     line `mods` and `counts_as` -- all empty; nothing else changes.
+ * ⚠ Since 2026-12-23 a version-4 line may be a 2020 DESIGN's (§6.46): its source says so, and
+ * its `mods` hold its parts. A document without one is what it was, so the version stands.
  * The database accepts all four (estimate_doc_problem), so the running page
  * works between the migration and the deploy. A sent revision is never
  * rewritten: it is read in the new shape, and its kept PDF is what it was.
@@ -76,9 +78,22 @@ export type LineSource =
   | { kind: "typed" }
   | { kind: "job"; job_id: string; vendor: string }
   /** Priced from the catalogue: that price and its day, never moved by a later catalogue change. */
-  | { kind: "catalogue"; sku: string; price_cents: number; taken_on: string; variant_id: string | null; job_id: string | null };
-/** One of a cabinet's modifications (the 2020 import, later): its amount is INSIDE the line's unit price, never added to it. */
-export interface LineMod { code: string; words: string; cents: number }
+  | { kind: "catalogue"; sku: string; price_cents: number; taken_on: string; variant_id: string | null; job_id: string | null }
+  /**
+   * ⚠ A LINE OF A 2020 DESIGN (2026-12-23, §6.46): which import, and its number there ("2").
+   * `list_cents` is its own list price for the WHOLE line as exported (`qty` pieces), so a
+   * quantity is never counted twice; `unit_cents` what one came to, with its parts, when it
+   * was priced -- a line whose price differs was changed by a Manager. ⚠ Never the cost, the
+   * multiplier or the markup: those are the import's record (estimate_imports), Managers only.
+   */
+  | { kind: "design"; import_id: string; section: number; no: string; qty: number; list_cents: number; unit_cents: number; size: string; note: string };
+export type DesignSource = Extract<LineSource, { kind: "design" }>;
+/**
+ * One of a cabinet's modifications or parts, numbered under it in 2020 ("2.1"). ⚠ `cents`, for
+ * ONE of the item, is INSIDE the line's unit price, never added to it; a credit is below zero.
+ * `list_cents` is for all `qty` of it. The customer reads its number, its code and its words.
+ */
+export interface LineMod { no: string; code: string; words: string; qty: number; list_cents: number; cents: number }
 /** What a line counts as in its room's quantities (lib/estimateQuantities); null -- by its category. */
 export type CountsAs = "cabinet" | "panel" | "filler" | "door" | "trim" | "hardware" | "accessory" | "none";
 export const COUNTS_AS: CountsAs[] = ["cabinet", "panel", "filler", "door", "trim", "hardware", "accessory", "none"];
@@ -271,7 +286,7 @@ export interface EstimateDoc {
 // ── Limits (the database's, estimate_doc_problem) ──────────────────────────
 export const LIMITS = {
   rooms: 30, finishes: 20, categories: 12, linesPerCategory: 200, lines: 2000, promotions: 5,
-  qtyH: 100000, quantityH: 1000000, mods: 40, groupDiscounts: 20, unitCents: 1000000000, amountCents: 100000000000, name: 120, text: 500, notes: 4000, scope: 1000,
+  qtyH: 100000, quantityH: 1000000, designQty: 1000, mods: 40, groupDiscounts: 20, unitCents: 1000000000, amountCents: 100000000000, name: 120, text: 500, notes: 4000, scope: 1000,
 } as const;
 
 // ── The settings a document is settled against ─────────────────────────────
@@ -597,8 +612,9 @@ function readMods(l: Record<string, unknown>, v: DocV): Pick<EstimateLine, "mods
   if (!Array.isArray(l.mods) || l.mods.length > LIMITS.mods || !(l.counts_as === null || oneOf(l.counts_as, COUNTS_AS))) return null;
   const mods: LineMod[] = [];
   for (const m of l.mods) {
-    if (!isObj(m) || !str(m.code, LIMITS.name) || !str(m.words, LIMITS.text) || !whole(m.cents, 0, LIMITS.unitCents)) return null;
-    mods.push({ code: m.code, words: m.words, cents: m.cents });
+    if (!isObj(m) || !str(m.no, 20) || !str(m.code, LIMITS.name) || !str(m.words, LIMITS.text) || !whole(m.qty, 1, LIMITS.designQty)
+        || !whole(m.list_cents, -LIMITS.amountCents, LIMITS.amountCents) || !whole(m.cents, -LIMITS.unitCents, LIMITS.unitCents)) return null;
+    mods.push({ no: m.no, code: m.code, words: m.words, qty: m.qty, list_cents: m.list_cents, cents: m.cents });
   }
   return { mods, counts_as: l.counts_as };
 }
@@ -880,6 +896,10 @@ function readSource(v: unknown): LineSource | null {
       && (v.job_id === null || str(v.job_id, 120))) {
     return { kind: "catalogue", sku: v.sku, price_cents: v.price_cents, taken_on: v.taken_on, variant_id: v.variant_id, job_id: v.job_id };
   }
+  if (v.kind === "design" && typeof v.import_id === "string" && /^[0-9a-f-]{36}$/.test(v.import_id) && whole(v.section, 0, 99) && str(v.no, 20) && v.no.trim()
+      && whole(v.qty, 1, LIMITS.designQty) && whole(v.list_cents, -LIMITS.amountCents, LIMITS.amountCents) && whole(v.unit_cents, 0, LIMITS.unitCents) && str(v.size, LIMITS.name) && str(v.note, LIMITS.text)) {
+    return { kind: "design", import_id: v.import_id, section: v.section, no: v.no, qty: v.qty, list_cents: v.list_cents, unit_cents: v.unit_cents, size: v.size, note: v.note };
+  }
   return null;
 }
 
@@ -905,7 +925,8 @@ function groupDiscountsChanged(prev: EstimateDoc | null, next: EstimateDoc): boo
  *   - a discount on the whole estimate, added or changed;
  *   - a group's discount (§6.41 A7), added, changed or taken off while its group
  *     stays (a group or room deleted takes its discount with it);
- *   - a catalogue line whose price is not the catalogue's, newly so;
+ *   - a catalogue line whose price is not the catalogue's, newly so -- and a 2020
+ *     design's line whose price is not what it came to (§6.46);
  *   - the customer's kind set by hand (retail or trade, the tier).
  */
 export function managerChanges(prev: EstimateDoc | null, next: EstimateDoc): string[] {
@@ -915,9 +936,11 @@ export function managerChanges(prev: EstimateDoc | null, next: EstimateDoc): str
   if (groupDiscountsChanged(prev, next)) out.push("a discount on one group, or a change to one");
   const before = new Map((prev ? allLines(prev) : []).map((l) => [l.id, l]));
   for (const l of allLines(next)) {
-    if (l.source.kind !== "catalogue" || l.unit_cents === l.source.price_cents) continue;
-    const p = before.get(l.id);
-    if (!p || p.unit_cents !== l.unit_cents || !sameSource(p.source, l.source)) out.push(`a changed catalogue price (${l.source.sku})`);
+    const p = before.get(l.id), was = !!p && p.unit_cents === l.unit_cents && sameSource(p.source, l.source);
+    if (l.source.kind === "catalogue" && l.unit_cents !== l.source.price_cents && !was) out.push(`a changed catalogue price (${l.source.sku})`);
+    // A Manager's price already on the line, carried to a revised design's: theirs, not a new one.
+    const theirs = !!p && p.source.kind === "design" && p.unit_cents === l.unit_cents && p.unit_cents !== p.source.unit_cents;
+    if (l.source.kind === "design" && l.unit_cents !== l.source.unit_cents && !was && !theirs) out.push(`a changed price on a 2020 line (${l.source.no}, ${l.item})`);
   }
   const pk = prev?.customer.kind, nk = next.customer.kind;
   if ((nk.source === "manager" && !sameManagerKind(pk, nk)) || (pk?.source === "manager" && nk.source !== "manager")) {
@@ -937,6 +960,22 @@ export function newCatalogueSources(prev: EstimateDoc | null, next: EstimateDoc)
   }
   return out;
 }
+
+/**
+ * ⚠ The lines a save says are a 2020 design's, whose source or parts are not the saved
+ * document's: the server finds each in the import's own record, or refuses the save
+ * (§6.46). What a design brought is never written by a browser.
+ */
+export function newDesignLines(prev: EstimateDoc | null, next: EstimateDoc): EstimateLine[] {
+  const before = new Map((prev ? allLines(prev) : []).map((l) => [l.id, l]));
+  return allLines(next).filter((l) => {
+    if (l.source.kind !== "design") return l.mods.length > 0;
+    const p = before.get(l.id);
+    return !p || !sameSource(p.source, l.source) || JSON.stringify(p.mods) !== JSON.stringify(l.mods) || p.item !== l.item;
+  });
+}
+/** The designs a document's lines came from, in the order met. */
+export const designsOf = (d: EstimateDoc): string[] => [...new Set(allLines(d).flatMap((l) => (l.source.kind === "design" ? [l.source.import_id] : [])))];
 
 /** Does this save newly apply the measuring credit (or apply another booking's)? Then Shopify's tag is asked. */
 export const newlyAppliesCredit = (prev: EstimateDoc | null, next: EstimateDoc): boolean =>

@@ -10,7 +10,8 @@
  *      after a day, or when the builder asks (lib/estimateShopify);
  *   3. the server's terms set from the settings and the booking (settle);
  *   4. a Manager-only change refused for anyone else (managerChanges);
- *   5. a catalogue line new to the document priced as the catalogue is TODAY;
+ *   5. a catalogue line new to the document priced as the catalogue is TODAY; a line said
+ *      to be a 2020 design's as that import recorded it (§6.46);
  *   6. the measuring credit, when this save newly applies it: JK measured, the
  *      customer's own booking, paid in Shopify, not cancelled, its credit free,
  *      within its days, and the customer not tagged no-measure-credit;
@@ -26,10 +27,11 @@ import { shopifyGraphql } from "@/lib/shopify";
 import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
-  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, docVersion, estimatePath, estimateRef, filledLines, storedDoc, importFromJob,
+  readDoc, settle, managerChanges, newCatalogueSources, newDesignLines, newlyAppliesCredit, priceFromCatalogue, docVersion, estimatePath, estimateRef, filledLines, storedDoc, importFromJob,
   type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
   type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
+import { designRefusal } from "@/lib/design2020/record";
 import { isListed, type AddedMaker } from "@/lib/estimateMakers";
 import { addDays, arizonaDateOf, arizonaToday, estimateTotals, longDate, storedTotals, type EstimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { kindIsCurrent, lookUpCustomerKind } from "@/lib/estimateShopify";
@@ -407,8 +409,9 @@ export function _setKindLookup(f: KindLookup | null): void { kindLookup = f ?? l
  * it. `prev` is what the change is measured against: the saved document, the
  * one duplicated or revised, or null for a new estimate. `recheck`: ask Shopify
  * again whether the customer is a trade account (the builder's Check again).
+ * `designs`: the 2020 lines are this request's own, made here and recorded with the save.
  */
-export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: EstimatesMe, number: number | null, recheck = false):
+export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: EstimatesMe, number: number | null, recheck = false, designs = false):
     Promise<{ doc: EstimateDoc; totals: EstimateTotals; stored: StoredTotals } | NextResponse> {
   const read = readDoc(raw);
   if ("problem" in read) return fail(422, "bad_doc", read.problem);
@@ -449,6 +452,8 @@ export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: Est
   const today = arizonaToday();
   const cat = await catalogueRefusal(newCatalogueSources(prev, doc), today);
   if (cat) return cat;
+  const design = designs ? null : await designRefusal(newDesignLines(prev, doc));
+  if (design) return design;
   if (newlyAppliesCredit(prev, doc)) {
     const c = await creditRefusal(doc, number, ctx);
     if (c) return c;

@@ -29,16 +29,22 @@
  *     setting), and decorative doors, are folded under More options.
  *
  * ⚠ A CATALOGUE LINE'S PRICE is the catalogue's, kept with its day; only a
- * Manager changes it (the server refuses anyone else).
+ * Manager changes it (the server refuses anyone else). A 2020 line's is the same.
+ *
+ * ⚠ A 2020 DESIGN'S LINES (2026-12-23, §6.46) keep 2020's OWN NUMBERS, and each opens to
+ * what is under it -- every modification with its number, quantity, list price and price, all
+ * INSIDE the line's one price -- and closes again; a group's all open or close together
+ * (Garrett: "collapse all modifications for a clean overview, then expand individual
+ * cabinets when checking details against 2020").
  */
 import { useState } from "react";
-import { ChevronDown, Home, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, FileUp, Home, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   CATEGORY_KINDS, CATEGORY_LABELS, categoryName, filledLines, newCategory, newFinish, newLine, newRoom,
-  type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
+  type CategoryKind, type DesignSource, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
 import { APPLIES_TO, MAKERS, makerName, type AddedMaker, type Maker } from "@/lib/estimateMakers";
-import { categoryCents, categoryCentsBy, lineCents, longDate, money, roomCents } from "@/lib/estimateMath";
+import { categoryCents, categoryCentsBy, lineCents, longDate, money, qtyText, roomCents } from "@/lib/estimateMath";
 import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
 import { GroupDiscounts } from "./GroupDiscounts";
 import { MoneyInput, QtyInput } from "./inputs";
@@ -66,8 +72,8 @@ const finishLabel = (f: EstimateFinish, i: number) => f.applies_to.trim() || mak
 export interface Reveal { room: string; category: string | null; n: number }
 const withOne = (s: Set<string>, id: string): Set<string> => (s.has(id) ? s : new Set(s).add(id));
 
-export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, reveal }: {
-  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void; reveal: Reveal | null;
+export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, onImport, reveal }: {
+  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void; onImport: () => void; reveal: Reveal | null;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(doc.rooms.length === 1 ? [doc.rooms[0].id] : []));
   // A new ask opens its room (and, below, its category): a field inside a folded one is not on the page to go to.
@@ -87,8 +93,9 @@ export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, re
             <rect x="6" y="4" width="22" height="20" rx="2" /><rect x="68" y="4" width="22" height="20" rx="2" /><path d="M48 8v14M41 15h14" stroke="#b8826a" strokeWidth="2" />
             <path d="M2 34h92" /><rect x="6" y="36" width="84" height="24" rx="1" /><path d="M34 36v24M62 36v24M20 46h6M46 46h6M74 46h6" />
           </svg>
-          <p className="text-[13.5px] text-cream/75">Add the first room to start pricing.</p>
-          {!readOnly && <button type="button" className={PILL_MAIN} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+          <p className="text-[13.5px] text-cream/75">Import a design from 2020, or add the first room to start pricing.</p>
+          {!readOnly && <div className="flex flex-wrap justify-center gap-2"><button type="button" className={PILL_MAIN} data-action="import-design" onClick={onImport}><FileUp className="w-3.5 h-3.5" />Import 2020 design</button>
+            <button type="button" className={`${PILL} min-h-[34px]`} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button></div>}
         </div>
       </Card>
     );
@@ -100,7 +107,8 @@ export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, re
           reveal={reveal?.room === room.id ? reveal : null} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        {!readOnly && doc.rooms.length < 30 && <button type="button" className={PILL_MAIN} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+        {!readOnly && doc.rooms.length < 30 && <button type="button" className={`${PILL} min-h-[34px]`} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+        {!readOnly && <button type="button" className={PILL_MAIN} data-action="import-design" onClick={onImport}><FileUp className="w-3.5 h-3.5" />Import 2020 design</button>}
         <span className="flex-1" />
         <button type="button" className={PILL} onClick={onNotes}>Notes, scope & history</button>
       </div>
@@ -243,6 +251,32 @@ function FinishRow({ room, f, R, readOnly, manager, options }: { room: EstimateR
   );
 }
 
+/**
+ * A 2020 line opened: itself and everything numbered under it, as 2020 has them -- each its
+ * number, quantity, LIST price and what the customer pays of it. ⚠ They add up to the line's
+ * one price; none is charged beside it. Dealer cost is the Managers' card, not here.
+ */
+function DesignParts({ line: l, source: s }: { line: EstimateLine; source: DesignSource }) {
+  const own = s.unit_cents - l.mods.reduce((t, m) => t + m.cents, 0);
+  const row = (no: string, code: string, words: string, qty: number, list: number, cents: number, under: boolean) => (
+    <tr key={no} className="border-t border-white/8 align-top text-cream/80" data-part={no}>
+      <td className="py-1 pr-2 text-cream/60 whitespace-nowrap">{no}</td>
+      <td className="py-1 pr-2"><div className={`flex gap-1 ${under ? "pl-2" : ""}`}>{under && <span className="text-cream/50" aria-hidden="true">↳</span>}<span><span className="text-cream font-medium break-all">{code}</span> {words}</span></div></td>
+      <td className="py-1 px-2 text-right">{qty}</td><td className="py-1 px-2 text-right whitespace-nowrap">{money(list)}</td><td className="py-1 pl-2 text-right whitespace-nowrap text-cream">{money(cents * s.qty)}</td>
+    </tr>
+  );
+  return (
+    <div className="mt-1.5 mb-1 rounded-lg border border-white/10 bg-black/15 px-3 py-1.5 overflow-x-auto" data-parts={s.no}>
+      <table className="w-full min-w-[420px] text-[12.5px] tabular-nums">
+        <thead><tr className="text-[11px] text-cream/55"><th className="text-left font-medium py-1 w-[44px]">#</th><th className="text-left font-medium py-1">In 2020</th><th className="text-right font-medium py-1 px-2">Qty</th><th className="text-right font-medium py-1 px-2">List</th><th className="text-right font-medium py-1 pl-2">Price</th></tr></thead>
+        <tbody>{row(s.no, l.item, [l.description, s.size].filter(Boolean).join(", "), s.qty, s.list_cents, own, false)}{l.mods.map((m) => row(m.no, m.code, m.words, m.qty, m.list_cents, m.cents, true))}</tbody>
+      </table>
+      {l.qty_h !== s.qty * 100 && <p className="text-[12px] text-cream/65 py-1 border-t border-white/8">2020 has {s.qty}: the quantity was changed here to {qtyText(l.qty_h)}.</p>}
+      {s.note && <p className="text-[12px] text-cream/65 py-1 border-t border-white/8">2020 note: {s.note} (never printed)</p>}
+    </div>
+  );
+}
+
 function FinishModal({ room, index, options, onClose, onAdd }: { room: EstimateRoom; index: number; options: MakerOptions | null; onClose: () => void; onAdd: (f: EstimateFinish) => void }) {
   const [f, setF] = useState<EstimateFinish>(() => newFinish(room.finishes.length === 0 ? "Main cabinets" : ""));
   const parts = FinishFields({ f, set: (p) => setF((x) => ({ ...x, ...p })), options, disabled: false });
@@ -272,6 +306,11 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
   const C = (fn: (c: EstimateCategory) => void) => R((r) => { const c = r.categories.find((x) => x.id === cat.id); if (c) fn(c); });
   const L = (id: string, fn: (l: EstimateLine) => void) => C((c) => { const l = c.lines.find((x) => x.id === id); if (l) fn(l); });
   const [more, setMore] = useState(false);
+  // The 2020 lines of the group, and those open to what is under them.
+  const drawn = cat.lines.filter((l) => l.source.kind === "design"), numbered = drawn.length > 0, holders = drawn.filter((l) => l.mods.length > 0);
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const flip = (id: string) => setShown((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allShown = holders.length > 0 && holders.every((l) => shown.has(l.id));
   const total = categoryCents(cat);
   const switchTo = (method: EstimateCategory["method"]) => {
     if (method === cat.method) return;
@@ -297,7 +336,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
     );
   }
   const finishOpts = room.finishes.map((f, i) => <option key={f.id} value={f.id}>{finishLabel(f, i)}</option>);
-  const cols = `est-row est-line${two ? " est-two" : ""}`, itemCols = `est-row est-item${two ? " est-two" : ""}`;
+  const cols = `est-row est-line${two ? " est-two" : ""}${numbered ? " est-no" : ""}`, itemCols = `est-row est-item${two ? " est-two" : ""}`;
   const addLine = () => C((c) => { c.lines.push(newLine(c.lines[c.lines.length - 1]?.finish_id ?? (room.finishes.length === 1 ? room.finishes[0].id : null))); });
   return (
     <div className="rounded-xl border border-white/12 bg-black/10 px-3.5 py-3" data-category={categoryName(cat)} data-field={`category.${cat.id}`} data-open>
@@ -357,7 +396,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
                     <option value="">No finish</option>{finishOpts}
                   </select>
                 )}
-                <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || l.source.kind === "catalogue"} placeholder="SKU" aria-label="Item SKU" maxLength={120}
+                <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || l.source.kind === "catalogue" || l.source.kind === "design"} placeholder="SKU" aria-label="Item SKU" maxLength={120}
                   onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
                 <input className={`${FIELD} c-desc`} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Item description" maxLength={500}
                   onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
@@ -372,30 +411,33 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
         </div>
       ) : (
         <div className="est-rows flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5 mb-1.5"><GroupNumbers room={room} cat={cat} R={R} readOnly={readOnly} /></div>
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5 mb-1.5"><GroupNumbers room={room} cat={cat} R={R} readOnly={readOnly} />
+            {holders.length > 0 && <button type="button" className={`${PILL_SMALL} mb-2`} data-action="fold-mods" onClick={() => setShown(allShown ? new Set() : new Set(holders.map((l) => l.id)))}>
+              <ChevronDown className={`w-3 h-3 transition-transform ${allShown ? "rotate-180" : ""}`} />{allShown ? "Collapse all" : "Expand all"}</button>}
+          </div>
           {cat.lines.length > 0 && (
-            <div className={`${cols} est-head ${KICKER} px-0.5`}>
+            <div className={`${cols} est-head ${KICKER} px-0.5 ${numbered ? "ml-[52px]" : ""}`}>
               {two && <span className="c-fin">Finish</span>}<span className="c-sku">SKU</span><span className="c-desc">Description</span><span className="c-qty text-right">Qty</span><span className="c-unit text-right">Unit price</span><span className="c-amt text-right">Amount</span><span className="c-del" />
             </div>
           )}
           {cat.lines.map((l) => {
-            const fromCatalogue = l.source.kind === "catalogue" ? l.source : null;
-            const changed = fromCatalogue && l.unit_cents !== fromCatalogue.price_cents;
-            return (
-              <div key={l.id} className="flex flex-col" data-line={l.item} data-field={`line.${l.id}`}>
+            const fromCatalogue = l.source.kind === "catalogue" ? l.source : null, fromDesign = l.source.kind === "design" ? l.source : null;
+            const changed = fromCatalogue && l.unit_cents !== fromCatalogue.price_cents, theirs = !!fromDesign && l.unit_cents !== fromDesign.unit_cents, isShown = shown.has(l.id);
+            const row = (
+              <div className="flex flex-col min-w-0">
                 <div className={cols}>
                   {two && (
                     <select className={`${FIELD} c-fin`} value={l.finish_id ?? ""} disabled={readOnly} aria-label="Line finish" onChange={(e) => { const v = e.target.value || null; L(l.id, (x) => { x.finish_id = v; }); }}>
                       <option value="">No finish</option>{finishOpts}
                     </select>
                   )}
-                  <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="SKU" maxLength={120}
-                    onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />
+                  {fromDesign ? <span className="c-sku text-[13px] leading-tight font-medium text-cream break-words" data-sku>{l.item}</span> : <input className={`${FIELD} c-sku`} value={l.item} disabled={readOnly || !!fromCatalogue} placeholder="SKU" aria-label="SKU" maxLength={120}
+                    onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.item = v; }); }} />}
                   <input className={`${FIELD} c-desc`} value={l.description} disabled={readOnly} placeholder="Description" aria-label="Description" maxLength={500}
                     onChange={(e) => { const v = e.target.value; L(l.id, (x) => { x.description = v; }); }} />
                   <QtyInput className="c-qty" value={l.qty_h} disabled={readOnly} aria-label="Quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
-                  <MoneyInput className="c-unit" value={l.unit_cents} disabled={readOnly || (!!fromCatalogue && !manager)} aria-label="Unit price"
-                    title={fromCatalogue && !manager ? "The catalogue's price: only a Manager changes it." : undefined}
+                  <MoneyInput className="c-unit" value={l.unit_cents} disabled={readOnly || ((!!fromCatalogue || !!fromDesign) && !manager)} aria-label="Unit price"
+                    title={!manager && fromCatalogue ? "The catalogue's price: only a Manager changes it." : !manager && fromDesign ? "Priced from the 2020 design: only a Manager changes it." : undefined}
                     onChange={(v) => L(l.id, (x) => { x.unit_cents = v ?? 0; })} />
                   <span className="c-amt text-right tabular-nums text-[13.5px] font-medium text-cream">{money(lineCents(l))}</span>
                   {!readOnly ? <button type="button" className={`${PILL_ICON} c-del`} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
@@ -403,6 +445,17 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
                 {fromCatalogue && (
                   <span className="text-[11px] text-cream/50 mt-0.5">Catalogue {money(fromCatalogue.price_cents)} on {longDate(fromCatalogue.taken_on)}{changed ? " — price changed by a Manager" : ""}</span>
                 )}
+                {theirs && <span className="text-[11.5px] text-cream/65 mt-0.5" data-changed-price>The design came to {money(fromDesign!.unit_cents)}: price changed by a Manager</span>}
+                {fromDesign && isShown && <DesignParts line={l} source={fromDesign} />}
+              </div>
+            );
+            return (
+              <div key={l.id} data-line={l.item} data-field={`line.${l.id}`} data-no={fromDesign?.no} className={numbered ? "grid grid-cols-[44px_minmax(0,1fr)] gap-2 items-start" : ""}>
+                {numbered && (fromDesign
+                  ? <button type="button" className="flex items-center gap-0.5 pt-[7px] text-[13px] tabular-nums text-cream/80 hover:text-cream" aria-expanded={isShown} aria-label={`${isShown ? "Close" : "Open"} line ${fromDesign.no}${l.mods.length ? `, ${l.mods.length} under it` : ""}`} onClick={() => flip(l.id)}>
+                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isShown ? "" : "-rotate-90"} ${l.mods.length ? "" : "opacity-40"}`} />{fromDesign.no}</button>
+                  : <span />)}
+                {row}
               </div>
             );
           })}

@@ -94,7 +94,8 @@ export function beforeSending(doc: EstimateDoc, t: EstimateTotals, opts: { forSe
     }
     for (const cat of r.categories) {
       if (cat.method !== "lines") continue;
-      const free = filledLines(cat.lines).find((l) => l.qty_h > 0 && lineCents(l) === 0);
+      // A line at no charge from a 2020 design was answered so: it is not one someone forgot.
+      const free = filledLines(cat.lines).find((l) => l.qty_h > 0 && lineCents(l) === 0 && l.source.kind !== "design");
       if (free) add(`price-${free.id}`, "info", `${rn}, ${categoryName(cat)}: a line has no price`, `line.${free.id}`);
     }
   }

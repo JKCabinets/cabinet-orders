@@ -13,6 +13,11 @@
  * two formats the model has none, so the server never sends them to a browser. A
  * ONE-AMOUNT category's items carry no price in any format (§6.31 point 2).
  *
+ * ⚠ A LINE FROM 2020 (2026-12-23, §6.46) keeps 2020's number, and lists under it what it
+ * was priced with -- each with its own number and "Included", never a price: the cabinet's
+ * ONE price holds them. A no-charge line is there at $0.00. Itemized only: the other two
+ * formats are as they were.
+ *
  * `legacy`: an estimate SENT before Deploy 2 (its document stored at version 3 or
  * earlier) keeps the presentation it was sent with -- no quantities (§6.38 point 6).
  *
@@ -58,7 +63,16 @@ export type EstimateFormat = EstimateDoc["view"];
 export const FORMAT_LABEL: Record<EstimateFormat, string> = { summary: "Category summary", rooms: "Room totals", itemized: "Itemized" };
 
 /** `qty` "": none is said (a category priced as one amount, with no items). */
-export interface ViewItem { sku: string; description: string; note: string; qty: string; unit: string | null; amount: string | null }
+export interface ViewItem {
+  sku: string; description: string; note: string; qty: string; unit: string | null; amount: string | null;
+  /** 2020's own line number; "" on a line that is not from a design. */
+  no: string;
+  /** What the line was priced with: "1.1 RD-23, reduce to 23 inches deep", Included. */
+  mods: ViewMod[];
+}
+/** `qty` "": as many as the item it is under. */
+export interface ViewMod { no: string; sku: string; description: string; qty: string }
+export const INCLUDED = "Included";
 export interface ViewGroup {
   id: string; name: string;
   /** In a room of two or more finishes, the one a one-amount group is under. */
@@ -170,16 +184,24 @@ export function groupDiscountWords(c: EstimateCategory, r: EstimateRoom): string
 
 /** A one-amount category's items: whatever names something (an empty row is never printed). */
 const itemsOf = (c: EstimateCategory): EstimateLine[] => c.lines.filter((l) => l.item.trim() || l.description.trim());
+/** A line at no charge that a design put there: printed at $0.00, not left off as an unpriced one is. */
+export const noCharge = (l: EstimateLine): boolean => l.source.kind === "design" && !l.optional && l.qty_h > 0 && lineCents(l) === 0;
+const prints = (c: EstimateCategory): boolean => categoryCents(c) !== 0 || (c.method === "lines" && c.lines.some(noCharge));
+function modsOf(l: EstimateLine): ViewMod[] {
+  const of = l.source.kind === "design" ? l.source.qty : 1;
+  return l.mods.map((m) => ({ no: m.no, sku: m.code, description: m.words, qty: m.qty === of ? "" : qtyText(Math.round((m.qty * l.qty_h) / of)) }));
+}
+const numberOf = (l: EstimateLine): string => (l.source.kind === "design" ? l.source.no : "");
 function groupItems(r: EstimateRoom, c: EstimateCategory, legacy: boolean): ViewItem[] {
   if (c.method === "amount") {
     const items = itemsOf(c);
     // ⚠ ITS ONE AMOUNT IS ITS ONLY FIGURE (Garrett, 2026-12-18): its items print with their quantities, never a price.
     // ⚠ No quantity on it: "1" beside the room's "4 cabinets" read as one cabinet (1d). One sent before keeps the row it was sent with.
-    if (items.length === 0) return [{ sku: "—", description: `${categoryName(c)}, one amount`, note: "", ...(legacy ? { qty: "1", unit: money(c.amount_cents) } : { qty: "", unit: null }), amount: money(c.amount_cents) }];
-    return items.map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h), unit: null, amount: null }));
+    if (items.length === 0) return [{ sku: "—", description: `${categoryName(c)}, one amount`, note: "", ...(legacy ? { qty: "1", unit: money(c.amount_cents) } : { qty: "", unit: null }), amount: money(c.amount_cents), no: "", mods: [] }];
+    return items.map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h), unit: null, amount: null, no: numberOf(l), mods: modsOf(l) }));
   }
-  return c.lines.filter((l) => lineCents(l) !== 0).map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h),
-    unit: money(l.unit_cents), amount: money(lineCents(l)) }));
+  return c.lines.filter((l) => lineCents(l) !== 0 || noCharge(l)).map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h),
+    unit: money(l.unit_cents), amount: money(lineCents(l)), no: numberOf(l), mods: modsOf(l) }));
 }
 
 /** Valid through's reason, as printed under it: "When the measuring credit ends." */
@@ -211,7 +233,7 @@ export function estimateView(d: EstimateDoc, at: { number: number; revision: num
         quantities: at.legacy ? [] : printedQuantities(r),
         discounts: format === "itemized" ? [] : shown.flatMap((c) => groupDiscountWords(c, r).map((w) => `${categoryName(c)}: ${w}`)),
         cells: kinds.map((k) => money(kindCents(r, k))),
-        groups: format !== "itemized" ? [] : shown.map((c) => ({ id: c.id, name: categoryName(c), under: c.method === "amount" ? finishNote(r, c.finish_id) : "",
+        groups: format !== "itemized" ? [] : r.categories.filter(prints).map((c) => ({ id: c.id, name: categoryName(c), under: c.method === "amount" ? finishNote(r, c.finish_id) : "",
           amount: money(categoryCents(c)), discounts: groupDiscountWords(c, r), items: groupItems(r, c, !!at.legacy) })),
       };
     }),

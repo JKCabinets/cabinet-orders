@@ -151,7 +151,8 @@ const PANEL: CSSProperties = {
 /** The dialogs open now, the topmost last: Escape closes only that one -- never the order it is drawn over (2026-12-22). */
 const openDialogs: symbol[] = [];
 /** `wide` (1c): the Send review -- the email beside its details, scrolling within the screen. */
-export function Modal({ title, kicker, onClose, children, footer, wide = false }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+/** `pinned`: a long one -- its title and its buttons stay, what is between them scrolls; and a click beside it does not close it. */
+export function Modal({ title, kicker, onClose, children, footer, wide = false, pinned = false }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; pinned?: boolean }) {
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => {
@@ -165,8 +166,8 @@ export function Modal({ title, kicker, onClose, children, footer, wide = false }
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={OVERLAY} role="dialog" aria-modal="true" aria-label={title}
-      data-estimate-dialog={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`rounded-panel w-full ${wide ? "max-w-[1100px] max-h-[92vh] overflow-y-auto" : "max-w-[600px] max-h-[92vh] overflow-y-auto"} px-6 py-5`} style={PANEL} data-dialog-panel>
+      data-estimate-dialog={title} onMouseDown={(e) => { if (e.target === e.currentTarget && !pinned) onClose(); }}>
+      <div className={`rounded-panel w-full ${wide ? "max-w-[1100px]" : "max-w-[600px]"} max-h-[92vh] ${pinned ? "flex flex-col overflow-hidden" : "overflow-y-auto"} px-6 py-5`} style={PANEL} data-dialog-panel>
         <div className="flex items-start justify-between mb-4">
           <div>
             {kicker && <p className={`${KICKER} mb-1`}>{kicker}</p>}
@@ -174,8 +175,8 @@ export function Modal({ title, kicker, onClose, children, footer, wide = false }
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="text-cream/60 hover:text-cream"><X className="w-5 h-5" /></button>
         </div>
-        {children}
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4 mt-4">{footer}</div>}
+        {pinned ? <div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6" data-dialog-body>{children}</div> : children}
+        {footer && <div className={`flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4 ${pinned ? "" : "mt-4"}`}>{footer}</div>}
       </div>
     </div>,
     document.body,

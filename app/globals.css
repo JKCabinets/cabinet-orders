@@ -212,6 +212,10 @@ html.customer body::before { display: none; }
 .est-line.est-two { grid-template: "fin sku desc qty unit amt del" auto / 110px 90px minmax(0, 1fr) 56px 96px 90px 24px; }
 .est-item { grid-template: "sku desc qty del" auto / 96px minmax(0, 1fr) 60px 24px; }
 .est-item.est-two { grid-template: "fin sku desc qty del" auto / 110px 90px minmax(0, 1fr) 56px 24px; }
+/* A group with a 2020 design's lines (2026-12-23): its numbers beside it, and more room for a SKU and its words. */
+@container (min-width: 471px) { .est-line.est-no { grid-template-columns: 118px minmax(0, 1fr) 52px 88px 84px 24px; } }
+@container (min-width: 641px) { .est-line.est-no.est-two { grid-template-columns: 84px 108px minmax(0, 1fr) 46px 82px 82px 24px; } }
+@container (min-width: 471px) and (max-width: 640px) { .est-line.est-no.est-two { grid-template-columns: 104px minmax(0, 1fr) 46px 82px 82px 24px; } }
 /* Beside the summary at 1280 px: a line's finish goes under its description. */
 @container (max-width: 640px) {
   .est-line.est-two { grid-template: "sku desc qty unit amt del" auto ". fin . . . ." auto / 92px minmax(0, 1fr) 52px 92px 84px 24px; }
@@ -237,6 +241,7 @@ html.customer body::before { display: none; }
   .est-head.est-item { display: none; }
   .est-line { grid-template: "sku sku sku del" auto "desc desc desc desc" auto "qty unit amt amt" auto / 56px minmax(0, 1fr) minmax(0, 1fr) 24px; }
   .est-line.est-two { grid-template: "sku sku sku del" auto "desc desc desc desc" auto "fin fin fin fin" auto "qty unit amt amt" auto / 56px minmax(0, 1fr) minmax(0, 1fr) 24px; }
+  .est-line.est-no { grid-template-columns: 44px minmax(0, 1.5fr) minmax(0, 1fr) 24px; }
   .est-item { grid-template: "sku qty del" auto "desc desc desc" auto / minmax(0, 1fr) 60px 24px; }
   .est-item.est-two { grid-template: "sku qty del" auto "desc desc desc" auto "fin fin fin" auto / minmax(0, 1fr) 60px 24px; }
   .est-item:not(.est-head) { padding-bottom: 0.625rem; border-bottom: 1px solid rgb(255 255 255 / 0.08); }

@@ -70,6 +70,10 @@
  * ⚠ ONE CUSTOM QUOTE, ONE NUMBER (§6.43 point 5): linking a quote that has an estimate
  * makes this draft that estimate's next revision (CustomerCard asks). A draft with a
  * later revision was REPLACED: kept, read only, never sent.
+ *
+ * ⚠ IMPORT 2020 DESIGN (2026-12-23, §6.46): 2020's Cabinet List into a draft (ImportDesign),
+ * a revised export in place of the last, and a draft's prices recalculated when asked
+ * (DesignCards). Each first saves what is typed, and brings back the saved document.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -83,6 +87,7 @@ import { EstimateStatus } from "@/components/EstimateStatus";
 import { PILL, PILL_MAIN, PILL_NEUTRAL, PILL_STOP, PILL_STOP_ASK, STOP_WORDS, pillToggle } from "@/components/pill";
 import { estimatePath, estimateRef, settle, unknownKind, type EstimateContext, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaDateOf, estimateTotals, longDate, money } from "@/lib/estimateMath";
+import type { DesignInfo } from "@/lib/design2020/record";
 import { beforeSending } from "@/lib/estimateChecklist";
 import { STATUS_LABEL } from "@/lib/estimateStanding";
 import { acceptedOther, deciderName, draftOver, draftWords, holdText, replacedDraft, revisionName, standingRevision, standingWords, type ExistingEstimate, type RevisionFacts } from "@/lib/estimateRevisions";
@@ -94,6 +99,8 @@ import { CancelDialog } from "./CancelDialog";
 import type { EstimateEvent } from "@/lib/estimateTimeline";
 import { NotesScope } from "./NotesScope";
 import { PdfPages } from "./PdfPreview";
+import { DesignCard, MoneyCard, RepriceDialog } from "./DesignCards";
+import { ImportDesign, type Imported } from "./ImportDesign";
 import { RoomsEditor, type MakerOptions, type Reveal } from "./RoomsEditor";
 import { ChecklistCard, SummaryCard, TermsCard, type BuilderContext, type CustomerBooking, type Purchase } from "./SidePanels";
 import { MENU_ITEM, Menu, Modal } from "./ui";
@@ -161,6 +168,10 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [revoking, setRevoking] = useState<SendInfo | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [notReady, setNotReady] = useState<NotReady | null>(null);
+  const [designs, setDesigns] = useState<DesignInfo[]>([]);
+  /** The 2020 design being imported: a new one, or in place of `replaces`. */
+  const [importing, setImporting] = useState<{ replaces: DesignInfo | null } | null>(null);
+  const [repricing, setRepricing] = useState<DesignInfo | null>(null);
 
   const docRef = useRef<EstimateDoc | null>(null);
   const dirtyRef = useRef(false);
@@ -223,6 +234,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       setLoadError(null);
       versionRef.current = body.rev.version;
       setSavedAt(body.rev.saved_at);
+      setDesigns(body.designs ?? []);
       setDoc(body.rev.doc);
       setDirty(false);
       setConflict(null);
@@ -573,6 +585,26 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     if (refused) { say(`Not sent. ${refused}`); return; }
     setSending(true);
   };
+  /** A 2020 design, or a recalculation: what is typed saved first, then its window. */
+  const openDesign = async (go: () => void) => {
+    const why = await flush();
+    if (why) { say(`Not opened. ${why}`); return; }
+    go();
+  };
+  const designDone = (r: Imported, words: string) => {
+    setImporting(null); setRepricing(null);
+    versionRef.current = r.version;
+    setSavedAt(r.saved_at); setDoc(r.doc); setDirty(false); setDesigns(r.designs); setPdfVersion((v) => v + 1);
+    editedRef.current = true;
+    say(words, "info");
+    if (loadedRef.current) { const next = { ...loadedRef.current, blank: false }; loadedRef.current = next; setLoaded(next); }
+    // Its first group opened, to look over; and what was done, on the activity history.
+    const id = r.designs[r.designs.length - 1]?.id, of = (c: EstimateDoc["rooms"][number]["categories"][number]) => c.lines.some((l) => l.source.kind === "design" && l.source.import_id === id);
+    const room = r.doc.rooms.find((x) => x.categories.some(of));
+    if (room) { setReveal((v) => ({ room: room.id, category: room.categories.find(of)!.id, n: (v?.n ?? 0) + 1 })); setTimeout(() => document.querySelector(`[data-panel="room.${room.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
+    void allHistory();
+  };
+  const designRefused = () => { void (async () => { const l = await load(loadedRef.current?.path); if (l && l.storedStatus === "draft") await takeLease(l.path); })(); };
   const sendDone = async (r: SendResult) => {
     setSending(false);
     if (r.froze) { leaseMineRef.current = false; setLease("none"); }
@@ -690,7 +722,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
         issued={issued} ownRef={estimateRef(loaded.number)} onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob}
         kept={loaded.revisions.some((r) => r.status === "approved") ? estimateRef(loaded.number, loaded.revisions.find((r) => r.status === "approved")!.revision) : null} />
-      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} reveal={reveal}
+      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} reveal={reveal} onImport={() => void openDesign(() => setImporting({ replaces: null }))}
         onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
       <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} number={loaded.number} revision={loaded.revision} more={loaded.eventsMore} onMore={allHistory} />
     </div>
@@ -700,6 +732,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       <SummaryCard doc={doc} totals={totals} />
       <TermsCard doc={doc} edit={edit} readOnly={readOnly} manager={manager} ctx={loaded.ctx} totals={totals} bookings={bookings} purchases={purchases}
         ownRef={estimateRef(loaded.number)} job={loaded.job} open={fold} setOpen={setFold} />
+      {manager && <MoneyCard doc={doc} totals={totals} designs={designs} />}
+      <DesignCard designs={designs} path={loaded.path} readOnly={readOnly} onRevise={(d) => void openDesign(() => setImporting({ replaces: d }))} onReprice={(d) => void openDesign(() => setRepricing(d))} />
       <ChecklistCard items={checklist} onJump={jump} />
     </div>
   );
@@ -885,6 +919,9 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           </div>
         )}
       </div>
+      {importing && <ImportDesign path={loaded.path} refText={loaded.ref} version={() => versionRef.current} rooms={doc.rooms.map((r) => r.name)} replaces={importing.replaces ? { id: importing.replaces.id, file_name: importing.replaces.file_name } : null}
+        onClose={() => setImporting(null)} onDone={designDone} onRefused={designRefused} />}
+      {repricing && <RepriceDialog design={repricing} path={loaded.path} version={() => versionRef.current} onClose={() => setRepricing(null)} onDone={designDone} onRefused={designRefused} />}
       {notReady && (
         <Modal title={notReady.why ? (notReady.how === "send" ? "This cannot be sent" : "This cannot be marked sent") : "Not ready to send yet"} kicker={loaded.ref} onClose={() => setNotReady(null)} footer={
           <button type="button" className={PILL} onClick={() => setNotReady(null)}>Close</button>

@@ -167,7 +167,7 @@ function RoomCard({ r, e }: { r: ViewRoom; e: EstimateView }) {
             {g.items.filter((i) => i.qty || i.unit).map((i, n) => (
               <li key={n} className="py-2 border-b border-[#EDE8DF] last:border-b-0 text-[14px]" data-item>
                 <div className="flex justify-between gap-4">
-                  <span className="min-w-0 break-words">{i.description || i.sku}</span>
+                  <span className="min-w-0 break-words">{i.no && <span className="tabular-nums mr-2" style={{ color: MUTED }} data-no>{i.no}</span>}{i.description || i.sku}</span>
                   {i.amount && <span className="tabular-nums whitespace-nowrap">{i.amount}</span>}
                 </div>
                 <div className="text-[13px] flex flex-wrap gap-x-3" style={{ color: MUTED }}>
@@ -175,6 +175,17 @@ function RoomCard({ r, e }: { r: ViewRoom; e: EstimateView }) {
                   {i.qty && <span>Qty {i.qty}{i.unit ? ` × ${i.unit}` : ""}</span>}
                   {i.note && <span>{i.note}</span>}
                 </div>
+                {/* What it was priced with, by 2020's own numbers: its one price holds them. */}
+                {i.mods.length > 0 && (
+                  <ul className="mt-1.5 pl-3 border-l border-[#E3DDD2] flex flex-col gap-1 text-[13px]" style={{ color: BODY }} data-mods>
+                    {i.mods.map((m, k) => (
+                      <li key={k} className="flex justify-between gap-4" data-mod={m.no}>
+                        <span className="min-w-0 break-words"><span className="tabular-nums mr-2" style={{ color: MUTED }}>{m.no}</span>{m.description || m.sku}{m.description && <span className="break-all" style={{ color: MUTED }}> {m.sku}</span>}{m.qty && <span style={{ color: MUTED }}>, qty {m.qty}</span>}</span>
+                        <span className="whitespace-nowrap" style={{ color: MUTED }}>Included</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

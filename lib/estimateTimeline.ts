@@ -57,6 +57,7 @@ const rev = (e: EstimateEvent) => (e.revision ? ` (R${e.revision})` : "");
 /** An acceptance undone, and whose it was: ", undoing Jordan Ellis's online acceptance". */
 const undone = (d: Record<string, unknown>) => (d.was === "approved" ? `, undoing ${d.was_by ? `${deciderName(String(d.was_by))}\u2019s` : "its"} ${d.was_online ? "online " : ""}acceptance` : "");
 const amount = (d: Record<string, unknown>) => (typeof d.total_cents === "number" ? money(d.total_cents) : "");
+const designPrice = (d: Record<string, unknown>) => `${typeof d.was_cents === "number" && d.was_cents !== d.price_cents ? `${money(d.was_cents)} to ` : ""}${money(Number(d.price_cents ?? 0))}`;
 /** A person's words, ended as a sentence. */
 const ended = (t: string) => (!t || /[.!?]$/.test(t) ? t : `${t}.`);
 const quoted = (d: Record<string, unknown>) => `\u201C${String(d.message ?? "")}\u201D`;
@@ -87,6 +88,10 @@ export function eventWords(e: EstimateEvent, number?: number): string {
       return `${who} made R${e.revision ?? ""} from ${from}${over}.`;
     }
     case "moved": return `${who} made it ${typeof d.into === "number" ? estimateRef(d.into, Number(d.revision ?? 0)) : "another estimate\u2019s next revision"}: its own number is not used again.`;
+    // A design from 2020 (§6.46): what the customer pays for its lines.
+    case "design_imported": return `${who} imported ${String(d.file ?? "a 2020 design")}${rev(e)}: ${designPrice(d)}.`;
+    case "design_revised": return `${who} replaced the 2020 lines with ${String(d.file ?? "a revised design")}${rev(e)}: ${designPrice(d)}.`;
+    case "design_recalculated": return `${who} recalculated the prices of ${String(d.file ?? "a 2020 design")}${rev(e)}: ${designPrice(d)}.`;
     case "revised": return `${who} made revision R${e.revision ?? ""}${typeof d.from === "number" ? ` from ${d.from === 0 ? "the Original" : `R${d.from}`}` : ""}.`;
     case "kind_set": return `${who} set the customer as ${d.trade ? `a trade account${d.tier_name ? ` (${String(d.tier_name)})` : ""}` : "retail"}: ${String(d.reason ?? "")}.`;
     case "kind_cleared": return `${who} returned retail or trade to Shopify's answer.`;

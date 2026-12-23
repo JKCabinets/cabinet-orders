@@ -7,7 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard, LineChart, ShieldCheck, Archive, Settings, LogOut,
   Calendar, ChevronDown, Menu, X, PackageX, FileText, Package,
-  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler, Calculator, SlidersHorizontal,
+  Inbox, Layers, Boxes, Wrench, AlertTriangle, Ruler, Calculator, SlidersHorizontal, Percent,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
@@ -320,6 +320,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                 <>
                   <NavItem href="/estimates" icon={<Calculator className="w-3.5 h-3.5" />} label="Estimates" pathname={pathname} />
                   <NavItem href="/estimates/settings" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} label="Estimate settings" pathname={pathname} />
+                  {/* ⚠ Cost and markup (§6.46): an Estimates Manager's alone. */}
+                  {estimatesAccess === "manager" && <NavItem href="/estimates/cabinet-pricing" icon={<Percent className="w-3.5 h-3.5" />} label="Cabinet Pricing" pathname={pathname} />}
                 </>
               )}
               <NavItem href="/warranty" icon={<ShieldCheck className="w-3.5 h-3.5" />} label="Warranty Claims" count={warrantyCount} lateCount={warrantyLate} pathname={pathname} />

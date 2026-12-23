@@ -1,6 +1,10 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-22 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-23 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-23 (item 22, Cabinet Pricing).** §1: each cabinet line's multiplier
+and markup; an estimate filled in from a 2020 design; a revised design; prices
+recalculated. The price books are paused.
 
 ⚠ **AMENDED 2026-12-22, night (item 22, Import A).** §1: a manufacturer's multiplier,
 markup and price book; adding a manufacturer. §11: the spec books' files are in no
@@ -427,11 +431,29 @@ custom quote, for the team to open. An accepted estimate has to be canceled firs
 same window asks why and does both. Someone else has its draft open: ask them to close
 it. An estimate that was itself sent keeps its number: duplicate it, and link the copy.
 
-**A manufacturer's prices** (2026-12-22, night; admins only): Admin → **Manufacturers &
-Spec Books**. For each manufacturer, a **multiplier** (list × multiplier = your cost), a
-**markup** in percent (45, not 1.45) and, if there is one, a **surcharge**. Before you
-save, real cabinets show the price now and with the change. Every change is kept, with
-who made it. Estimates do not take prices from here yet; they will with Import from 2020.
+**What a cabinet line costs and sells for** (2026-12-23; Estimates Managers): **Cabinet
+Pricing**, in the sidebar and on Admin. For each line, how its 2020 catalogs start (WPT,
+SCUS), a **multiplier** (0.40: your cost is 40% of list) and a **markup** in percent (45,
+not 1.45). The calculator shows what a change does before you save it. A change is used by
+the next import; estimates already made keep their prices. A new manufacturer: **Add a
+cabinet line**, then **Add a manufacturer** in its list.
+
+**An estimate from a 2020 design:** in 2020, choose the price group, then Presentation,
+Reports, Cabinet List, View, Export, CSV. In a draft estimate, **Import 2020 design**,
+choose the file. It shows every line by 2020's numbers, and asks about any it cannot price:
+**No charge**, **Type a price** (the LIST price) or **Leave out**. **Remember** gives the
+same answer next time that code is $0.00. Check the room, door style and finish, then **Add
+to estimate**. A file with no real price group is not taken: choose it in 2020 and export
+again. In the estimate, press a line's number to see its modifications; **Expand all** and
+**Collapse all** do the whole group.
+
+**The design changed:** in the estimate's **2020 design** card, **Import a revised design**.
+It shows what is added, removed and changed first. Lines you added by hand stay. **The
+pricing changed:** **Recalculate prices**, on a draft; for one already sent, revise it
+first. **Import history** shows each file, what was left out and who answered.
+
+**The price books are paused** (2026-12-23). What follows works at the address
+`/admin/spec-books`; nothing links to it, and no estimate uses it.
 
 **A new price book:** choose the manufacturer, **Upload a new edition**, choose its PDF.
 It is read in a few seconds and kept as a draft. **Review** lists what looks wrong in it,
