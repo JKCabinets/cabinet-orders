@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, Info, Plus, Tag, UserCheck } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
-import { PILL, PILL_MAIN, PILL_NEUTRAL, pillToggle } from "@/components/pill";
+import { PILL, PILL_NEUTRAL, PILL_MAIN, PILL_MAIN_SMALL, pillToggle } from "@/components/pill";
 import {
   CATEGORY_KINDS, CATEGORY_LABELS, blankDoc, newCategory, newFinish, newLine, newRoom, promotionTerms, settle,
   type EstimateSettings, type Maker, type Promotion, type TaxRate,
@@ -272,7 +272,7 @@ function TaxTab({ s, rates, manager, put }: { s: EstimateSettings; rates: TaxRat
             <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
               <input className={`${FIELD} w-[220px]`} placeholder="Location (Queen Creek, AZ)" value={adding.name} maxLength={120} aria-label="New location" onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
               <input className={`${FIELD} w-[110px] text-right`} placeholder="8.95 %" value={adding.rate} aria-label="New rate" onChange={(e) => setAdding({ ...adding, rate: e.target.value })} />
-              <button type="button" className={PILL} disabled={!adding.name.trim() || parseRate(adding.rate) === null}
+              <button type="button" className={PILL_MAIN_SMALL} disabled={!adding.name.trim() || parseRate(adding.rate) === null}
                 onClick={async () => { if (await put({ rate: { name: adding.name.trim(), rate_milli: parseRate(adding.rate), active: true } }, "Rate added.")) setAdding({ name: "", rate: "" }); }}>
                 <Plus className="w-3.5 h-3.5" />Add rate</button>
               <span className="flex-1" />
@@ -315,7 +315,7 @@ function RateRow({ r, manager, put }: { r: TaxRate; manager: boolean; put: Put }
       <input className={`${FIELD} w-[220px]`} value={name} disabled={!manager} maxLength={120} aria-label="Location" onChange={(e) => setName(e.target.value)} />
       <input className={`${FIELD} w-[110px] text-right`} value={rate} disabled={!manager} aria-label="Estimated rate" onChange={(e) => setRate(e.target.value)} />
       <label className="flex items-center gap-1.5 text-[13px] text-cream/80"><input type="checkbox" checked={active} disabled={!manager} onChange={(e) => setActive(e.target.checked)} />Active</label>
-      {manager && changed && <button type="button" className={PILL} disabled={!name.trim() || parsed === null}
+      {manager && changed && <button type="button" className={PILL_MAIN_SMALL} disabled={!name.trim() || parsed === null}
         onClick={() => void put({ rate: { id: r.id, name: name.trim(), rate_milli: parsed, active } }, `${name.trim()} saved.`)}>Save</button>}
     </div>
   );

@@ -5,13 +5,15 @@
  * 1c). One look for the list, the builder and a job's Estimates section.
  * Only Draft, Sent, Accepted (stored `approved`), Declined and Canceled (1d) are
  * stored; the rest are READ (lib/estimateStanding): Viewed and Changes requested from the
- * customer's page, Expired from the date, Superseded from a later revision,
+ * customer's page, Expired from the date, Outdated from a later revision (over a draft
+ * never sent: Replaced),
  * Archived from the estimate.
  */
 import { STATUS_LABEL, type ShownStatus } from "@/lib/estimateStanding";
 
 const STYLE: Record<ShownStatus, { bg: string; border: string; color: string }> = {
   draft: { bg: "rgba(255,255,255,0.05)", border: "rgba(255,255,255,0.14)", color: "rgba(232,227,218,0.75)" },
+  replaced: { bg: "rgba(255,255,255,0.04)", border: "rgba(255,255,255,0.14)", color: "rgba(232,227,218,0.65)" },
   sent: { bg: "rgba(110,150,190,0.16)", border: "rgba(110,150,190,0.45)", color: "#a9c4e0" },
   viewed: { bg: "rgba(169,139,216,0.16)", border: "rgba(169,139,216,0.45)", color: "#c9b4ec" },
   changes_requested: { bg: "rgba(232,150,74,0.16)", border: "rgba(232,150,74,0.50)", color: "#f0b47c" },

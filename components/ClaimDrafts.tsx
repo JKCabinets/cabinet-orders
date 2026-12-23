@@ -9,6 +9,7 @@ import {
   type ClaimSubmissionSeed,
 } from "@/components/WarrantyClaimModal";
 import { EmailClaimForm } from "@/components/EmailClaimForm";
+import { GO_ROW } from "@/components/pill";
 
 /**
  * Customer claim submissions waiting to be turned into claims.
@@ -220,7 +221,7 @@ export function ClaimDrafts({ onCompleted }: { onCompleted?: () => void }) {
             )}
             {!d.claimed_by && (
               <button onClick={() => void setClaim(d, true)} disabled={busy === d.id}
-                className="text-[10px] uppercase tracking-wider px-3 py-1 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40">
+                className={`text-[10px] uppercase tracking-wider px-3 py-1 rounded-full transition-all ${GO_ROW} disabled:opacity-40`}>
                 Claim
               </button>
             )}

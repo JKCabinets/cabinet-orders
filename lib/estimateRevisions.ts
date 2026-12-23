@@ -13,6 +13,12 @@
  *                           IS FINAL (§6.38 point 2): the one way out is to CANCEL
  *                           it, which keeps who accepted it and when, and frees
  *                           the next revision -- the revised copy.
+ *   a REPLACED draft        ⚠ ONE CUSTOM QUOTE, ONE NUMBER (2026-12-22, §6.43 point
+ *                           5): replacing an estimate makes the next revision over
+ *                           whatever is there, an unsent draft too. That draft stays,
+ *                           read only: "Replaced, never sent". READ, never stored --
+ *                           a draft with a later revision; should a Manager delete
+ *                           the later one, it is the draft again.
  */
 import { estimateRef } from "@/lib/estimateDoc";
 import { money } from "@/lib/estimateMath";
@@ -28,11 +34,13 @@ export function standingRevision<T extends Rev>(revisions: readonly T[]): T | nu
   const newest = (list: readonly T[]) => list.reduce<T | null>((a, r) => (a === null || r.revision > a.revision ? r : a), null);
   return newest(revisions.filter((r) => r.status !== "draft")) ?? newest(revisions);
 }
-/** The draft in progress over a sent revision; null when none. */
+/** The draft in progress over a sent revision -- the NEWEST: one it replaced is not in progress; null when none. */
 export function draftOver<T extends Rev>(revisions: readonly T[]): T | null {
   const s = standingRevision(revisions);
-  return s && s.status !== "draft" ? revisions.find((r) => r.status === "draft" && r.revision > s.revision) ?? null : null;
+  return s && s.status !== "draft" ? standingRevision(revisions.filter((r) => r.status === "draft" && r.revision > s.revision)) : null;
 }
+/** A draft a later revision replaced: kept, read only, never sent. */
+export const replacedDraft = (r: Rev, revisions: readonly Rev[]): boolean => r.status === "draft" && revisions.some((x) => x.revision > r.revision);
 /** The accepted revision that holds `revision` from being sent; null when none. */
 export const acceptedOther = <T extends Rev>(revisions: readonly T[], revision: number): T | null =>
   revisions.find((r) => r.status === "approved" && r.revision !== revision) ?? null;
@@ -95,3 +103,43 @@ export function differenceWords(cents: number): string {
 /** "R1 is an unsent draft totaling $2,675.00 (+$225.00)" */
 export const draftWords = (revision: number, totalCents: number, standingCents: number): string =>
   `${revisionName(revision)} is an unsent draft totaling ${money(totalCents)} ${differenceWords(totalCents - standingCents)}`;
+
+// ── The estimate a custom quote has already (§6.43 point 5) ────────────────
+/**
+ * What the Replace window says, and what the database is asked to replace: the estimate
+ * a quote shows (its chip's), as it stood when it was read.
+ */
+export interface ExistingEstimate {
+  number: number;
+  /** The custom quote, and whose it is. */
+  job: string;
+  /** The revision the customer has, else its draft. */
+  ref: string; path: string; status: ShownStatus; total_cents: number;
+  /** "Emailed Dec 19 to jordan@example.com, viewed Dec 20" */
+  line: string;
+  accepted: boolean;
+  archived: boolean;
+  /** A draft in progress over a sent one: replaced too, and kept. */
+  draft: { ref: string; path: string; total_cents: number; line: string } | null;
+  /** The revision replacing it makes. */
+  next: number;
+  /** Someone else has its draft open. */
+  held: string | null;
+  /** How it stood, for the database to compare (estimate_seen). */
+  seen: string;
+}
+/** An estimate's revisions in one line: the database's estimate_seen, the same words. */
+export const seenOf = (revisions: readonly { revision: number; status: string; version: number }[], archived: boolean): string =>
+  [...revisions].sort((a, b) => a.revision - b.revision).map((r) => `${r.revision}:${r.status}:${r.version}`).join(",") + (archived ? ",archived" : "");
+
+/** What became of a revision, in words: "Emailed Dec 19 to jordan@…, viewed Dec 20", "Never sent. Last saved Dec 20 by Garrett Battles". */
+export function revisionLine(r: { status: string; saved_at: string; saved_by_name: string | null; sent_at: string | null; viewed_at: string | null; decided_at: string | null;
+    decided_by_name: string | null; online: boolean; canceled_at: string | null; canceled_by_name: string | null }, emailed: { to: string; at: string } | null, today: string): string {
+  const who = deciderName(r.decided_by_name), day = (at: string) => shortDay(at, today);
+  if (r.status === "draft") return `Never sent. Last saved ${day(r.saved_at)}${r.saved_by_name ? ` by ${r.saved_by_name}` : ""}`;
+  const out = [emailed ? `Emailed ${day(emailed.at)} to ${emailed.to}` : r.sent_at ? `Sent ${day(r.sent_at)}` : "Sent"];
+  if (r.viewed_at) out.push(`viewed ${day(r.viewed_at)}`);
+  if (r.decided_at) out.push(`${r.status === "declined" ? "declined" : "accepted"} ${r.online ? "online " : ""}${day(r.decided_at)}${who ? ` by ${who}` : ""}`);
+  if (r.canceled_at) out.push(`canceled ${day(r.canceled_at)}${r.canceled_by_name ? ` by ${r.canceled_by_name}` : ""}`);
+  return out.join(", ");
+}

@@ -5,6 +5,7 @@ import { Archive, Loader2, X, AlertCircle, Trash2 } from "lucide-react";
 import { Order, displayOrderNumber, archivesAsOrder } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useSession } from "next-auth/react";
+import { PILL, PILL_MAIN, PILL_STOP, PILL_STOP_ASK } from "./pill";
 
 /**
  * Bulk actions — a CLEANUP tool.
@@ -157,12 +158,7 @@ export function BulkActionBar({ selectedOrders, onClear, onDone }: BulkActionBar
           <button
             onClick={() => { setConfirmWord(""); setConfirming({ kind: "delete" }); }}
             disabled={working}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all disabled:opacity-50"
-            style={{
-              background: "rgba(224,85,85,0.15)",
-              border: "0.5px solid rgba(224,85,85,0.45)",
-              color: "#e08585",
-            }}
+            className={PILL_STOP_ASK}
             title="Permanently delete the selected custom jobs and their files"
           >
             <Trash2 className="w-3 h-3" />
@@ -288,28 +284,14 @@ export function BulkActionBar({ selectedOrders, onClear, onDone }: BulkActionBar
               <button
                 onClick={() => setConfirming(null)}
                 disabled={working}
-                className="px-3 py-1.5 rounded-lg text-xs transition-colors disabled:opacity-50"
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border: "0.5px solid rgba(255,255,255,0.20)",
-                  color: "rgba(232,227,218,0.85)",
-                }}
+                className={PILL}
               >
                 Cancel
               </button>
               <button
                 onClick={execute}
                 disabled={working || (isDelete && confirmWord.trim().toUpperCase() !== "DELETE")}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                style={isDelete ? {
-                  background: "rgba(224,85,85,0.20)",
-                  border: "0.5px solid rgba(224,85,85,0.75)",
-                  color: "#e89090",
-                } : {
-                  background: "rgba(86,100,72,0.30)",
-                  border: "0.5px solid rgba(86,100,72,0.85)",
-                  color: "#a8dd80",
-                }}
+                className={isDelete ? PILL_STOP : PILL_MAIN}
               >
                 {working && <Loader2 className="w-3 h-3 animate-spin" />}
                 {isDelete ? `Delete ${count}` : `Archive ${count}`}

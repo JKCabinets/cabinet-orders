@@ -42,6 +42,7 @@ import { QuoteSubmissionPanel } from "./QuoteSubmissionPanel";
 import { JobEstimatesPanel } from "./JobEstimatesPanel";
 import { EstimateChip } from "./EstimateChip";
 import { EstimateFollowupBanner } from "./EstimateFollowupBanner";
+import { PILL_MAIN, PILL_MAIN_SMALL, PILL_SMALL, PILL_STOP_ASK, PILL_STOP_SMALL } from "./pill";
 
 interface OrderModalProps {
   /**
@@ -1063,7 +1064,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                 />
               {notesChanged && (
                 <button onClick={() => void handleSaveNotes()} disabled={notesSaving === "customer"}
-                  className="mt-2 text-[11px] uppercase tracking-wider font-medium text-terracotta hover:brightness-110 disabled:opacity-60">
+                  className={PILL_MAIN_SMALL + " mt-2"}>
                   {notesSaving === "customer" ? "Saving…" : "Save note"}
                 </button>
               )}
@@ -1112,7 +1113,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               />
               {internalNotesChanged && (
                 <button onClick={() => void handleSaveInternalNotes()} disabled={notesSaving === "internal"}
-                  className="mt-2 text-[11px] uppercase tracking-wider font-medium text-terracotta hover:brightness-110 disabled:opacity-60">
+                  className={PILL_MAIN_SMALL + " mt-2"}>
                   {notesSaving === "internal" ? "Saving…" : "Save internal note"}
                 </button>
               )}
@@ -1143,9 +1144,10 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
         style={PANEL}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between px-6 py-5 flex-shrink-0" style={SECTION_BORDER}>
-          <div className="min-w-0">
+        {/* Header. ⚠ ON A PHONE THE BUTTONS GO UNDER THE NAME (2026-12-22): beside it, the claim
+            covered it. The X stays in the corner. */}
+        <div className="relative flex flex-wrap md:flex-nowrap items-start justify-between gap-y-3 px-6 py-5 flex-shrink-0" style={SECTION_BORDER}>
+          <div className="min-w-0 basis-full pr-8 md:basis-auto md:pr-0">
             <h2 className="font-display text-[26px] text-cream leading-tight">{liveOrder.name}</h2>
             {/* Meta line, per the redesign mockup: the ORDER NUMBER, where it
                 came from, and when. The number was an eyebrow above the name;
@@ -1190,7 +1192,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               </p>
             )}
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0 ml-3">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 md:flex-shrink-0 md:ml-3">
 <div className="flex items-center gap-1.5">
             {(() => {
               const tier = slaTier(liveOrder);
@@ -1273,17 +1275,17 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                 Shopify, and a claim is closed, never deleted. */}
             {!readOnly && liveOrder.source === "Manual" && liveOrder.type === "custom" && confirmDelete && (
               <div role="alertdialog" aria-label="Delete this custom job?" className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg"
-                style={{ background: "rgba(220,80,60,0.10)", border: "0.5px solid rgba(220,80,60,0.40)" }}>
-                <span className="text-[10px] text-cream/80">
+                style={{ background: "rgba(224,138,98,0.12)", border: "0.5px solid rgba(224,138,98,0.55)" }}>
+                <span className="text-[11px] text-cream/90">
                   Delete this job{jobFiles.files === null ? " and its files" : jobFiles.files.length > 0 ? ` and its ${jobFiles.files.length} file${jobFiles.files.length === 1 ? "" : "s"}` : ""}? It cannot be undone.
                 </span>
                 <button onClick={() => void handleDelete()} disabled={deleting}
-                  className="text-[10px] uppercase tracking-wider text-red-400 hover:text-red-300 px-2 py-0.5 rounded border border-red-900/50 disabled:opacity-60">
+                  className={PILL_STOP_SMALL}>
                   {deleting ? "Deleting…" : "Delete"}
                 </button>
                 <button onClick={() => setConfirmDelete(false)} disabled={deleting}
-                  className="text-[10px] uppercase tracking-wider text-cream/60 hover:text-cream px-2 py-0.5 rounded border border-white/10 disabled:opacity-60">
-                  Cancel
+                  className={PILL_SMALL}>
+                  Keep it
                 </button>
               </div>
             )}
@@ -1294,12 +1296,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
               <button
                 onClick={() => { setDeleteError(null); setConfirmDelete(true); }}
                 title="Delete order"
-                className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] transition-all hover:text-red-400"
-                style={{
-                  background: "rgba(255,255,255,0.18)",
-                  border: "0.5px solid rgba(255,255,255,0.18)",
-                  color: "rgba(232,227,218,0.45)",
-                }}
+                className={PILL_STOP_ASK}
               >
                 <Trash2 className="w-3 h-3" /> Delete
               </button>
@@ -1348,7 +1345,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
             )}
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg transition-all hover:text-[#e8e3da]"
+              className="absolute right-4 top-5 md:static p-1.5 rounded-lg transition-all hover:text-[#e8e3da]"
               style={{ color: "rgba(232,227,218,0.60)" }}
             >
               <X className="w-4 h-4" />
@@ -1669,12 +1666,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                   <button
                     // The receipt card, in this click (2026-10-28, 5d).
                     onClick={() => receiptCardRef.current?.pick()}
-                    className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all"
-                    style={{
-                      background: "rgba(184,130,106,0.22)",
-                      border: "0.5px solid rgba(184,130,106,0.55)",
-                      color: "#d9a888",
-                    }}
+                    className={PILL_MAIN_SMALL}
                   >
                     Upload receipt
                   </button>
@@ -1831,7 +1823,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                 )}
                 {liveOrder.type === "custom" && <QuoteSubmissionPanel order={liveOrder} />}
                 {/* Estimates (2026-12-17, item 18): only with Estimates access -- the panel checks. */}
-                {liveOrder.type === "custom" && <JobEstimatesPanel key={liveOrder.id} order={liveOrder} />}
+                {liveOrder.type === "custom" && <JobEstimatesPanel key={`estimates-${liveOrder.id}`} order={liveOrder} />}
               </div>
             </div>
           ) : (
@@ -2096,12 +2088,7 @@ export function OrderModal({ order, onClose, onStageChange, initialReason }: Ord
                   if (notesChanged) void handleSaveNotes();
                   if (internalNotesChanged) void handleSaveInternalNotes();
                 }}
-                className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all"
-                style={{
-                  background: "rgba(184,130,106,0.20)",
-                  border: "0.5px solid rgba(184,130,106,0.55)",
-                  color: "#d9a888",
-                }}
+                className={PILL_MAIN}
               >
                 Save notes
               </button>
@@ -2289,7 +2276,7 @@ function OrderDetailsCard({ order, canEditCustomer, onSaveCustomer }: {
               Cancel
             </button>
             <button type="button" onClick={save} disabled={saving}
-              className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40 disabled:cursor-not-allowed">
+              className={PILL_MAIN_SMALL}>
               {saving ? "Saving\u2026" : "Save"}
             </button>
           </div>
@@ -2507,7 +2494,7 @@ function StageInputsCard({
                   onClick={saveDates}
                   disabled={saving || !!partialVendorDates}
                   title="Save the dates on this order"
-                  className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40"
+                  className={PILL_MAIN_SMALL}
                 >
                   {saving ? "\u2026" : "Save"}
                 </button>
@@ -2660,12 +2647,8 @@ function TrackingEntry({
       <button
         onClick={() => void save()}
         disabled={saving || !dirty}
-        className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all flex-shrink-0 disabled:opacity-40"
-        style={{
-          background: "rgba(184,130,106,0.20)",
-          border: "0.5px solid rgba(184,130,106,0.55)",
-          color: "#d9a888",
-        }}
+        // Ship and Save are lit green; taking the number off is terracotta (components/pill).
+        className={(clearing ? PILL_STOP_SMALL : PILL_MAIN_SMALL) + " flex-shrink-0"}
       >
         {/* It read "Ship" on a group already shipped, which is the same
             class of untruth as a toast that says "saved" on an advance. */}
@@ -2737,7 +2720,7 @@ function ClaimChip({
       {!claimedBy && canClaim && (
         <button type="button" onClick={onClaim} disabled={busy || !currentUserId}
           title={currentUserId ? "Claim this" : "Sign in to claim"}
-          className={ACTION + " bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"}>
+          className={PILL_MAIN_SMALL}>
           {busy ? "\u2026" : "Claim"}
         </button>
       )}

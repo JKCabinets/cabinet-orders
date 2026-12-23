@@ -552,7 +552,7 @@ export function ProjectsClient() {
                                 className="px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider cursor-pointer transition-all flex-shrink-0"
                                 style={mine
                                   ? { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.18)", color: "rgba(232,227,218,0.6)" }
-                                  : { background: "rgba(184,130,106,0.20)", border: "0.5px solid rgba(184,130,106,0.55)", color: "#d9a888" }}
+                                  : { background: "rgba(134,200,115,0.14)", border: "0.5px solid rgba(134,200,115,0.55)", color: "#b5dfa6" }}
                               >
                                 {busyId === p.id ? "…" : mine ? "Release" : "Claim"}
                               </div>

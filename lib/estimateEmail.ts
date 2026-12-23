@@ -10,9 +10,10 @@
  * security line says so. An email that reaches the wrong person shows a first name,
  * a number and the rooms, and its link can be revoked.
  *
- * Branded as the order confirmation is (its logo and photo from
- * Shopify's CDN, its colours and type) -- the draft test's version 2, which
- * Garrett saw delivered (2026-12-18).
+ * Branded as the order confirmation is (its logo and photo, its colours and type) --
+ * the draft test's version 2, which Garrett saw delivered (2026-12-18). ⚠ Its two
+ * pictures are OURS, from estimates.jkcabinets2you.com, beside the link they stand
+ * over (§6.43 point 7): from Shopify's CDN they were a mark against it as spam.
  *
  * ⚠ INLINE STYLES ONLY CARRY THE LAYOUT. Help Scout strips layout attributes
  * (align, valign, width, height, bgcolor) from what it sends: version 1 of the
@@ -27,12 +28,11 @@
  *
  * Pure: no clock, no network -- the proof renders it as Help Scout would deliver it.
  */
+import { EMAIL_LOGO, EMAIL_PHOTO } from "@/lib/customerHost";
 import { escapeHtml as esc } from "@/lib/helpscout";
 import { longDate, roomCents } from "@/lib/estimateMath";
 import { estimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 
-const LOGO = "https://cdn.shopify.com/s/files/1/0943/8615/9916/files/jk-logo-email.png?v=20261013";
-const HERO = "https://cdn.shopify.com/s/files/1/0943/8615/9916/files/select-kitchen-cabinets-arizona-jk-cabinets.jpg?v=1779828215&width=1200&height=400&crop=center";
 const STORE = "https://www.jkcabinets2you.com";
 
 export interface EstimateEmail {
@@ -63,8 +63,9 @@ export function emailFacts(doc: EstimateDoc, number: number, revision: number, r
   return { ref: estimateRef(number, revision), rooms: roomsWords(doc), validThrough: longDate(doc.valid_until), replaces: replaced === null ? null : estimateRef(number, replaced) };
 }
 
-/** Where every estimate is, in plain text under the button and in the security line (Garrett's 2A). */
+/** Where every estimate is, in plain text under the button and in the security line (Garrett's 2A) -- and its two pictures. */
 const SITE = "estimates.jkcabinets2you.com";
+const LOGO = `https://${SITE}${EMAIL_LOGO}`, HERO = `https://${SITE}${EMAIL_PHOTO}`;
 
 // ── The parts ──────────────────────────────────────────────────────────────
 const F = "font-family:'DM Sans',Arial,Helvetica,sans-serif;";

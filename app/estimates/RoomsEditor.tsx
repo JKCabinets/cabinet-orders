@@ -20,12 +20,13 @@
  *     category may list its items -- SKU, description, quantity (and finish) --
  *     printed without a price in every view; its one amount is its only figure.
  *     Its items ARE its lines: switching to Lines prices them again.
- *   - ⚠ (1d) QUANTITIES by room, printed in every format (RoomQuantities), and A
+ *   - ⚠ (1d) HOW MANY, in each group beside its amount and finish, the room's sum
+ *     printed in every format (RoomQuantities; §6.43 point 1), and A
  *     DISCOUNT ON ONE GROUP, a Manager's (GroupDiscounts; §6.41 A). An EMPTY row
  *     is counted by nothing (lib/estimateDoc filledLines): the "2 items" beside
  *     one cabinet, found 2026-12-21.
  *   - What counts toward an offer (a one-amount category's part, a line's own
- *     setting) is folded under More options.
+ *     setting), and decorative doors, are folded under More options.
  *
  * ⚠ A CATALOGUE LINE'S PRICE is the catalogue's, kept with its day; only a
  * Manager changes it (the server refuses anyone else).
@@ -41,7 +42,7 @@ import { categoryCents, categoryCentsBy, lineCents, longDate, money, roomCents }
 import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
 import { GroupDiscounts } from "./GroupDiscounts";
 import { MoneyInput, QtyInput } from "./inputs";
-import { RoomQuantities } from "./RoomQuantities";
+import { DoorNumber, GroupNumbers, RoomReads, foldedNumbers } from "./RoomQuantities";
 import { Card, Combo, FIELD, KICKER, LABEL, Modal } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
@@ -95,7 +96,7 @@ export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, re
           reveal={reveal?.room === room.id ? reveal : null} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        {!readOnly && doc.rooms.length < 30 && <button type="button" className={PILL} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
+        {!readOnly && doc.rooms.length < 30 && <button type="button" className={PILL_MAIN} onClick={addRoom}><Plus className="w-3.5 h-3.5" />Add room</button>}
         <span className="flex-1" />
         <button type="button" className={PILL} onClick={onNotes}>Notes, scope & history</button>
       </div>
@@ -195,7 +196,7 @@ function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, option
           </div>
         )}
       </div>
-      <RoomQuantities room={room} R={R} readOnly={readOnly} />
+      <RoomReads room={room} R={R} readOnly={readOnly} />
       {adding === "finish" && <FinishModal room={room} index={index} options={options} onClose={() => setAdding(null)}
         onAdd={(f) => { R((r) => { r.finishes.push(f); }); setAdding(null); }} />}
     </section>
@@ -274,12 +275,16 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
     C((c) => { c.method = method; });
   };
   const n = filledLines(cat.lines).length;
-  const summary = cat.method === "lines" ? `${n} line${n === 1 ? "" : "s"}  ·  ${money(total)}` : n ? `${n} item${n === 1 ? "" : "s"}  ·  ${money(total)}` : money(total);
+  // Folded: its number and its amount (§6.43 point 1); with no number, its lines.
+  const many = foldedNumbers(room, cat);
+  const listed = n ? `${n} ${cat.method === "lines" ? "line" : "item"}${n === 1 ? "" : "s"}` : cat.method === "lines" ? "0 lines" : "";
   if (!open) {
     return (
       <button type="button" onClick={onToggle} aria-expanded={false} className="flex items-center gap-2 py-2 px-1 text-left border-b border-white/8" data-category={categoryName(cat)}>
         <span className="text-[14px] font-medium text-cream flex-1">{categoryName(cat)}</span>
-        <span className="text-[12.5px] tabular-nums text-cream/65">{summary}</span>
+        <span className="text-[12.5px] tabular-nums text-cream/65" data-category-summary>
+          {many.missing && <span style={{ color: "#e8b56a" }}>how many cabinets?  ·  </span>}{[many.missing ? "" : many.words || listed, money(total)].filter(Boolean).join("  ·  ")}
+        </span>
         <ChevronDown className="w-4 h-4 text-cream/55" />
       </button>
     );
@@ -316,15 +321,16 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
       {cat.method === "amount" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <label><span className={LABEL}>Amount</span>
-              <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-[150px]" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
+            <label className="flex-[1_1_120px] min-w-[110px]"><span className={LABEL}>Amount</span>
+              <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-full" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
             {room.finishes.length > 0 && (
-              <label><span className={LABEL}>Finish</span>
-                <select className={`${FIELD} w-[190px]`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
+              <label className="flex-[2_1_170px] min-w-0"><span className={LABEL}>Finish</span>
+                <select className={`${FIELD} w-full`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
                   onChange={(e) => { const v = e.target.value || null; C((c) => { c.finish_id = v; }); }}>
                   <option value="">{room.finishes.length === 1 ? finishLabel(room.finishes[0], 0) : "No finish"}</option>{room.finishes.length > 1 && finishOpts}
                 </select></label>
             )}
+            <GroupNumbers room={room} cat={cat} R={R} readOnly={readOnly} />
           </div>
           {/* Its items (optional): printed with their quantities, never a price -- the one amount is the price. */}
           <div className="est-rows flex flex-col gap-1.5" data-items>
@@ -359,6 +365,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
         </div>
       ) : (
         <div className="est-rows flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5 mb-1.5"><GroupNumbers room={room} cat={cat} R={R} readOnly={readOnly} /></div>
           {cat.lines.length > 0 && (
             <div className={`${cols} est-head ${KICKER} px-0.5`}>
               {two && <span className="c-fin">Finish</span>}<span className="c-sku">SKU</span><span className="c-desc">Description</span><span className="c-qty text-right">Qty</span><span className="c-unit text-right">Unit price</span><span className="c-amt text-right">Amount</span><span className="c-del" />
@@ -409,6 +416,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
           </button>
           {more && (
             <div className="mt-2 rounded-lg border border-white/10 px-3 py-2.5 flex flex-col gap-2" data-more-options>
+              <DoorNumber room={room} cat={cat} R={R} readOnly={readOnly} />
               <p className="text-[11.5px] text-cream/60">What counts toward an offer follows each finish's manufacturer. Set it by hand here when a part should not count.</p>
               {cat.method === "amount" ? (
                 <label className="flex items-center gap-2 text-[12.5px] text-cream/80">Counts toward offers

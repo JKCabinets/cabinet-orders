@@ -10,7 +10,8 @@
  *   Viewed             the customer's page was seen (a person, not a scanner);
  *   Changes requested  the customer asked for changes on this revision;
  *   Expired            sent, and Arizona's date is past Valid through;
- *   Superseded         a later revision was issued;
+ *   Outdated           a later revision was issued;
+ *   Replaced           a draft never sent, with a later revision over it (§6.43 point 5);
  *   Archived           the estimate is archived.
  *
  * ⚠ A JOB'S CHIP (§6.33 point 8, Garrett 2026-12-18): one estimate shows -- the
@@ -23,23 +24,24 @@
 import { estimatePath, estimateRef } from "@/lib/estimateDoc";
 
 export type ShownStatus =
-  | "draft" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "canceled" | "expired" | "superseded" | "archived";
+  | "draft" | "replaced" | "sent" | "viewed" | "changes_requested" | "approved" | "declined" | "canceled" | "expired" | "superseded" | "archived";
 
 export const STATUS_LABEL: Record<ShownStatus, string> = {
-  draft: "Draft", sent: "Sent", viewed: "Viewed", changes_requested: "Changes requested", approved: "Accepted",
-  declined: "Declined", canceled: "Canceled", expired: "Expired", superseded: "Superseded", archived: "Archived",
+  draft: "Draft", replaced: "Replaced, never sent", sent: "Sent", viewed: "Viewed", changes_requested: "Changes requested", approved: "Accepted",
+  declined: "Declined", canceled: "Canceled", expired: "Expired", superseded: "Outdated", archived: "Archived",
 };
 
 /**
- * One revision's status as shown. `later`: a later revision was issued.
+ * One revision's status as shown. `later`: a later revision was issued. `replaced`: a
+ * draft, and a later revision exists.
  * A decided revision keeps its decision; only a sent one is superseded,
  * expires, is viewed or has changes asked.
  */
 export function shownStatusOf(r: {
-  status: string; valid_until: string | null; viewed?: boolean; changes?: boolean; later?: boolean; archived?: boolean;
+  status: string; valid_until: string | null; viewed?: boolean; changes?: boolean; later?: boolean; archived?: boolean; replaced?: boolean;
 }, today: string): ShownStatus {
   if (r.archived) return "archived";
-  if (r.status === "draft") return "draft";
+  if (r.status === "draft") return r.replaced ? "replaced" : "draft";
   if (r.status === "approved" || r.status === "declined" || r.status === "canceled") return r.status;
   if (r.later) return "superseded";
   if (r.changes) return "changes_requested";

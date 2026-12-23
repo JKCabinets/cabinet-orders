@@ -129,8 +129,9 @@ function isAdminPath(pathname: string): boolean {
  *
  *   estimates.jkcabinets2you.com   the customer's estimate page (/e/<link>), its
  *                                  answers and its PDF (/api/public/estimate/...)
- *                                  and the icons it loads -- ANYTHING ELSE IS NOT
- *                                  FOUND, the sign-in page included;
+ *                                  the icons it loads and the estimate email's two
+ *                                  pictures -- ANYTHING ELSE IS NOT FOUND, the
+ *                                  sign-in page included;
  *   every other host               the OMS as before -- and the customer's paths
  *                                  are NOT FOUND there.
  *

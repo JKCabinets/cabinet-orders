@@ -7,20 +7,23 @@
  *   - the summary -- the totals, live (lib/estimateMath, the same function the
  *     server and the PDF use), each discount by its name: a group's own (1d), an
  *     offer's, a Manager's; "Total before delivery" while delivery is pending;
- *   - Discount, Delivery, Measuring, Est. tax -- folded, each showing its value;
+ *   - Discount, Delivery, Measuring, Est. tax -- folded, each showing its value. An
+ *     Estimates Manager's own discount of the whole estimate has a group's three
+ *     fields: its name, and a flat amount or a percent (§6.43 point 2);
  *   - Before sending -- the same checklist the server holds Send and Mark as
  *     sent to (lib/estimateChecklist); each item opens its field.
  */
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, Calculator, CheckCircle2, ChevronRight, Info, Ruler, Tag, Truck } from "lucide-react";
-import { promotionTerms, type EstimateContext, type EstimateDoc, type Promotion } from "@/lib/estimateDoc";
+import { AlertTriangle, Calculator, CheckCircle2, ChevronRight, Info, Plus, Ruler, Tag, Trash2, Truck } from "lucide-react";
+import { newManualDiscount, promotionTerms, type EstimateContext, type EstimateDoc, type ManualDiscount, type Promotion } from "@/lib/estimateDoc";
 import {
   discountRows, eligibleMakersText, longDate, minus, money, percentText, rateText, shortDate, taxTreatmentWords, type EstimateTotals,
 } from "@/lib/estimateMath";
 import { CATEGORY_KINDS, CATEGORY_LABELS } from "@/lib/estimateDoc";
 import type { CheckItem } from "@/lib/estimateChecklist";
-import { pillToggle } from "@/components/pill";
-import { MoneyInput, PercentInput } from "./inputs";
+import { PILL_ICON, PILL_SMALL, pillToggle } from "@/components/pill";
+import { DiscountFields } from "./GroupDiscounts";
+import { MoneyInput } from "./inputs";
 import { FIELD, Fold, LABEL } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
@@ -72,7 +75,9 @@ export function TermsCard({ doc, edit, readOnly, manager, ctx, totals, bookings,
 }) {
   const t = (k: string) => () => setOpen(open === k ? null : k);
   const offers = totals.offers;
-  const discountValue = doc.discounts.manual ? `${doc.discounts.manual.label || "Discount"} · ${percentText(doc.discounts.manual.percent_bp)}`
+  const own = doc.discounts.manual;
+  const off = own ? (own.kind === "amount" ? own.cents > 0 && money(own.cents) : own.percent_bp > 0 && percentText(own.percent_bp)) : false;
+  const discountValue = own ? [own.label.trim() || (off ? "No name yet" : ""), off].filter(Boolean).join(" · ") || "Fill it in"
     : offers.length === 0 ? "None" : offers.map((o) => (o.applies ? `${o.label} · ${percentText(o.percent_bp)}` : `${o.label}: not applying`)).join(", ");
   const m = doc.measuring;
   const measuringValue = m.measured_by === "customer" ? "Customer" : m.measured_by === "jk"
@@ -81,7 +86,7 @@ export function TermsCard({ doc, edit, readOnly, manager, ctx, totals, bookings,
   return (
     <section className="glass-sage rounded-panel px-5 py-1.5" data-panel="terms">
       <Fold icon={<Tag className="w-4 h-4" />} title="Discount" value={discountValue} open={open === "discount"} onToggle={t("discount")} testid="discount"
-        tone={offers.some((o) => !o.applies) ? "warn" : undefined}>
+        tone={offers.some((o) => !o.applies) || (own && (!own.label.trim() || !off)) ? "warn" : undefined}>
         <DiscountBody doc={doc} edit={edit} readOnly={readOnly} manager={manager} ctx={ctx} totals={totals} bookings={bookings} purchases={purchases} />
       </Fold>
       <Fold icon={<Truck className="w-4 h-4" />} title="Delivery" value={doc.delivery.mode === "priced" ? money(doc.delivery.cents) : doc.delivery.mode === "included" ? "Included" : "Pending"}
@@ -117,8 +122,12 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
   const allCombine = chosen.every((p) => p.combinable);
   const addable = ctx.promotions.filter((p) => p.active && !chosen.some((c) => c.promotion_id === p.id) && (chosen.length === 0 || (allCombine && p.combinable)));
   const pctOf = (p: Promotion) => (p.tier ? "the customer's trade tier" : percentText(p.percent_bp));
+  const own = doc.discounts.manual, locked = readOnly || !manager;
+  /** ⚠ Empty until filled in (§6.43 point 2). */
+  const addOwn = () => edit((x) => { x.discounts = { promotions: [], manual: newManualDiscount() }; });
+  const setOwn = (v: Partial<ManualDiscount>) => edit((x) => { if (x.discounts.manual) Object.assign(x.discounts.manual, v); });
   const add = (id: string) => {
-    if (id === "manual") { edit((x) => { x.discounts = { promotions: [], manual: { label: "Discount", percent_bp: 500 } }; }); return; }
+    if (id === "manual") { addOwn(); return; }
     const p = ctx.promotions.find((o) => String(o.id) === id);
     if (!p) return;
     edit((x) => {
@@ -154,24 +163,27 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
           </div>
         );
       })}
-      {doc.discounts.manual && (
+      {own && (
         <div className="rounded-lg border border-white/10 px-3 py-2.5 flex flex-col gap-1.5" data-offer="manual">
-          <div className="grid grid-cols-[1fr_90px] gap-2">
-            <input className={FIELD} value={doc.discounts.manual.label} maxLength={120} disabled={readOnly || !manager} aria-label="Its words" placeholder="Its words"
-              onChange={(e) => { const v = e.target.value; edit((x) => { if (x.discounts.manual) x.discounts.manual.label = v; }); }} />
-            <PercentInput value={doc.discounts.manual.percent_bp} disabled={readOnly || !manager} aria-label="Its percent"
-              onChange={(v) => edit((x) => { if (x.discounts.manual && v >= 1) x.discounts.manual.percent_bp = v; })} />
+          <div className="flex items-center gap-2">
+            <span className="text-[13.5px] font-medium text-cream flex-1">Off the whole estimate</span>
+            <span className="text-[13.5px] font-medium tabular-nums" style={{ color: GREEN }} data-off>{minus(totals.manual)}</span>
+            {!locked && <button type="button" className={PILL_ICON} aria-label="Remove the discount" onClick={() => edit((x) => { x.discounts.manual = null; })}><Trash2 className="w-3.5 h-3.5" /></button>}
           </div>
-          <span className="text-[11.5px] text-cream/55">A Manager's own discount: {percentText(doc.discounts.manual.percent_bp)} of the rooms subtotal{totals.groupDiscount > 0 ? " after the groups' discounts" : ""}, never with a promotion.</span>
-          {!readOnly && manager && <button type="button" className="text-[11.5px] text-cream/55 hover:text-cream self-start" onClick={() => edit((x) => { x.discounts.manual = null; })}>Remove</button>}
+          <DiscountFields narrow value={own} disabled={locked} placeholder="Friends & family" onChange={setOwn} />
+          {own.kind === "amount" && own.cents > totals.manualCovers && <span className="text-[11.5px]" style={{ color: AMBER }} data-held-to>Held to what it is taken from: {money(totals.manualCovers)}.</span>}
+          <span className="text-[11.5px] text-cream/60">An Estimates Manager&rsquo;s. Taken off the rooms subtotal{totals.groupDiscount > 0 ? " after the groups' own discounts" : ""}, never with an offer.</span>
         </div>
       )}
-      {!readOnly && (addable.length > 0 || (manager && !doc.discounts.manual)) && (
+      {!readOnly && (addable.length > 0 || (manager && !own && chosen.length > 0)) && (
         <select className={`${FIELD} w-full`} value="" aria-label={chosen.length ? "Add another offer" : "Choose an offer"} onChange={(e) => add(e.target.value)}>
-          <option value="">{chosen.length ? "Add another offer (they combine)…" : doc.discounts.manual ? "Replace with an offer…" : "Choose an offer…"}</option>
+          <option value="">{chosen.length ? (addable.length ? "Add another offer (they combine)…" : "Change it…") : own ? "Replace with an offer…" : "Choose an offer…"}</option>
           {addable.map((p) => <option key={p.id} value={p.id}>{p.label || p.name} · {pctOf(p)} — {WHO[p.customers].toLowerCase()}</option>)}
-          {manager && !doc.discounts.manual && <option value="manual">A discount of its own (Manager)</option>}
+          {manager && !own && chosen.length > 0 && <option value="manual">A discount of your own instead (Manager)</option>}
         </select>
+      )}
+      {!locked && !own && chosen.length === 0 && (
+        <button type="button" className={`${PILL_SMALL} self-start`} data-action="add-discount" onClick={addOwn}><Plus className="w-3 h-3" />Add a discount</button>
       )}
       {chosen.length > 0 && !allCombine && <p className="text-[11.5px] text-cream/50">This offer does not combine with others: one offer applies.</p>}
     </div>

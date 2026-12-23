@@ -21,6 +21,7 @@ import { formatMDY } from "@/lib/dates";
 import { cabinetVendorsOf, vendorShipDate, shippedOnText } from "@/lib/shipDates";
 import type { Order } from "@/lib/data";
 import type { DateFields } from "./NextActionPanel";
+import { PILL_MAIN_SMALL } from "./pill";
 
 type Field = "start" | "ship" | "target";
 const ORDER_FIELD = { start: "production_start_date", ship: "production_est_finish_date", target: "scheduled_delivery_date" } as const;
@@ -195,7 +196,7 @@ export function CabinetLinesCard({
           </div>
           <div className="mt-3 flex items-center gap-2 flex-wrap">
             <button onClick={() => void save()} disabled={saving || !!blocked}
-              className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40">
+              className={PILL_MAIN_SMALL}>
               {saving ? "\u2026" : "Save"}
             </button>
             {blocked && <span className="text-[11px] text-cream/45">{blocked}</span>}

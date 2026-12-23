@@ -136,7 +136,12 @@ export interface EstimateCategory {
 }
 export interface EstimateRoom {
   id: string; name: string; finishes: EstimateFinish[]; categories: EstimateCategory[];
-  /** Quantities TYPED (hundredths) over what is counted: by kind ("cabinet"…), or an Other category's id (lib/estimateQuantities). */
+  /**
+   * Quantities TYPED (hundredths) over what is counted: a group's own under its id
+   * (§6.43 point 1); what no group is of ("filler", "door") under its kind
+   * (lib/estimateQuantities). A number typed before that is under its group's kind
+   * ("cabinet"): its one group's (groupQuantities), or a room of two's.
+   */
   quantities: Record<string, number>;
 }
 
@@ -165,11 +170,18 @@ export interface PromotionTerms {
   active: boolean;
 }
 export type AppliedPromotion = PromotionTerms & { first_time_confirmed: boolean };
+/**
+ * ⚠ A DISCOUNT ON THE WHOLE ESTIMATE, an Estimates Manager's own (§6.43 point 2): its
+ * name as the customer reads it, and a flat amount off or a percent -- taken after the
+ * groups' own, a flat one never more than what is left. Half-filled, it is kept with
+ * the draft, and Before sending holds it. Written before `kind`: a percent.
+ */
+export interface ManualDiscount { label: string; kind: "percent" | "amount"; percent_bp: number; cents: number }
 export interface EstimateDiscounts {
   /** The promotions chosen: one, or several that all combine. */
   promotions: AppliedPromotion[];
   /** A Manager's own discount -- alone, never with a promotion. */
-  manual: { label: string; percent_bp: number } | null;
+  manual: ManualDiscount | null;
 }
 
 /**
@@ -304,9 +316,11 @@ export function newFinish(applies_to = ""): EstimateFinish {
 export function newCategory(kind: CategoryKind, label = ""): EstimateCategory {
   return { id: newId("c"), kind, label, method: "lines", finish_id: null, amount_cents: 0, eligible_cents: null, discounts: [], lines: [] };
 }
+/** ⚠ EMPTY (§6.43 point 2): no name, nothing off, until typed. */
 export function newGroupDiscount(finishId: string | null = null): GroupDiscount {
-  return { id: newId("d"), label: "", kind: "percent", percent_bp: 1000, cents: 0, finish_id: finishId };
+  return { id: newId("d"), label: "", kind: "percent", percent_bp: 0, cents: 0, finish_id: finishId };
 }
+export const newManualDiscount = (): ManualDiscount => ({ label: "", kind: "percent", percent_bp: 0, cents: 0 });
 export function newLine(finishId: string | null = null): EstimateLine {
   return { id: newId("l"), finish_id: finishId, item: "", description: "", qty_h: 100, unit_cents: 0, eligible: null,
     cost_cents: null, optional: false, source: { kind: "typed" }, mods: [], counts_as: null };
@@ -316,6 +330,26 @@ export function newRoom(name = ""): EstimateRoom {
   return { id: newId("r"), name, finishes: [], categories: [], quantities: {} };
 }
 export const categoryName = (c: Pick<EstimateCategory, "kind" | "label">): string => c.label.trim() || CATEGORY_LABELS[c.kind];
+/** What a category's own number counts; null -- an Other category, counted under its own name. */
+export const QUANTITY_OF: Record<CategoryKind, Exclude<CountsAs, "none"> | null> = {
+  cabinets: "cabinet", panels: "panel", molding: "trim", hardware: "hardware", accessories: "accessory", other: null,
+};
+/**
+ * ⚠ EACH GROUP ITS OWN NUMBER (§6.43 point 1): a number typed before that, under the
+ * room's kind, is its ONE group's. In a room of two such groups it stands for the
+ * room until either group's is typed; with no such group -- or with another group's
+ * line counted as that kind too -- for the room. What prints is the same either way.
+ */
+export function groupQuantities(categories: readonly Pick<EstimateCategory, "id" | "kind" | "lines">[], quantities: Record<string, number>): Record<string, number> {
+  const out = { ...quantities };
+  for (const c of categories) {
+    const kind = QUANTITY_OF[c.kind];
+    if (!kind || out[kind] === undefined || categories.some((x) => x.id !== c.id && (x.kind === c.kind || x.lines.some((l) => l.counts_as === kind)))) continue;
+    out[c.id] = out[kind];
+    delete out[kind];
+  }
+  return out;
+}
 /**
  * ⚠ WHAT A ROW IS, ONE RULE (§6.39 point 6): a SKU, a description or a price. An
  * EMPTY row -- Add item, left untouched -- is no item: not in the header's count,
@@ -500,7 +534,7 @@ export function upgradeDoc(d: EstimateDocV1): EstimateDoc {
         minimum_cents: ds.minimum_cents, eligible_makers: makersOfLines(ds.eligible_lines), counts: "cabinets", customers: "all",
         first_time_only: ds.first_time_only, combinable: false, starts_on: ds.starts_on, ends_on: ds.ends_on, active: ds.active,
         first_time_confirmed: ds.first_time_confirmed }], manual: null }
-    : ds.kind === "manual" ? { promotions: [], manual: { label: ds.label, percent_bp: ds.percent_bp } } : { promotions: [], manual: null };
+    : ds.kind === "manual" ? { promotions: [], manual: readManual({ label: ds.label, percent_bp: ds.percent_bp }) } : { promotions: [], manual: null };
   return {
     v: 4, date: d.date, valid_until: d.valid_until, valid_days: d.valid_days, valid_note: d.valid_note.replace(/^Valid until/, "Valid through"),
     prepared_by: { ...d.prepared_by },
@@ -514,16 +548,22 @@ export function upgradeDoc(d: EstimateDocV1): EstimateDoc {
   };
 }
 
-/** 1c's document: version 4 but for what its rooms hold. */
-type EstimateDocV3 = Omit<EstimateDoc, "v" | "rooms"> & { v: 3; rooms: OldRoom[] };
+/** A Manager's own discount as it was kept before it could be a flat amount: a percent. */
+type OldManual = { label: string; percent_bp: number };
+/** ⚠ In today's shape, whichever it was written in: without `kind` it is a percent. */
+const readManual = (m: OldManual & Partial<ManualDiscount>): ManualDiscount => ({ label: m.label, kind: m.kind ?? "percent", percent_bp: m.percent_bp, cents: m.cents ?? 0 });
+
+/** 1c's document: version 4 but for what its rooms hold, and a discount of its own. */
+type EstimateDocV3 = Omit<EstimateDoc, "v" | "rooms" | "discounts"> & { v: 3; rooms: OldRoom[]; discounts: { promotions: AppliedPromotion[]; manual: OldManual | null } };
 /** ⚠ 1c's DOCUMENT IN THE NEW SHAPE: no quantity typed, no group's discount, no modification; nothing else changes. */
 export function upgradeV3(d: EstimateDocV3): EstimateDoc {
-  return { ...d, v: 4, rooms: d.rooms.map((r) => ({ ...r, categories: r.categories.map(upgradeCategory), quantities: {} })) };
+  return { ...d, v: 4, rooms: d.rooms.map((r) => ({ ...r, categories: r.categories.map(upgradeCategory), quantities: {} })),
+    discounts: { promotions: d.discounts.promotions, manual: d.discounts.manual && readManual(d.discounts.manual) } };
 }
 /** 1b's document: version 3 but for its offers' brand groups. */
 type EstimateDocV2 = Omit<EstimateDocV3, "v" | "discounts"> & {
   v: 2;
-  discounts: { promotions: (Omit<AppliedPromotion, "eligible_makers"> & { eligible_lines: BrandGroup[] })[]; manual: EstimateDiscounts["manual"] };
+  discounts: { promotions: (Omit<AppliedPromotion, "eligible_makers"> & { eligible_lines: BrandGroup[] })[]; manual: OldManual | null };
 };
 /** ⚠ 1b's DOCUMENT IN THE NEW SHAPE: each offer's brand groups as the manufacturers they meant; nothing else changes. */
 export function upgradeV2(d: EstimateDocV2): EstimateDoc {
@@ -533,13 +573,20 @@ export function upgradeV2(d: EstimateDocV2): EstimateDoc {
 
 /** The version a stored document was written in: how a sent revision is presented (§6.38 point 6). */
 export const docVersion = (raw: unknown): number => Number((raw as { v?: unknown } | null)?.v ?? 0);
-/** A stored document, as the database keeps it (v1 to v4), in the shape the code works with. */
+/**
+ * A stored document, as the database keeps it (v1 to v4), in the shape the code works
+ * with -- a version-4 one from before 2026-12-22's one-number deploy too: its own
+ * discount with a `kind`, a number typed for the room under its one group. What it
+ * says does not change.
+ */
 export function storedDoc(raw: unknown): EstimateDoc {
   const d = raw as { v?: number };
   if (d && d.v === 1) return upgradeDoc(raw as EstimateDocV1);
   if (d && d.v === 2) return upgradeV2(raw as EstimateDocV2);
   if (d && d.v === 3) return upgradeV3(raw as EstimateDocV3);
-  return raw as EstimateDoc;
+  const doc = raw as EstimateDoc;
+  return { ...doc, rooms: doc.rooms.map((r) => ({ ...r, quantities: groupQuantities(r.categories, r.quantities) })),
+    discounts: { ...doc.discounts, manual: doc.discounts.manual && readManual(doc.discounts.manual) } };
 }
 
 /** A line's modifications and what it counts as: version 4's; an older line has neither. */
@@ -592,7 +639,7 @@ function readGroupDiscounts(raw: unknown, cname: string, finishOk: (v: unknown) 
   }
   return out;
 }
-/** A room's typed quantities (version 4): by kind, or an Other category of THIS room; one whose category is gone is dropped. */
+/** A room's typed quantities (version 4): by kind, or a category of THIS room; one whose category is gone is dropped. */
 function readQuantities(raw: unknown, categories: readonly EstimateCategory[]): Record<string, number> | null {
   if (!isObj(raw) || Object.keys(raw).length > 40) return null;
   const out: Record<string, number> = {};
@@ -601,7 +648,7 @@ function readQuantities(raw: unknown, categories: readonly EstimateCategory[]): 
     if (k.startsWith("c_") && !categories.some((c) => c.id === k)) continue;
     out[k] = q;
   }
-  return out;
+  return groupQuantities(categories, out);
 }
 
 /** The rooms of any version, in version 4's shape but for a version-1 finish (upgradeDoc reads that). */
@@ -736,7 +783,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
     if (ds.kind === "none") discounts = { promotions: [], manual: null };
     else if (ds.kind === "manual") {
       if (!str(ds.label, LIMITS.name) || !ds.label.trim() || !whole(ds.percent_bp, 1, 10000)) return bad("A discount of its own needs its words and a percent.");
-      discounts = { promotions: [], manual: { label: ds.label, percent_bp: ds.percent_bp } };
+      discounts = { promotions: [], manual: readManual({ label: ds.label, percent_bp: ds.percent_bp }) };
     } else if (ds.kind === "promotion") {
       const t = readTerms(ds, 1);
       if (!t) return bad("The promotion could not be read.");
@@ -758,8 +805,17 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
     let manual: EstimateDiscounts["manual"] = null;
     if (ds.manual !== null) {
       const mm = ds.manual;
-      if (!isObj(mm) || !str(mm.label, LIMITS.name) || !mm.label.trim() || !whole(mm.percent_bp, 1, 10000)) return bad("A discount of its own needs its words and a percent.");
-      manual = { label: mm.label, percent_bp: mm.percent_bp };
+      if (!isObj(mm) || !str(mm.label, LIMITS.name)) return bad("The discount on the whole estimate could not be read.");
+      if (v < 4) {
+        if (!mm.label.trim() || !whole(mm.percent_bp, 1, 10000)) return bad("A discount of its own needs its words and a percent.");
+        manual = readManual({ label: mm.label, percent_bp: mm.percent_bp });
+      } else {
+        // ⚠ Half-filled is kept with the draft (§6.43 point 2): Before sending asks for the rest.
+        if (!(mm.kind === undefined || oneOf(mm.kind, ["percent", "amount"] as const))) return bad("The discount on the whole estimate could not be read.");
+        if (!whole(mm.percent_bp, 0, 10000)) return bad("The discount on the whole estimate must be 0% to 100%.");
+        if (!(mm.cents === undefined || whole(mm.cents, 0, LIMITS.amountCents))) return bad("The discount on the whole estimate must be $0.00 or more.");
+        manual = readManual({ label: mm.label, kind: mm.kind, percent_bp: mm.percent_bp, cents: mm.cents });
+      }
     }
     if (manual && promotions.length) return bad("A discount of its own never goes with a promotion: choose one.");
     discounts = { promotions, manual };
@@ -798,7 +854,7 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
     const d1 = { v: 1 as const, ...common,
       customer: { name: cu.name as string, phone: cu.phone as string, email: cu.email as string, address: cu.address as string },
       rooms: rr.rooms as EstimateDocV1["rooms"],
-      discount: ds.manual ? { kind: "manual" as const, ...ds.manual }
+      discount: ds.manual ? { kind: "manual" as const, label: ds.manual.label, percent_bp: ds.manual.percent_bp }
         : pr ? { kind: "promotion" as const, ...pr, eligible_lines: subset((raw.discount as Record<string, unknown>).eligible_lines, BRAND_KEYS) ?? [] }
         : { kind: "none" as const },
       included: [...(raw.included as string[])], not_included: [...(raw.not_included as string[])] };
@@ -828,6 +884,7 @@ const sameSource = (a: LineSource, b: LineSource) => JSON.stringify(a) === JSON.
 const sameManagerKind = (a: CustomerKind | undefined, b: CustomerKind) =>
   !!a && a.source === "manager" && a.trade === b.trade && a.tier_bp === b.tier_bp && a.reason === b.reason;
 
+const manualKey = (m: ManualDiscount) => JSON.stringify([m.label, m.kind, m.kind === "percent" ? m.percent_bp : m.cents]);
 const discountKey = (g: GroupDiscount) => JSON.stringify([g.id, g.label, g.kind, g.kind === "percent" ? g.percent_bp : g.cents, g.finish_id]);
 /** Did any group's discount change, a group still there? */
 function groupDiscountsChanged(prev: EstimateDoc | null, next: EstimateDoc): boolean {
@@ -840,7 +897,7 @@ function groupDiscountsChanged(prev: EstimateDoc | null, next: EstimateDoc): boo
  * The Manager-only changes from `prev` (the saved document, or the one
  * duplicated; null for a new estimate) to `next`, in words. A change a Manager
  * made earlier stands for everyone after; only a NEW one needs a Manager.
- *   - a discount of its own, added or changed;
+ *   - a discount on the whole estimate, added or changed;
  *   - a group's discount (§6.41 A7), added, changed or taken off while its group
  *     stays (a group or room deleted takes its discount with it);
  *   - a catalogue line whose price is not the catalogue's, newly so;
@@ -849,7 +906,7 @@ function groupDiscountsChanged(prev: EstimateDoc | null, next: EstimateDoc): boo
 export function managerChanges(prev: EstimateDoc | null, next: EstimateDoc): string[] {
   const out: string[] = [];
   const pm = prev?.discounts.manual, nm = next.discounts.manual;
-  if (nm && !(pm && pm.label === nm.label && pm.percent_bp === nm.percent_bp)) out.push("a discount of its own");
+  if (nm && !(pm && manualKey(pm) === manualKey(nm))) out.push("a discount on the whole estimate");
   if (groupDiscountsChanged(prev, next)) out.push("a discount on one group, or a change to one");
   const before = new Map((prev ? allLines(prev) : []).map((l) => [l.id, l]));
   for (const l of allLines(next)) {
@@ -1008,7 +1065,7 @@ export const customerFinishWords = (f: EstimateFinish): string =>
 /** An offer as printed: "First order · 5%". */
 export const offerWords = (label: string, bp: number): string => `${label} · ${percentText(bp)}`;
 
-// The status a person sees (Viewed, Changes requested, Expired, Superseded -- read, never stored): lib/estimateStanding.
+// The status a person sees (Viewed, Changes requested, Expired, Outdated -- read, never stored): lib/estimateStanding.
 
 /** "JK-EST-1042", "JK-EST-1042-R1". */
 export const estimateRef = (number: number, revision = 0): string => `JK-EST-${number}${revision > 0 ? `-R${revision}` : ""}`;

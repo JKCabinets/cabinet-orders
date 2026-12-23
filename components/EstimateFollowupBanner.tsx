@@ -17,6 +17,7 @@ import type { Order, TeamMember } from "@/lib/data";
 import { followupOpen, followupText } from "@/lib/estimateStanding";
 import { estimatePath, estimateRef } from "@/lib/estimateDoc";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
+import { PILL_MAIN_SMALL } from "./pill";
 
 const when = (at: string) => new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Phoenix" });
 
@@ -55,8 +56,7 @@ export function EstimateFollowupBanner({ order, team, canAct }: { order: Order; 
       </div>
       {canAct && (
         <button type="button" onClick={() => void done()} disabled={busy}
-          className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all flex items-center gap-1.5 flex-shrink-0 disabled:opacity-40"
-          style={{ background: "rgba(124,192,106,0.20)", color: "#a6d896", border: "0.5px solid rgba(124,192,106,0.50)" }}>
+          className={PILL_MAIN_SMALL + " flex-shrink-0"}>
           <CircleCheck className="w-3.5 h-3.5" />{busy ? "…" : "Done"}
         </button>
       )}

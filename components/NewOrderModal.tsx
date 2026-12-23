@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Source, TYPE_UI, type OrderType } from "@/lib/data";
+import { PILL_MAIN } from "./pill";
 
 /**
  * ⚠ NO PRODUCT PICKER (2026-10-07). Until then this form carried a Shopify SKU
@@ -319,7 +320,7 @@ export function NewOrderModal({ type: orderType, onClose }: NewOrderModalProps) 
 
           {/* Footer buttons. ⚠ PILLS (2026-10-20, item 29): the 2026-10-07 rule,
               in the styles already on screen, verbatim -- Cancel is the order
-              modal's Close, Create its terracotta Save. */}
+              modal's Close, Create the lit green one (2026-12-22, components/pill). */}
           <div className="flex justify-end gap-2.5 pt-1">
             <button
               type="button"
@@ -332,7 +333,7 @@ export function NewOrderModal({ type: orderType, onClose }: NewOrderModalProps) 
             <button
               type="submit"
               disabled={submitting}
-              className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40 disabled:cursor-not-allowed"
+              className={PILL_MAIN}
             >
               {submitting ? "Saving…" : ui.createCta}
             </button>

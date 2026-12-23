@@ -20,8 +20,9 @@
  *                      MANUFACTURERS it counts, together toward one minimum (the
  *                      reduced amount again), each item once; a trade
  *                      promotion's percent is the customer's tier; or a
- *                      Manager's own discount: its percent of the subtotal, after
- *                      those
+ *                      Manager's own discount of the whole estimate: its percent of
+ *                      the subtotal, or a flat amount off it once, after those --
+ *                      never more than what is left (§6.43 point 2)
  *   + delivery         when priced
  *   + tax              the rate × the taxable amount, by the tax treatment kept
  *                      in the document
@@ -166,6 +167,8 @@ export type EstimateTotals = {
   offers: OfferStatus[];
   /** A Manager's own discount of the whole estimate. */
   manual: number;
+  /** What it could take: the subtotal after the groups' own; a flat amount over it is held to it. */
+  manualCovers: number;
   /** The groups', the offers' and a Manager's own discount, together. */
   discount: number;
   delivery: number;
@@ -262,6 +265,7 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   // its own qualifying amount: all of it while every category is taxed).
   const offers = doc.discounts.promotions.map((p) => offerStatus(doc, p));
   let discount = groupDiscount, discountOnTaxed = groupOnTaxed, manualCents = 0;
+  const base = subtotal - groupDiscount;
   for (const [i, o] of offers.entries()) {
     if (!o.applies) continue;
     discount += o.cents;
@@ -270,8 +274,8 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   }
   const manual = doc.discounts.manual;
   if (manual) {
-    const base = subtotal - groupDiscount, taxedBase = taxableGoods - groupOnTaxed;
-    const m = manualCents = mulDivHalfUp(base, manual.percent_bp, 10000);
+    const taxedBase = taxableGoods - groupOnTaxed;
+    const m = manualCents = manual.kind === "amount" ? Math.min(manual.cents, base) : mulDivHalfUp(base, manual.percent_bp, 10000);
     discount += m;
     discountOnTaxed += taxedBase === base || base === 0 ? m : mulDivHalfUp(m, taxedBase, base);
   }
@@ -290,7 +294,7 @@ export function estimateTotals(doc: EstimateDoc): EstimateTotals {
   const problems: string[] = [];
   if (discount > subtotal) problems.push("The discounts are more than the rooms subtotal.");
   if (total < 0) problems.push("The total is below $0.00.");
-  return { subtotal, groups, groupDiscount, offers, manual: manualCents, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total, rooms, creditStatus: cs, problems };
+  return { subtotal, groups, groupDiscount, offers, manual: manualCents, manualCovers: base, discount, delivery, taxable, tax: taxCents, beforeCredit, credit, total, rooms, creditStatus: cs, problems };
 }
 
 /**
@@ -309,7 +313,7 @@ export function discountRows(doc: EstimateDoc, t: EstimateTotals): { key: string
   }
   for (const o of t.offers) if (o.applies && o.cents > 0) rows.push({ key: `offer-${o.promotion_id}`, label: `${o.label} · ${percentText(o.percent_bp)}`, cents: o.cents, kind: "offer" });
   const m = doc.discounts.manual;
-  if (m && t.manual > 0) rows.push({ key: "manual", label: `${m.label.trim() || "Discount"} · ${percentText(m.percent_bp)}`, cents: t.manual, kind: "manual" });
+  if (m && t.manual > 0) rows.push({ key: "manual", label: m.kind === "percent" ? `${m.label.trim() || "Discount"} · ${percentText(m.percent_bp)}` : m.label.trim() || "Discount", cents: t.manual, kind: "manual" });
   return rows;
 }
 

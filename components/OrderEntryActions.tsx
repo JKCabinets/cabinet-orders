@@ -9,6 +9,7 @@ import { useToast } from "./Toast";
 import { useAckStatus, requestAckPicker, type AckSummary } from "@/lib/ackStatus";
 import type { ReconcileResult } from "@/lib/reconcile";
 import type { Order } from "@/lib/data";
+import { GO_ROW } from "./pill";
 
 
 /** Build the confirm-dialog text listing exactly what didn't match. */
@@ -124,7 +125,7 @@ export function OrderEntryActions({
     <button
       onClick={(e) => { e.stopPropagation(); requestAckPicker(order.id); onOpenModal?.(order); }}
       disabled={busy}
-      className={`${PILL} bg-terracotta/20 border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-50`}
+      className={`${PILL} ${GO_ROW} disabled:opacity-50`}
       title="Upload the manufacturer's .xlsx acknowledgment"
     >
       <span className="inline-flex items-center gap-1">

@@ -20,6 +20,7 @@ import { AvatarWithProfile } from "./AvatarWithProfile";
 import { VendorExportPills } from "./VendorExportPills";
 import { useToast } from "./Toast";
 import { EstimateChip } from "./EstimateChip";
+import { GO_ROW } from "./pill";
 
 /**
  * Sortable, dense, brand-styled table view of orders. Used on each stage
@@ -592,7 +593,7 @@ function ConfirmDeliveryActions({ order, mobile, onOpenModal }: {
           onClick={() => attempt(reason.trim())}
           disabled={busy || reason.trim().length === 0}
           title="Recorded in this order's activity against your name"
-          className={`${PILL} bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40 disabled:cursor-not-allowed`}
+          className={`${PILL} ${GO_ROW} disabled:opacity-40 disabled:cursor-not-allowed`}
         >
           {busy ? "..." : "Save"}
         </button>
@@ -615,7 +616,7 @@ function ConfirmDeliveryActions({ order, mobile, onOpenModal }: {
         <button
           onClick={() => { setStep("idle"); onOpenModal?.(order); }}
           title="Open the order and use the Receipt button in Attachments"
-          className={`${PILL} bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30`}
+          className={`${PILL} ${GO_ROW}`}
         >
           {mobile ? "Attach" : "Attach receipt"}
         </button>
@@ -635,7 +636,7 @@ function ConfirmDeliveryActions({ order, mobile, onOpenModal }: {
       <button
         onClick={() => attempt()}
         disabled={busy}
-        className={`${PILL} bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30`}
+        className={`${PILL} ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? "Confirm" : "Confirm Delivery")}
       </button>
@@ -897,7 +898,7 @@ function CustomFlowActions({ order, mobile = false }: { order: Order; mobile?: b
       <button
         onClick={() => withBusy(() => claimOrder(order.id, currentUserId))}
         disabled={busy || !currentUserId}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW} disabled:opacity-40`}
       >
         {busy ? "..." : "Claim"}
       </button>
@@ -912,7 +913,7 @@ function CustomFlowActions({ order, mobile = false }: { order: Order; mobile?: b
         onClick={() => withBusy(() => moveStage(order.id, next as Stage, currentUserId ?? undefined))}
         disabled={busy}
         title={`Move to ${next}`}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? next : `${next} →`)}
       </button>
@@ -1065,7 +1066,7 @@ function UpdateStatusActions({
             <button
               onClick={() => withBusy(advanceOne)}
               disabled={busy}
-              className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+              className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
               title={
                 order.type === "sample" || order.type === "hardware"
                   ? "Add the tracking number to mark this shipped"
@@ -1093,7 +1094,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => claimOrder(order.id, currentUserId))}
         disabled={busy || !currentUserId}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW} disabled:opacity-40`}
       >
         {busy ? "..." : "Claim"}
       </button>
@@ -1105,7 +1106,7 @@ function UpdateStatusActions({
     return (
       <button
         onClick={(e) => { e.stopPropagation(); onOpenModal?.(order); }}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
         title="Open order to set production start date — order auto-advances once set"
       >
         Set start date →
@@ -1137,7 +1138,7 @@ function UpdateStatusActions({
           className={clsx(
             "px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all border",
             isPastFinish
-              ? "bg-terracotta/20 border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+              ? GO_ROW
               : "bg-white/6 border-cream/15 text-cream/85 hover:bg-white/10"
           )}
           title={isPastFinish ? "Move to At cross dock" : "Push to At cross dock before it ships from the factory"}
@@ -1172,7 +1173,7 @@ function UpdateStatusActions({
     return (
       <button
         onClick={(e) => { e.stopPropagation(); onOpenModal?.(order); }}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
         title="Open order to set delivery date — Confirm Delivery appears once scheduled"
       >
         Set delivery date →
@@ -1192,7 +1193,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => archiveOrder(order.id))}
         disabled={busy}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
         title="Move to archive"
       >
         {busy ? "..." : "Archive Order"}
@@ -1212,7 +1213,7 @@ function UpdateStatusActions({
           <button
             onClick={() => withBusy(() => moveStage(order.id, "In review" as Stage, currentUserId ?? undefined))}
             disabled={busy}
-            className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+            className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
           >
             {busy ? "..." : (mobile ? "Review" : "Start review")}
           </button>
@@ -1232,7 +1233,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => claimOrder(order.id, currentUserId))}
         disabled={busy || !currentUserId}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW} disabled:opacity-40`}
       >
         {busy ? "..." : "Claim"}
       </button>
@@ -1243,7 +1244,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => moveStage(order.id, "Parts ordered" as Stage))}
         disabled={busy}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? "Order parts" : "Order parts →")}
       </button>
@@ -1254,7 +1255,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => moveStage(order.id, "Shipped" as Stage))}
         disabled={busy}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? "Ship" : "Mark shipped →")}
       </button>
@@ -1265,7 +1266,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => moveStage(order.id, "Resolved" as Stage))}
         disabled={busy}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? "Resolve" : "Mark resolved →")}
       </button>
@@ -1276,7 +1277,7 @@ function UpdateStatusActions({
       <button
         onClick={() => withBusy(() => archiveOrder(order.id))}
         disabled={busy}
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : "Archive"}
       </button>
@@ -1314,7 +1315,7 @@ function UpdateStatusActions({
             ? "Needs a tracking number — that is what marks it shipped"
             : `Move to ${nextStageLabel}`
         }
-        className="px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30"
+        className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all ${GO_ROW}`}
       >
         {busy ? "..." : (mobile ? nextStageLabel : `Mark ${nextStageLabel} →`)}
       </button>

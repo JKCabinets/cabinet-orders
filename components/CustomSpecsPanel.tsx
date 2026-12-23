@@ -8,6 +8,7 @@ import {
 import { useToast } from "./Toast";
 import { useAttachments, uploadAttachment, downloadAttachment, refreshAttachments, type Attachment } from "@/lib/attachments";
 import { useSkuOptions, optionsFor } from "@/lib/skuOptions";
+import { PILL_MAIN_SMALL, PILL_SMALL, PILL_STOP_SMALL } from "./pill";
 import {
   Plus, Copy, Trash2, ChevronDown, ChevronUp, Loader2, Check, RotateCcw, Paperclip, Layers, PanelsTopLeft,
   Home, WashingMachine, Bath, Boxes, Shirt, LayoutGrid,
@@ -412,14 +413,14 @@ export function CustomSpecsPanel({
                 )}
 
                 {confirmRemove === id && (
-                  <div className="mx-3 mb-2 px-3 py-2 rounded-brand flex items-center justify-between gap-3" style={{ background: "rgba(220,80,60,0.08)", border: "0.5px solid rgba(220,80,60,0.35)" }}>
+                  <div className="mx-3 mb-2 px-3 py-2 rounded-brand flex items-center justify-between gap-3" style={{ background: "rgba(224,138,98,0.12)", border: "0.5px solid rgba(224,138,98,0.55)" }}>
                     <p className="text-[11px] text-cream/80">
                       Remove {room.name ? `“${room.name}”` : "this room"}? Its specifications are deleted{dirty ? ", with your unsaved edits" : ""}
                       {roomFiles > 0 ? `, and its ${filesWord(roomFiles)} with them. They cannot be recovered.` : ". No files are filed under it."}
                     </p>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button onClick={() => void removeRoom(id)} className="text-[10px] text-red-400 hover:text-red-300 px-2 py-0.5 rounded border border-red-900/50">Remove</button>
-                      <button onClick={() => setConfirmRemove(null)} className="text-[10px] text-cream/60 hover:text-cream px-2 py-0.5 rounded border border-white/10">Cancel</button>
+                      <button onClick={() => void removeRoom(id)} className={PILL_STOP_SMALL}>Remove</button>
+                      <button onClick={() => setConfirmRemove(null)} className={PILL_SMALL}>Keep it</button>
                     </div>
                   </div>
                 )}
@@ -513,7 +514,7 @@ export function CustomSpecsPanel({
                         <button
                           onClick={() => void saveRoom(id)}
                           disabled={busy !== null || !dirty || stale || gone}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider transition-all bg-white/6 border border-cream/15 text-cream/85 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                          className={PILL_MAIN_SMALL}
                         >
                           {busy === id ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
                           Save room

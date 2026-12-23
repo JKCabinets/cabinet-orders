@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { PILL_MAIN } from "@/components/pill";
 
 /**
  * Enter a claim that arrived by EMAIL (2026-10-06).
@@ -108,7 +109,7 @@ export function EmailClaimForm({ onClose, onDone }: { onClose: () => void; onDon
             Cancel
           </button>
           <button type="submit" disabled={busy}
-            className="px-4 py-2 rounded-full text-[11px] uppercase tracking-wider transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40">
+            className={PILL_MAIN}>
             {busy ? "Recording…" : "Record the claim"}
           </button>
         </div>

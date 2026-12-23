@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { X, Loader2, Trash2 } from "lucide-react";
 import type { TeamMember } from "@/lib/data";
 import type { MemberWorkItem } from "@/lib/store";
+import { PILL_STOP } from "./pill";
 
 /**
  * ⚠ DELETING A MEMBER HANDS ON THEIR OPEN WORK FIRST (Garrett, 2026-10-19).
@@ -124,7 +125,7 @@ export function RetireMemberDialog({ member, team, loadWork, onConfirm, onCancel
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} disabled={busy} className={`${PILL} border border-[rgba(255,255,255,0.12)] text-[rgba(232,227,218,0.70)] hover:text-[#e8e3da]`}>Cancel</button>
           <button onClick={() => void confirm()} disabled={busy || (work === null && !loadError)}
-            className={`${PILL} flex items-center gap-1.5 bg-red-900/40 text-red-300 hover:bg-red-900/60`}>
+            className={PILL_STOP}>
             {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
             {busy ? "Deleting…" : "Delete permanently"}
           </button>

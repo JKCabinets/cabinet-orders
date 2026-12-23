@@ -10,6 +10,7 @@ import { formatMDY, weekdayMonthDay, monthDay } from "@/lib/dates";
 import { cabinetVendorsOf, vendorShipDate, dueShipChecks, type DueCheck } from "@/lib/shipDates";
 import { isWaypointVendor } from "@/lib/vendorFamily";
 import { sortVendorNames } from "@/lib/vendorOrder";
+import { PILL_MAIN } from "./pill";
 
 /**
  * What this row needs before it can move, and the controls that do it.
@@ -154,11 +155,8 @@ const DATE_INPUT: React.CSSProperties = {
  */
 const PILL = "h-9 px-4 rounded-full text-[11px] font-medium transition-all flex-shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed";
 const PILL_QUIET = PILL + " bg-white/4 border border-cream/25 text-cream hover:bg-white/8 disabled:opacity-40";
-const PILL_MOVE: React.CSSProperties = {
-  background: "rgba(184,130,106,0.22)",
-  border: "0.5px solid rgba(184,130,106,0.60)",
-  color: "#e8bfa4",
-};
+/** Ready, the move is the page's main action: lit (components/pill), this slot's height. */
+const PILL_MOVE = PILL_MAIN + " h-9 flex-shrink-0";
 
 /**
  * ⚠ WAITING, NOT BROKEN. `disabled:opacity-40` on a terracotta pill produced a
@@ -747,8 +745,8 @@ export function NextActionPanel({
                     : autoAdvance
                       ? `Move to ${autoAdvance.to} now, rather than waiting for ${formatMDY(autoAdvance.on)}`
                       : `Move to ${next}`}
-                  className={PILL}
-                  style={ready ? PILL_MOVE : PILL_MOVE_WAITING}
+                  className={ready ? PILL_MOVE : PILL}
+                  style={ready ? undefined : PILL_MOVE_WAITING}
                 >
                   {/* ⚠ "Manual Push" ONLY WHERE SOMETHING AUTOMATIC IS BEING
                       pre-empted. Elsewhere this button is the only way the row

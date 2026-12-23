@@ -80,10 +80,17 @@ export function eventWords(e: EstimateEvent, number?: number): string {
     case "canceled": return `${who} canceled it${rev(e)}: ${ended(String(d.reason ?? ""))}${d.accepted_by ? ` ${deciderName(String(d.accepted_by))}\u2019s acceptance${amount(d) ? ` of ${amount(d)}` : ""} is kept.` : ""}`;
     case "archived": return `${who} archived it.`;
     case "restored": return `${who} restored it.`;
+    // One number for each custom quote (§6.43 point 5).
+    case "replaced": {
+      const from = typeof d.estimate === "number" ? estimateRef(d.estimate) : d.job ? `${String(d.job)}\u2019s rooms` : "a new estimate";
+      const over = typeof d.from === "number" ? `, replacing ${d.from === 0 ? "the Original" : `R${d.from}`}${d.from_status === "draft" ? " (never sent)" : ""}` : "";
+      return `${who} made R${e.revision ?? ""} from ${from}${over}.`;
+    }
+    case "moved": return `${who} made it ${typeof d.into === "number" ? estimateRef(d.into, Number(d.revision ?? 0)) : "another estimate\u2019s next revision"}: its own number is not used again.`;
     case "revised": return `${who} made revision R${e.revision ?? ""}${typeof d.from === "number" ? ` from ${d.from === 0 ? "the Original" : `R${d.from}`}` : ""}.`;
     case "kind_set": return `${who} set the customer as ${d.trade ? `a trade account${d.tier_name ? ` (${String(d.tier_name)})` : ""}` : "retail"}: ${String(d.reason ?? "")}.`;
     case "kind_cleared": return `${who} returned retail or trade to Shopify's answer.`;
-    case "draft_deleted": return `${who} deleted a draft${rev(e)}.`;
+    case "draft_deleted": return `${who} deleted a draft${rev(e)}.${typeof d.back_to === "number" ? ` ${revisionName(d.back_to)} is the draft again.` : ""}`;
     case "deleted": return `${who} deleted it.`;
     // Email, the customer's page, the follow-up.
     case "email_queued": return `${who} sent it to ${String(d.to ?? "the customer")}${Array.isArray(d.cc) && d.cc.length ? ` (cc ${(d.cc as unknown[]).map(String).join(", ")})` : ""}${rev(e)}; emailing through Help Scout.`;

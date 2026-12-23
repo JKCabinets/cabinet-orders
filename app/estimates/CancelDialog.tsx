@@ -14,7 +14,7 @@
  */
 import { useState } from "react";
 import { AlertTriangle, Ban, FileText } from "lucide-react";
-import { PILL, PILL_MAIN } from "@/components/pill";
+import { PILL, PILL_STOP, PILL_STOP_ASK } from "@/components/pill";
 import { FIELD, LABEL, Modal } from "./ui";
 
 export function CancelDialog({ refText, standing, accepted, job, late, draft, busy, onClose, onCancel }: {
@@ -35,8 +35,8 @@ export function CancelDialog({ refText, standing, accepted, job, late, draft, bu
     <Modal title="Cancel estimate" kicker={refText} onClose={onClose} footer={
       <>
         <button type="button" className={PILL} onClick={onClose}>Keep it</button>
-        <button type="button" className={PILL} disabled={!ready} data-action="cancel-only" onClick={() => onCancel(reason, false)}><Ban className="w-3.5 h-3.5" />Cancel estimate</button>
-        <button type="button" className={PILL_MAIN} disabled={!ready} data-action="cancel-copy" onClick={() => onCancel(reason, true)}>
+        <button type="button" className={`${PILL_STOP_ASK} min-h-[34px]`} disabled={!ready} data-action="cancel-only" onClick={() => onCancel(reason, false)}><Ban className="w-3.5 h-3.5" />Cancel estimate</button>
+        <button type="button" className={PILL_STOP} disabled={!ready} data-action="cancel-copy" onClick={() => onCancel(reason, true)}>
           <FileText className="w-3.5 h-3.5" />{draft ? `Cancel and open ${draft}` : "Cancel and make a revised copy"}</button>
       </>
     }>

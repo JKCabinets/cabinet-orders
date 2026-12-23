@@ -63,6 +63,12 @@ const config: Config = {
           olive:   "#566448",
         },
       },
+      // ⚠ THE SHADES THE SCREENS ASK FOR AND TAILWIND NEVER BUILT (2026-12-22; SESSION-HANDOFF-2026-11-06.md
+      // §6.43 point 6; Garrett chose the softer outlines, for the whole OMS). `border-white/12`, `bg-white/4`,
+      // `border-cream/18`… are written 157 times, and none of these steps is in Tailwind's own scale (0, 5, 10,
+      // 15, 20, 25…): each class was missing, so an outline fell to the browser's near-white, and a pressed
+      // choice, the current page in the menu and a hover showed no fill. A new step a screen needs goes here.
+      opacity: { 3: "0.03", 4: "0.04", 6: "0.06", 8: "0.08", 12: "0.12", 14: "0.14", 18: "0.18", 22: "0.22" },
       borderRadius: {
         // Brand uses 12px for everything; pills are 999px (already in Tailwind as "full")
         brand: "12px",

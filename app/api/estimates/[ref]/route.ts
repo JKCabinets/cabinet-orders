@@ -3,14 +3,15 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, estimatesOnJobs, jobImport, jobTrail, loadContext, loadEstimate, pdfFileName, prepareDoc, readReplace, recordKindChange,
+  replaceEstimate, withImport,
 } from "@/lib/estimateServer";
-import { estimatePath, estimateRef, isBlankDoc, parseEstimateRef } from "@/lib/estimateDoc";
-import { arizonaToday, estimateTotals } from "@/lib/estimateMath";
+import { estimatePath, estimateRef, isBlankDoc, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
+import { arizonaToday, estimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
 import { shownStatusOf } from "@/lib/estimateStanding";
-import { acceptedOther } from "@/lib/estimateRevisions";
-import { SEND_COLUMNS, type SendRow } from "@/lib/estimateSend";
+import { acceptedOther, replacedDraft } from "@/lib/estimateRevisions";
+import { SEND_COLUMNS, notifyCanceled, type SendRow } from "@/lib/estimateSend";
 import { datedEvents, linkUntil, mergeTimeline, type EstimateEvent } from "@/lib/estimateTimeline";
 
 /**
@@ -24,8 +25,8 @@ import { datedEvents, linkUntil, mergeTimeline, type EstimateEvent } from "@/lib
  *        version 4 (an older draft upgraded, nothing lost -- `stored_v` the version
  *        it is kept in), its totals and its
  *        Before-sending checklist by the shared libraries, every revision with
- *        its status as shown (Viewed, Changes requested, Expired, Superseded --
- *        read, never stored), its trail, the settings and the booking it is
+ *        its status as shown (Viewed, Changes requested, Expired, Outdated,
+ *        Replaced -- read, never stored), its trail, the settings and the booking it is
  *        built against, the team (Prepared by), the caller's access, once sent
  *        its kept PDF -- and (1c) its emails and the customer's answers; (1d) each
  *        emailed link's state, the acceptance record, and the trail merged with
@@ -43,6 +44,10 @@ import { datedEvents, linkUntil, mergeTimeline, type EstimateEvent } from "@/lib
  *        { import: true, base_version, replace_customer? } the job's customer,
  *        rooms, finishes, booking and SKU lines are imported into the draft
  *        too (Link & import: §6.28 point 1), saved as one change.
+ *        ⚠ ONE CUSTOM QUOTE, ONE NUMBER (§6.43 point 5): a quote that has an
+ *        estimate is refused with it (409 job_has_estimate, `existing`), before
+ *        anything is saved; then { replace: { number, seen, reason? } } makes this
+ *        draft the NEXT REVISION of that number (`path` in the answer).
  * DELETE a draft (a Manager's): its measuring credit let go; the number never
  *        comes back.
  *
@@ -60,8 +65,19 @@ async function resolve(ctx: Ctx) {
   return parseEstimateRef(decodeURIComponent(ref));
 }
 const notFound = () => NextResponse.json({ error: "not_found", message: "That estimate is not there." }, { status: 404 });
-const gone = (e: { deleted_at: string | null; deleted_by_name: string | null }, number: number) =>
-  NextResponse.json({ error: "deleted", message: `${estimateRef(number)} was deleted by ${e.deleted_by_name ?? "someone"}.`, deleted_at: e.deleted_at }, { status: 410 });
+/** An estimate that is no more: what became of it -- another number's revision, a blank left untouched, or deleted. */
+async function gone(e: { deleted_at: string | null; deleted_by_name: string | null }, number: number): Promise<NextResponse> {
+  const { data } = await supabase.from("estimate_events").select("event, by_name, detail").eq("number", number).in("event", ["discarded", "moved"]).order("id", { ascending: false }).limit(1);
+  const last = data?.[0] as { event: string; by_name: string; detail: { into?: unknown; revision?: unknown } } | undefined;
+  if (last?.event === "moved") {
+    const into = Number(last.detail.into), revision = Number(last.detail.revision);
+    return NextResponse.json({ error: "moved", message: `${estimateRef(number)} is ${estimateRef(into, revision)} now: ${last.by_name || "someone"} made it that estimate's next revision, and its own number is not used again.`,
+      path: estimatePath(into, revision), ref: estimateRef(into, revision) }, { status: 410 });
+  }
+  // A blank New estimate its maker left untouched: said as such (§6.28 point 1).
+  if (last) return NextResponse.json({ error: "discarded", message: `${estimateRef(number)} was a blank new estimate, discarded when ${last.by_name || "its maker"} left it untouched. Its number is not used again.` }, { status: 410 });
+  return NextResponse.json({ error: "deleted", message: `${estimateRef(number)} was deleted by ${e.deleted_by_name ?? "someone"}.`, deleted_at: e.deleted_at }, { status: 410 });
+}
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   const auth = await requireEstimates();
@@ -73,14 +89,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const got = await loadEstimate(ref.number, ref.revision ?? "standing");
   if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
   if (!got) return notFound();
-  if (got.estimate.deleted_at) {
-    // A blank New estimate its maker left untouched: said as such (§6.28 point 1).
-    const d = await supabase.from("estimate_events").select("by_name").eq("number", ref.number).eq("event", "discarded").limit(1);
-    if (!d.error && d.data && d.data.length) {
-      return NextResponse.json({ error: "discarded", message: `${estimateRef(ref.number)} was a blank new estimate, discarded when ${d.data[0].by_name || "its maker"} left it untouched. Its number is not used again.` }, { status: 410 });
-    }
-    return gone(got.estimate, ref.number);
-  }
+  if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
   if (!got.rev) return notFound();
   const rev = got.rev;
   const context = await loadContext(rev.doc.measuring.booking_id);
@@ -108,7 +117,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   // ⚠ THE STATUS AS SHOWN (§6.33 point 7): read from the views, the answers, a later revision and the date.
   const lastIssued = Math.max(-1, ...got.revisions.filter((r) => r.status !== "draft").map((r) => r.revision));
   const shown = (r: { revision: number; status: string }, validUntil: string | null) => shownStatusOf({ status: r.status, valid_until: validUntil,
-    viewed: signals.viewed.has(`${ref.number}:${r.revision}`), changes: signals.changes.has(`${ref.number}:${r.revision}`), later: r.revision < lastIssued }, today);
+    viewed: signals.viewed.has(`${ref.number}:${r.revision}`), changes: signals.changes.has(`${ref.number}:${r.revision}`), later: r.revision < lastIssued,
+    replaced: replacedDraft(r, got.revisions) }, today);
   return NextResponse.json({
     number: ref.number, ref: estimateRef(ref.number, rev.revision), path: estimatePath(ref.number, rev.revision), revision: rev.revision, latest_revision: latest,
     estimate: { job_id: got.estimate.job_id, job: job.data ? { id: job.data.id, name: job.data.name, stage: String(job.data.stage ?? "") } : null, booking_id: got.estimate.booking_id,
@@ -188,7 +198,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (limited) return limited;
   const ref = await resolve(ctx);
   if (!ref) return notFound();
-  let body: { job?: unknown; import?: unknown; base_version?: unknown; replace_customer?: unknown };
+  let body: { job?: unknown; import?: unknown; base_version?: unknown; replace_customer?: unknown; replace?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const job = body.job;
   if (job !== null && (typeof job !== "string" || !JOB_ID_RE.test(job))) return NextResponse.json({ error: "job (an id, or null) required" }, { status: 422 });
@@ -196,6 +206,43 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const { data: o, error } = await supabase.from("orders").select("id, type").eq("id", job).maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!o || o.type !== "custom") return NextResponse.json({ error: "no_job", message: "Estimates link to a custom job; that one is not." }, { status: 422 });
+  }
+
+  // ⚠ One custom quote, one number (§6.43 point 5): asked BEFORE anything is saved.
+  const ask = body.replace === undefined ? null : readReplace(body.replace);
+  if (body.replace !== undefined && (!ask || job === null)) return NextResponse.json({ error: "replace (number, seen) and a job required" }, { status: 422 });
+  if (job !== null && !ask) {
+    const there = await estimatesOnJobs([job], auth.me, ref.number);
+    if ("error" in there) return NextResponse.json({ error: there.error }, { status: 500 });
+    const existing = there.get(job);
+    if (existing) return databaseRefusal("job_has_estimate", { job, number: existing.number, existing });
+  }
+  if (ask && job !== null) {
+    if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) {
+      return NextResponse.json({ error: "base_version required" }, { status: 422 });
+    }
+    const got = await loadEstimate(ref.number, "newest");
+    if (got && "error" in got) return NextResponse.json({ error: got.error }, { status: 500 });
+    if (!got) return notFound();
+    if (got.estimate.deleted_at) return gone(got.estimate, ref.number);
+    if (!got.rev) return notFound();
+    let made: { doc: EstimateDoc; stored: StoredTotals } | null = null;
+    if (body.import === true) {
+      // The quote's rooms with it: the document the database is given, so all of it happens or none.
+      if (got.rev.status !== "draft") return databaseRefusal("replace_sent", { number: ref.number });
+      if (got.rev.version !== body.base_version) {
+        return databaseRefusal("conflict", { version: got.rev.version, saved_by_name: got.rev.saved_by_name, saved_at: got.rev.saved_at, doc: got.rev.doc });
+      }
+      const imp = await jobImport(job, arizonaToday());
+      if (imp instanceof NextResponse) return imp;
+      const ready = await prepareDoc(withImport(got.rev.doc, imp, body.replace_customer === true), got.rev.doc, auth.me, ref.number);
+      if (ready instanceof NextResponse) return ready;
+      made = { doc: ready.doc, stored: ready.stored };
+    }
+    const r = await replaceEstimate(ask, job, auth.me, { number: ref.number, base_version: body.base_version }, made);
+    if (r instanceof NextResponse) return r;
+    if (r.canceled !== null) await notifyCanceled({ number: r.number, revision: r.canceled, by: auth.me.name, reason: ask.reason, next: "copy" });
+    return NextResponse.json({ ok: true, replaced: true, number: r.number, revision: r.revision, ref: estimateRef(r.number, r.revision), path: estimatePath(r.number, r.revision), job_id: job });
   }
 
   // Link & import: the job's details into the draft first, as one save.
@@ -236,7 +283,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const { data, error } = await supabase.rpc("estimate_link", { p_number: ref.number, p_job: job, p_by: auth.me.id, p_by_name: auth.me.name });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const r = data as { ok: boolean; changed?: boolean; reason?: string } & Record<string, unknown>;
-  if (!r.ok) return databaseRefusal(r.reason ?? "refused", r);
+  if (!r.ok) {
+    // Someone linked another to the quote in between: that one, for the page to ask about.
+    const there = r.reason === "job_has_estimate" && job ? await estimatesOnJobs([job], auth.me, ref.number) : null;
+    return databaseRefusal(r.reason ?? "refused", { ...r, ...(there && !("error" in there) ? { existing: there.get(job!) ?? null } : {}) });
+  }
   if (r.changed && job) await jobTrail(job, `Estimate ${estimateRef(ref.number)} linked by ${auth.me.name}`);
   return NextResponse.json({ ok: true, changed: !!r.changed, job_id: job, ...saved });
 }

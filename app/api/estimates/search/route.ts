@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
-import { emailKey, ilikeExact, phoneKey } from "@/lib/estimateServer";
-import { jobCustomer, jobRooms } from "@/lib/estimateDoc";
+import { emailKey, estimatesOnJobs, ilikeExact, phoneKey } from "@/lib/estimateServer";
+import { jobCustomer, jobRooms, parseEstimateRef } from "@/lib/estimateDoc";
 import { arizonaDateOf } from "@/lib/estimateMath";
 import { readCustomSpecs } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
@@ -17,7 +17,9 @@ import { readQuoteSubmission } from "@/lib/quoteSubmission";
  *              bookings, earlier estimates -- ONE entry per email, else phone,
  *              else name, with the latest details and where they were found;
  *   jobs       custom jobs (QUO-..., CST-...) by number, name, email or phone,
- *              with the address and the rooms they would bring.
+ *              with the address and the rooms they would bring -- and the
+ *              estimate each has already (§6.43 point 5), but `except`, the one
+ *              being linked.
  *
  * Read-only. At least two characters; at most eight customers and six jobs.
  */
@@ -103,8 +105,13 @@ export async function GET(req: NextRequest) {
     cur.name ||= f.name.trim(); cur.email ||= f.email.trim(); cur.phone ||= f.phone.trim(); cur.address ||= f.address.trim();
     if (!cur.sources.includes(f.source)) cur.sources.push(f.source);
   }
+  const few = jobs.sort((a, b) => (a.created_on < b.created_on ? 1 : -1)).slice(0, 6);
+  // The estimate each quote has already, but for the one being linked: asked about, never a second number.
+  const own = parseEstimateRef(req.nextUrl.searchParams.get("except") ?? "")?.number ?? null;
+  const there = await estimatesOnJobs(few.map((j) => j.id), auth.me, own);
+  if ("error" in there) return fail(there.error);
   return NextResponse.json({
     customers: [...byKey.values()].slice(0, 8),
-    jobs: jobs.sort((a, b) => (a.created_on < b.created_on ? 1 : -1)).slice(0, 6),
+    jobs: few.map((j) => ({ ...j, existing: there.get(j.id) ?? null })),
   });
 }

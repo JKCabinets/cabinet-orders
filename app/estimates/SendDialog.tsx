@@ -17,6 +17,8 @@
  *     amount. The PDF is made and kept; the customer has it on their page.
  *   - Sending: a draft is frozen and its PDF kept, exactly as Mark as sent; then
  *     Help Scout is asked. Not emailed: the estimate says so with Retry.
+ *   - ⚠ Send is never greyed for something missing (§6.43 point 3): pressed, it says
+ *     what.
  */
 import { useEffect, useState } from "react";
 import { AlertTriangle, ExternalLink, FileText, Send } from "lucide-react";
@@ -72,10 +74,12 @@ export function SendDialog({ refText, path, onClose, onDone }: { refText: string
   const badCc = ccList.some((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) || ccList.length > 10;
   const badTo = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim());
   const badSubject = !!rv && !rv.subject_fixed && (!subject.trim() || !subject.includes(rv.ref) || subject.length > 200);
-  const blocked = !rv || !!rv.held || badTo || badCc || badSubject || user === null;
+  /** What is still missing, in words; null when it can go. */
+  const missing = !rv ? "It is still getting ready." : rv.held ? `Not ready to send: ${rv.held}` : badTo ? "Add the customer's email address in To." : badCc ? "Cc takes up to 10 email addresses, separated by commas."
+    : badSubject ? `Keep ${rv.ref} in the subject.` : user === null ? "Choose the Help Scout user it is from." : null;
 
   const send = async () => {
-    if (!rv || blocked) return;
+    if (!rv || missing) { setError(missing); return; }
     setBusy(true); setError(null);
     try {
       const res = await fetch(`/api/estimates/${encodeURIComponent(rv.path)}/send`, {
@@ -94,15 +98,15 @@ export function SendDialog({ refText, path, onClose, onDone }: { refText: string
   return (
     <Modal title={rv && !rv.draft ? "Send again" : "Send estimate"} kicker={refText} onClose={close} wide footer={
       <>
+        {error && rv && <span className="flex-1 min-w-[220px] text-[13px]" style={{ color: "#e89090" }} role="alert" data-send-error>{error}</span>}
         <button type="button" className={PILL} onClick={close}>{refused ? "Close" : "Cancel"}</button>
-        <button type="button" className={PILL_MAIN} disabled={blocked || busy} onClick={() => void send()} data-action="send"
-          title={rv?.held ?? (user === null ? "Choose who it is from" : undefined)}>
+        <button type="button" className={PILL_MAIN} disabled={!rv || busy} onClick={() => void send()} data-action="send">
           <Send className="w-3.5 h-3.5" />{busy ? "Sending…" : rv && !rv.draft ? "Send again" : "Send estimate"}
         </button>
       </>
     }>
       {!rv && !error && <p className="text-[13px] text-cream/65">Getting it ready…</p>}
-      {error && <p className="text-[13px] mb-3" style={{ color: "#e89090" }} role="alert" data-send-error>{error}</p>}
+      {error && !rv && <p className="text-[13px] mb-3" style={{ color: "#e89090" }} role="alert" data-send-error>{error}</p>}
       {rv && (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-5" data-send-review>
           <div className="flex flex-col gap-3 min-w-0">

@@ -26,14 +26,15 @@ import { shopifyGraphql } from "@/lib/shopify";
 import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
-  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, docVersion, estimateRef, filledLines, storedDoc, importFromJob,
+  readDoc, settle, managerChanges, newCatalogueSources, newlyAppliesCredit, priceFromCatalogue, docVersion, estimatePath, estimateRef, filledLines, storedDoc, importFromJob,
   type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
   type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
 import { addDays, arizonaDateOf, arizonaToday, estimateTotals, longDate, storedTotals, type EstimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { kindIsCurrent, lookUpCustomerKind } from "@/lib/estimateShopify";
 import type { EstimatesMe } from "@/lib/estimateAccess";
-import { deciderName, holdText, standingRevision } from "@/lib/estimateRevisions";
+import { deciderName, draftOver, holdText, revisionLine, seenOf, standingRevision, type ExistingEstimate } from "@/lib/estimateRevisions";
+import { jobChip, shownStatusOf, type EstimateStanding } from "@/lib/estimateStanding";
 
 export const NO_MEASURE_CREDIT_TAG = "no-measure-credit";
 
@@ -164,6 +165,92 @@ export async function customerSignals(numbers: number[] | null): Promise<{ viewe
     if (!data || data.length < 1000) break;
   }
   return { viewed, changes };
+}
+
+// ── The estimate a custom quote has already (§6.43 point 5) ────────────────
+/**
+ * ⚠ ONE CUSTOM QUOTE, ONE ESTIMATE NUMBER: what each of these quotes has, for the
+ * Replace window -- the estimate its chip shows (jobChip), else its newest archived
+ * one; a quote with none is not in the map. `except`: the estimate being linked. `me`:
+ * whose own open draft is not someone else's.
+ */
+export async function estimatesOnJobs(jobIds: string[], me: { id: string }, except: number | null = null): Promise<Map<string, ExistingEstimate> | { error: string }> {
+  const out = new Map<string, ExistingEstimate>();
+  const ids = Array.from(new Set(jobIds)).filter((j) => JOB_ID_RE.test(j));
+  if (ids.length === 0) return out;
+  const es = await supabase.from("estimates").select("number, job_id, archived_at").in("job_id", ids).is("deleted_at", null);
+  if (es.error) return { error: es.error.message };
+  const list = ((es.data ?? []) as { number: number; job_id: string; archived_at: string | null }[]).map((e) => ({ ...e, number: Number(e.number) })).filter((e) => e.number !== except);
+  const numbers = list.map((e) => e.number);
+  if (numbers.length === 0) return out;
+  const [revs, sends, signals] = await Promise.all([
+    supabase.from("estimate_revisions").select("number, revision, status, version, total_cents, valid_until, saved_at, saved_by_name, sent_at, decided_at, decided_by, decided_by_name, canceled_at, canceled_by_name, lease_holder, lease_holder_name, lease_until")
+      .in("number", numbers).order("number", { ascending: true }).order("revision", { ascending: true }),
+    supabase.from("estimate_sends").select("number, revision, to_email, sent_at").in("number", numbers).eq("state", "sent").order("id", { ascending: true }),
+    customerSignals(numbers),
+  ]);
+  if (revs.error || sends.error) return { error: (revs.error ?? sends.error)!.message };
+  if ("error" in signals) return signals;
+  type R = { number: number; revision: number; status: string; version: number; total_cents: number; valid_until: string | null; saved_at: string; saved_by_name: string | null;
+    sent_at: string | null; decided_at: string | null; decided_by: string | null; decided_by_name: string | null; canceled_at: string | null; canceled_by_name: string | null;
+    lease_holder: string | null; lease_holder_name: string | null; lease_until: string | null };
+  const emailed = new Map((sends.data ?? []).map((x) => [`${x.number}:${x.revision}`, { to: String(x.to_email), at: String(x.sent_at) }]));
+  const today = arizonaToday(), now = Date.now();
+  for (const job of ids) {
+    const mine = list.filter((e) => e.job_id === job).map((e) => ({ ...e, revisions: ((revs.data ?? []) as R[]).filter((r) => Number(r.number) === e.number) })).filter((e) => e.revisions.length > 0);
+    const signal = (n: number, r: R) => ({ viewed: signals.viewed.has(`${n}:${r.revision}`), changes: signals.changes.has(`${n}:${r.revision}`) });
+    const chip = jobChip(mine.filter((e) => !e.archived_at).map((e): EstimateStanding => {
+      const s = standingRevision(e.revisions)!, g = signal(e.number, s);
+      return { number: e.number, revision: s.revision, status: s.status === "sent" ? (g.changes ? "changes_requested" : g.viewed ? "viewed" : "sent") : s.status as EstimateStanding["status"],
+        valid_until: s.valid_until, sent_at: s.sent_at, decided_at: s.canceled_at ?? s.decided_at };
+    }), today);
+    const e = chip ? mine.find((x) => x.number === chip.number) : [...mine].sort((a, b) => b.number - a.number)[0];
+    if (!e) continue;
+    const s = standingRevision(e.revisions)!, d = draftOver(e.revisions), newest = e.revisions[e.revisions.length - 1];
+    const line = (r: R) => revisionLine({ ...r, viewed_at: signals.viewed.get(`${e.number}:${r.revision}`) ?? null, online: acceptedOnline(r) }, emailed.get(`${e.number}:${r.revision}`) ?? null, today);
+    out.set(job, { number: e.number, job, ref: estimateRef(e.number, s.revision), path: estimatePath(e.number, s.revision),
+      status: shownStatusOf({ status: s.status, valid_until: s.valid_until, ...signal(e.number, s) }, today), total_cents: Number(s.total_cents), line: line(s),
+      accepted: e.revisions.some((r) => r.status === "approved"), archived: !!e.archived_at,
+      draft: d ? { ref: estimateRef(e.number, d.revision), path: estimatePath(e.number, d.revision), total_cents: Number(d.total_cents), line: line(d) } : null,
+      next: newest.revision + 1, seen: seenOf(e.revisions, !!e.archived_at),
+      held: newest.lease_holder && newest.lease_holder !== me.id && newest.lease_until && new Date(newest.lease_until).getTime() > now ? newest.lease_holder_name ?? "Someone else" : null });
+  }
+  return out;
+}
+
+/** What the page asks: this estimate, as it was shown -- and why, when it is accepted. */
+export type ReplaceAsk = { number: number; seen: string; reason: string };
+/** Read from a request; null when it is not one. */
+export function readReplace(v: unknown): ReplaceAsk | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.number !== "number" || !Number.isInteger(r.number) || r.number < 1 || typeof r.seen !== "string" || r.seen.length > 4000) return null;
+  return { number: r.number, seen: r.seen, reason: typeof r.reason === "string" ? r.reason.trim().replace(/\s+/g, " ") : "" };
+}
+
+/**
+ * ⚠ REPLACE (§6.43 point 5): the draft `from` -- or a new document, made of the quote's
+ * rooms -- becomes the next revision of the quote's number, in one step of the
+ * database (estimate_replace), and both trails and the quote's say so. Refused, the
+ * answer carries the quote's estimate as it is NOW, for the page to show again.
+ */
+export async function replaceEstimate(ask: ReplaceAsk, job: string, me: EstimatesMe, from: { number: number; base_version: number } | null, made: { doc: EstimateDoc; stored: StoredTotals } | null):
+    Promise<{ ok: true; number: number; revision: number; canceled: number | null; replaced: number } | NextResponse> {
+  const { data, error } = await supabase.rpc("estimate_replace", { p_from: from?.number ?? null, p_base_version: from?.base_version ?? null, p_doc: made?.doc ?? null, p_totals: made?.stored ?? null,
+    p_into: ask.number, p_seen: ask.seen, p_job: job, p_reason: ask.reason || null, p_by: me.id, p_by_name: me.name });
+  if (error) return fail(500, "not_replaced", `Nothing was replaced: ${error.message}. Try again.`);
+  const r = data as { ok: boolean; reason?: string; number?: number; revision?: number; replaced?: number; canceled?: number | null } & Record<string, unknown>;
+  if (!r.ok) {
+    if (r.reason === "replace_changed" || r.reason === "replace_held" || r.reason === "cancel_reason") {
+      const now = await estimatesOnJobs([job], me, from?.number ?? null);
+      return databaseRefusal(r.reason, { ...r, existing: "error" in now ? null : now.get(job) ?? null });
+    }
+    return databaseRefusal(r.reason ?? "refused", r);
+  }
+  const ref = estimateRef(r.number!, r.revision!), canceled = r.canceled ?? null;
+  if (canceled !== null) await jobTrail(job, `Estimate ${estimateRef(r.number!, canceled)} canceled by ${me.name}: ${ask.reason}`);
+  await jobTrail(job, `Estimate ${ref} made by ${me.name}${from ? ` from ${estimateRef(from.number)}` : ""}, replacing ${estimateRef(r.number!, r.replaced!)}`);
+  return { ok: true, number: r.number!, revision: r.revision!, canceled, replaced: r.replaced! };
 }
 
 // ── The measuring credit ───────────────────────────────────────────────────
@@ -366,12 +453,19 @@ export function databaseRefusal(reason: string, extra: Record<string, unknown> =
       `${deciderName(extra.accepted_by as string | null) || "The customer"} accepted it online, which is never undone. Cancel the estimate if the project needs a new one.`, extra);
     case "accepted_final": return fail(409, "accepted_final", "It is accepted, so it is not marked declined. Cancel the estimate if the project needs a new one.", extra);
     case "canceled": return fail(409, "canceled", `${estimateRef(Number(extra.number), Number(extra.revision ?? 0))} is canceled, so nothing about it changes.`, extra);
-    case "cancel_reason": return fail(422, "cancel_reason", "Say why it is canceled, in at most 500 characters. The customer never sees it.");
+    case "cancel_reason": return fail(422, "cancel_reason", "Say why it is canceled, in at most 500 characters. The customer never sees it.", extra);
     case "no_access": return fail(403, "no_access", "You do not have access to Estimates. An admin can give it on the Team page.");
     case "not_emailed": return fail(409, "not_emailed", "That email has not been sent yet, so it has no link to revoke.");
     case "old_document": return fail(409, "old_document", "This draft was last saved before an update. Open it, wait for Saved, then send it.");
     case "accepted_linked": return fail(409, "accepted_linked",
       `${estimateRef(Number(extra.number), acceptedIn(extra))} is accepted, so it stays with its custom quote ${String(extra.job ?? "")}.`, extra);
+    // One number for each custom quote (§6.43 point 5).
+    case "job_has_estimate": return fail(409, "job_has_estimate", `Custom quote ${String(extra.job ?? "")} has an estimate already, ${estimateRef(Number(extra.number))}: replace it, or go back.`, extra);
+    case "replaced": return fail(409, "replaced", `${estimateRef(Number(extra.number), Number(extra.by))} replaced this draft, so it cannot change. Open that one.`, extra);
+    case "replace_changed": return fail(409, "replace_changed", "The quote's estimate changed after this was opened, so nothing was replaced. Look again.", extra);
+    case "replace_held": return fail(409, "replace_held", `${extra.holder_name ?? "Someone else"} has ${estimateRef(Number(extra.number), Number(extra.revision ?? 0))} open, so nothing was replaced. Ask them to close it, then try again.`, extra);
+    case "replace_sent": return fail(409, "replace_sent", `${estimateRef(Number(extra.number))} was sent already, so it keeps its number. Duplicate it, and link the copy.`, extra);
+    case "moved": return fail(409, "moved", `${estimateRef(Number(extra.number))} is ${estimateRef(Number(extra.into), Number(extra.revision ?? 0))} now.`, { ...extra, path: estimatePath(Number(extra.into), Number(extra.revision ?? 0)) });
     case "draft_exists": return fail(409, "draft_exists", `Revision ${String(extra.revision ?? "")} is already a draft: open that one.`, extra);
     case "too_many": return fail(409, "too_many", "An estimate has at most 99 revisions.");
     case "not_blank": return fail(409, "not_blank", "This estimate is not an untouched blank, so it is kept.");

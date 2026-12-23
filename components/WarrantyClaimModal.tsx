@@ -5,6 +5,7 @@ import { X, Search, Check, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { displayOrderNumber, TYPE_LIST_LABEL, type Order, type SkuItem } from "@/lib/data";
 import { orderDate } from "@/lib/dates";
+import { PILL_MAIN_SMALL } from "./pill";
 
 /**
  * Logging a warranty claim.
@@ -703,7 +704,7 @@ export function WarrantyClaimModal({ onClose, submission, onDone }: Props) {
           </div>
           <div className="flex items-center gap-2.5">
             {/* ⚠ PILLS (2026-10-20, item 29): the order modal's Close and its
-                terracotta Save, verbatim -- the 2026-10-07 rule. */}
+                green Save (components/pill) -- the 2026-10-07 rule. */}
             <button onClick={close} disabled={saving}
               className="px-3 py-1.5 rounded-full text-[10px] uppercase tracking-wider font-medium transition-all bg-white/6 border border-cream/15 text-cream/75 hover:bg-white/10 hover:text-cream disabled:opacity-40 disabled:cursor-not-allowed">
               Cancel
@@ -711,7 +712,7 @@ export function WarrantyClaimModal({ onClose, submission, onDone }: Props) {
             <button
               onClick={handleCreate}
               disabled={!canSave}
-              className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-full transition-all bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 disabled:opacity-40 disabled:cursor-not-allowed"
+              className={PILL_MAIN_SMALL}
             >
               {saving ? "Creating" : "Create claim"}
             </button>

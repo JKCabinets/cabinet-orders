@@ -273,7 +273,7 @@ export default function AdminTeamPage() {
                       showToast(res.ok ? `${member.name} reactivated` : res.error ?? "Could not reactivate",
                         { kind: res.ok ? "success" : "error" });
                     }} className="text-[11px] text-[rgba(232,227,218,0.50)] hover:text-[#e8e3da] transition-colors">Reactivate</button>
-                    <button onClick={() => setRetiring(member)} className="text-[11px] text-red-400/60 hover:text-red-400 transition-colors ml-2">Delete</button>
+                    <button onClick={() => setRetiring(member)} className="text-[11px] text-[#f0b496]/80 hover:text-[#f0b496] transition-colors ml-2">Delete</button>
                   </div>
                 </div>
               ))}
@@ -348,7 +348,7 @@ function MemberRow({ member, onEdit, onChangePassword, onProfile, onRequestActio
             <button onClick={onDeactivate} className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-900/30 text-amber-400 hover:bg-amber-900/50 transition-colors">
               <UserX className="w-3 h-3" /> Deactivate
             </button>
-            <button onClick={onDelete} className="flex items-center gap-1 px-2 py-1 rounded-md bg-red-900/30 text-red-400 hover:bg-red-900/50 transition-colors">
+            <button onClick={onDelete} className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#e08a62]/20 text-[#f0b496] hover:bg-[#e08a62]/35 transition-colors">
               <Trash2 className="w-3 h-3" /> Delete
             </button>
             <button onClick={onCancelAction} className="text-[rgba(232,227,218,0.50)] hover:text-[#e8e3da] transition-colors">

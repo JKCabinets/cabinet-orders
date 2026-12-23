@@ -36,6 +36,7 @@ import {
   createFileGroup, renameFileGroup, deleteFileGroup, moveAttachment, followsRoom,
   type Attachment, type FileGroup,
 } from "@/lib/attachments";
+import { PILL_SMALL, PILL_STOP_SMALL } from "./pill";
 
 interface AttachmentsPanelProps {
   orderId: string;
@@ -218,8 +219,8 @@ export function AttachmentsPanel({ orderId, orderType, readOnly = false, focusGr
                           ) : confirmDeleteId === a.id ? (
                             <>
                               {a.kind === "acknowledgment" && <AckInUseNote orderId={orderId} attachmentId={a.id} />}
-                              <button onClick={() => void handleDelete(a)} className="text-[10px] text-red-400 hover:text-red-300 px-1.5 py-0.5 rounded border border-red-900/50">Delete</button>
-                              <button onClick={() => setConfirmDeleteId(null)} className="text-[10px] text-[rgba(232,227,218,0.50)] hover:text-[#e8e3da] px-1.5 py-0.5 rounded border border-white/10">Cancel</button>
+                              <button onClick={() => void handleDelete(a)} className={PILL_STOP_SMALL}>Delete</button>
+                              <button onClick={() => setConfirmDeleteId(null)} className={PILL_SMALL}>Keep it</button>
                             </>
                           ) : (
                             <>
@@ -378,10 +379,10 @@ export function AttachmentsPanel({ orderId, orderType, readOnly = false, focusGr
                       </p>
                     )}
                     <div className="flex gap-2 mt-2">
-                      <button onClick={() => void handleDeleteGroup(g)} className="text-[10px] text-red-300 hover:text-red-200 px-2 py-0.5 rounded border border-red-900/60">
+                      <button onClick={() => void handleDeleteGroup(g)} className={PILL_STOP_SMALL}>
                         Delete group{inIt.length > 0 ? " and files" : ""}
                       </button>
-                      <button onClick={() => setConfirmGroupId(null)} className="text-[10px] text-cream/60 hover:text-cream px-2 py-0.5 rounded border border-white/15">Cancel</button>
+                      <button onClick={() => setConfirmGroupId(null)} className={PILL_SMALL}>Keep it</button>
                     </div>
                   </div>
                 )}

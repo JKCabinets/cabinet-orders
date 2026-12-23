@@ -17,6 +17,7 @@ import { Search, CheckSquare, X, CalendarDays, Plus } from "lucide-react";
 import { arizonaToday } from "@/lib/dates";
 import { CHIP, ESTIMATE_FILTERS, passesEstimateFilter, type EstimateFilter } from "@/lib/estimateStanding";
 import { useEstimatesAccess } from "@/lib/useEstimatesAccess";
+import { PILL_MAIN } from "./pill";
 
 /**
  * The hub for a Shopify order type — cabinets, hardware, samples.
@@ -198,7 +199,7 @@ export function OrdersHubClient({
             {createLabel && (
               <button
                 onClick={() => setShowNewForm(true)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] uppercase tracking-wider bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 transition-all"
+                className={PILL_MAIN}
               >
                 <Plus className="w-3.5 h-3.5" />
                 {createLabel}

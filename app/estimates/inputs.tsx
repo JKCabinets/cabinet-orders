@@ -61,12 +61,13 @@ export function QtyInput({ value, onChange, ...rest }: Common & { value: number;
 }
 
 /** ⚠ The percent shown WITH its sign, typed with or without it (§6.28 point 4: "5%, 10%, 7.5%"). */
-const showPercent = (bp: number) => `${Number((bp / 100).toFixed(2))}%`;
-/** A percent to two places, as basis points. */
-export function PercentInput({ value, onChange, max = 10000, ...rest }: Common & { value: number; onChange: (bp: number) => void; max?: number }) {
+const showPercent = (bp: number | null) => (bp === null ? "" : `${Number((bp / 100).toFixed(2))}%`);
+/** A percent to two places, as basis points. `blank` allows no value (null), as MoneyInput's. */
+export function PercentInput({ value, onChange, max = 10000, blank = false, ...rest }: Common & { value: number | null; max?: number }
+    & ({ blank: true; onChange: (bp: number | null) => void } | { blank?: false; onChange: (bp: number) => void })) {
   const { text, setText, focused } = useTyped(value, showPercent);
   const p = parsePercent(text);
-  const bad = p === null || p > max;
+  const bad = blank && text.trim() === "" ? false : p === null || p > max;
   return (
     <input {...rest} inputMode="decimal" value={text} className={`${BASE} text-right ${rest.className ?? ""}`}
       style={bad ? { borderColor: "rgba(232,144,144,0.7)" } : undefined}
@@ -74,6 +75,7 @@ export function PercentInput({ value, onChange, max = 10000, ...rest }: Common &
       onBlur={() => { focused.current = false; setText(showPercent(value)); }}
       onChange={(e) => {
         setText(e.target.value);
+        if (blank && e.target.value.trim() === "") { (onChange as (bp: number | null) => void)(null); return; }
         const v = parsePercent(e.target.value);
         if (v !== null && v <= max) onChange(v);
       }} />

@@ -16,6 +16,7 @@ import { OrderModal } from "@/components/OrderModal";
 import { CheckFailedLine } from "@/components/NextActionPanel";
 import { NewOrderModal } from "@/components/NewOrderModal";
 import { AvatarWithProfile } from "@/components/AvatarWithProfile";
+import { PILL_MAIN } from "@/components/pill";
 import {
   Plus, Search, ChevronRight, PackageX, AlertTriangle, UserX, Ban, Clock,
   CheckCircle2, Boxes, Wrench, Package, FileText, ShieldCheck,
@@ -381,7 +382,7 @@ export function DashboardClient() {
             </Link>
             <button
               onClick={() => setShowNewForm(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] uppercase tracking-wider bg-terracotta/20 border border-terracotta/45 text-terracotta hover:bg-terracotta/30 transition-all"
+              className={PILL_MAIN}
             >
               <Plus className="w-3.5 h-3.5" />
               New custom job

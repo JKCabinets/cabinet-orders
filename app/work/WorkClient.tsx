@@ -431,7 +431,7 @@ export function WorkClient({
                           style={
                             mine
                               ? { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.18)", color: "rgba(232,227,218,0.65)" }
-                              : { background: "rgba(184,130,106,0.20)", border: "0.5px solid rgba(184,130,106,0.55)", color: "#d9a888" }
+                              : { background: "rgba(134,200,115,0.14)", border: "0.5px solid rgba(134,200,115,0.55)", color: "#b5dfa6" }
                           }
                         >
                           {busyKey === e.key

@@ -48,9 +48,10 @@ const securityHeaders = [
       // unsafe-inline kept for framework scripts; unsafe-eval REMOVED.
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      // cdn.shopify.com (2026-12-19, item 18 part 1c): the estimate email's logo
-      // and photo, shown in Send's review as the customer will see them.
-      "img-src 'self' data: blob: https://*.supabase.co https://cdn.shopify.com",
+      // The customer host (2026-12-22, item 18 part 1d; §6.43 point 7): the estimate
+      // email's logo and photo, shown in Send's review as the customer will see them.
+      // (They were on cdn.shopify.com, which nothing else here loads from.)
+      "img-src 'self' data: blob: https://*.supabase.co https://estimates.jkcabinets2you.com",
       "font-src 'self'",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.upstash.io",
       "object-src 'none'",
@@ -113,6 +114,14 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
           { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+      // The estimate email's two pictures (lib/customerHost), kept a week by whoever loads them.
+      {
+        source: "/mail/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800" },
+          { key: "X-Robots-Tag", value: "noindex" },
         ],
       },
       {

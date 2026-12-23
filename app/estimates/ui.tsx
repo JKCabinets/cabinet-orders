@@ -127,18 +127,25 @@ const PANEL: CSSProperties = {
   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10), 0 24px 60px rgba(0,0,0,0.55)",
 };
 
+/** The dialogs open now, the topmost last: Escape closes only that one -- never the order it is drawn over (2026-12-22). */
+const openDialogs: symbol[] = [];
 /** `wide` (1c): the Send review -- the email beside its details, scrolling within the screen. */
 export function Modal({ title, kicker, onClose, children, footer, wide = false }: { title: string; kicker?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+    const me = Symbol("dialog");
+    openDialogs.push(me);
+    // Heard before the page's own (the order window closes on Escape too), and kept from it.
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && openDialogs[openDialogs.length - 1] === me) { e.stopImmediatePropagation(); close.current(); } };
+    window.addEventListener("keydown", esc, true);
+    return () => { window.removeEventListener("keydown", esc, true); openDialogs.splice(openDialogs.indexOf(me), 1); };
+  }, []);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={OVERLAY} role="dialog" aria-modal="true" aria-label={title}
       data-estimate-dialog={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`rounded-panel w-full ${wide ? "max-w-[1100px] max-h-[92vh] overflow-y-auto" : "max-w-[600px]"} px-6 py-5`} style={PANEL} data-dialog-panel>
+      <div className={`rounded-panel w-full ${wide ? "max-w-[1100px] max-h-[92vh] overflow-y-auto" : "max-w-[600px] max-h-[92vh] overflow-y-auto"} px-6 py-5`} style={PANEL} data-dialog-panel>
         <div className="flex items-start justify-between mb-4">
           <div>
             {kicker && <p className={`${KICKER} mb-1`}>{kicker}</p>}
@@ -147,7 +154,7 @@ export function Modal({ title, kicker, onClose, children, footer, wide = false }
           <button type="button" aria-label="Close" onClick={onClose} className="text-cream/60 hover:text-cream"><X className="w-5 h-5" /></button>
         </div>
         {children}
-        {footer && <div className="flex justify-end gap-2 border-t border-white/10 pt-4 mt-4">{footer}</div>}
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4 mt-4">{footer}</div>}
       </div>
     </div>,
     document.body,

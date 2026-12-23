@@ -58,24 +58,36 @@
  *
  * ⚠ A DRAFT KEPT AT AN OLDER VERSION IS SAVED AGAIN when its editor opens it, so
  * what is sent is always this version's document (§6.38 point 6).
+ *
+ * ⚠ AN ACTION WAITS FOR THE SAVE UNDER WAY (2026-12-22, §6.43 point 4; Garrett: "took
+ * too attempts to actually create"). Every action first saves what is typed (`flush`);
+ * while the autosave was still asking Shopify, it answered "no" at once and the action
+ * stopped without a word. It waits, saves what is left, and what cannot go on says why.
+ *
+ * ⚠ SEND IS NEVER GREYED FOR SOMETHING MISSING (§6.43 point 3): pressed, it lists what,
+ * each opening its field -- or says why it cannot be sent at all.
+ *
+ * ⚠ ONE CUSTOM QUOTE, ONE NUMBER (§6.43 point 5): linking a quote that has an estimate
+ * makes this draft that estimate's next revision (CustomerCard asks). A draft with a
+ * later revision was REPLACED: kept, read only, never sent.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Archive, ArchiveRestore, Ban, Check, ChevronLeft, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
+  AlertTriangle, Archive, ArchiveRestore, Ban, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
   ThumbsDown, ThumbsUp, Trash2, Unlink,
 } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { EstimateStatus } from "@/components/EstimateStatus";
-import { PILL, PILL_MAIN, PILL_NEUTRAL, pillToggle } from "@/components/pill";
+import { PILL, PILL_MAIN, PILL_NEUTRAL, PILL_STOP, PILL_STOP_ASK, STOP_WORDS, pillToggle } from "@/components/pill";
 import { estimatePath, estimateRef, settle, unknownKind, type EstimateContext, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaDateOf, estimateTotals, longDate, money } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
 import { STATUS_LABEL } from "@/lib/estimateStanding";
-import { acceptedOther, deciderName, draftOver, draftWords, holdText, revisionName, standingRevision, standingWords, type RevisionFacts } from "@/lib/estimateRevisions";
+import { acceptedOther, deciderName, draftOver, draftWords, holdText, replacedDraft, revisionName, standingRevision, standingWords, type ExistingEstimate, type RevisionFacts } from "@/lib/estimateRevisions";
 import { SendDialog, type SendResult } from "./SendDialog";
-import { CustomerCard } from "./CustomerCard";
+import { CustomerCard, type LinkResult, type Replacing } from "./CustomerCard";
 import { CUSTOM_STAGES } from "@/lib/data";
 import { AcceptanceRecord, type AcceptAnswer } from "./AcceptanceRecord";
 import { CancelDialog } from "./CancelDialog";
@@ -117,11 +129,13 @@ type Loaded = {
 type Holder = { name: string; since: string | null; lost: boolean };
 type Conflict = { doc: EstimateDoc; version: number; saved_by_name: string | null; saved_at: string | null };
 type Mode = "editor" | "split" | "preview";
+/** Send, or Mark as sent, pressed before it can be: what is missing, or why it cannot. */
+type NotReady = { how: "send" | "mark"; why: string | null };
 
 export function EstimateBuilder({ refParam }: { refParam: string }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState<{ text: string; discarded: boolean } | null>(null);
+  const [loadError, setLoadError] = useState<{ text: string; discarded: boolean; moved: { ref: string; path: string } | null } | null>(null);
   const [doc, setDocState] = useState<EstimateDoc | null>(null);
   const [dirty, setDirtyState] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -143,14 +157,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [sending, setSending] = useState(false);
   const [undo, setUndo] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [revoking, setRevoking] = useState<SendInfo | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [notReady, setNotReady] = useState<NotReady | null>(null);
 
   const docRef = useRef<EstimateDoc | null>(null);
   const dirtyRef = useRef(false);
   const editedRef = useRef(false);
   const versionRef = useRef<number | null>(null);
-  const savingRef = useRef(false);
+  /** The save under way, and why the last one was not made (null: it was). */
+  const runningRef = useRef<Promise<boolean> | null>(null);
+  const saveWhyRef = useRef<string | null>(null);
   const leaseMineRef = useRef(false);
   const bookingsRef = useRef<CustomerBooking[] | null>(null);
   const loadedRef = useRef<Loaded | null>(null);
@@ -185,7 +203,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       const res = await fetch(`/api/estimates/${encodeURIComponent(target)}`, { cache: "no-store" });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body?.context) {
-        setLoadError({ text: body?.message ?? `The estimate could not be read (${res.status}).`, discarded: body?.error === "discarded" });
+        setLoadError({ text: body?.message ?? `The estimate could not be read (${res.status}).`, discarded: body?.error === "discarded",
+          moved: body?.error === "moved" && body.path ? { ref: String(body.ref), path: String(body.path) } : null });
         return null;
       }
       const l: Loaded = {
@@ -210,7 +229,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       setPdfVersion((v) => v + 1);
       return l;
     } catch {
-      setLoadError({ text: "The estimate could not be read. Check your connection and reload.", discarded: false });
+      setLoadError({ text: "The estimate could not be read. Check your connection and reload.", discarded: false, moved: null });
       return null;
     }
   }, [refParam]);
@@ -291,14 +310,20 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       if (cur?.measuring.apply_credit) edit((d) => { d.measuring.apply_credit = false; });
     }
     setNotice({ text, tone: "error" });
+    saveWhyRef.current = text;
+    // A later revision replaced it, made in another tab or by someone else: read only from here.
+    if (body?.error === "replaced" && loadedRef.current) {
+      const next = { ...loadedRef.current, latest: Math.max(loadedRef.current.latest, Number((body as { by?: unknown }).by ?? 0)) };
+      loadedRef.current = next; setLoaded(next); setLease("none");
+    }
   };
 
-  const save = useCallback(async (opts: { over?: number; recheck?: boolean } = {}): Promise<boolean> => {
+  const saveNow = async (opts: { over?: number; recheck?: boolean }): Promise<boolean> => {
     const l = loadedRef.current;
     const sent = docRef.current;
-    if (!l || !sent || savingRef.current) return false;
-    savingRef.current = true;
+    if (!l || !sent) return false;
     setSaving(true);
+    saveWhyRef.current = null;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         const res = await fetch(`/api/estimates/${l.path}`, { method: "PUT", headers: { "Content-Type": "application/json" },
@@ -313,11 +338,13 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         }
         if (res.status === 409 && body?.error === "conflict") {
           setConflict({ doc: body.doc, version: body.version, saved_by_name: body.saved_by_name ?? null, saved_at: body.saved_at ?? null });
+          saveWhyRef.current = `${body.saved_by_name ?? "Someone"} saved this after you opened it. Choose whose to keep, at the top.`;
           return false;
         }
         if (res.status === 409 && body?.error === "lease") {
           if (!body.live && attempt === 0 && await takeLease(l.path)) continue;   // our own lapsed: take it again, once
           setLease({ name: body.holder_name ?? "Someone else", since: body.since ?? null, lost: true });
+          saveWhyRef.current = `${body.holder_name ?? "Someone else"} is editing this now, so your last changes are not saved.`;
           return false;
         }
         refusal(body, res.status);
@@ -326,11 +353,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       return false;
     } catch {
       setNotice({ text: "Not saved: the connection failed. It will try again at your next change.", tone: "error" });
+      saveWhyRef.current = "Not saved: the connection failed. Try again.";
       return false;
     } finally {
-      savingRef.current = false;
       setSaving(false);
     }
+  };
+  /** One save at a time: asked while one is under way, it waits its turn. */
+  const save = useCallback((opts: { over?: number; recheck?: boolean } = {}): Promise<boolean> => {
+    const before = runningRef.current;
+    const p: Promise<boolean> = (async () => { if (before) await before; return saveNow(opts); })().finally(() => { if (runningRef.current === p) runningRef.current = null; });
+    runningRef.current = p;
+    return p;
   }, [takeLease]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -339,8 +373,21 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     return () => clearTimeout(t);
   }, [doc, dirty, readOnly, saving, save]);
 
-  /** Everything typed saved first (an action works on the saved estimate). */
-  const flush = async (): Promise<boolean> => (dirtyRef.current ? save() : true);
+  /**
+   * ⚠ EVERYTHING TYPED SAVED FIRST (an action works on the saved estimate): the save
+   * under way waited for, then what is left saved -- typed while it ran, or refused
+   * once. Null when all of it is; else why not, for the action to say.
+   */
+  const flush = async (): Promise<string | null> => {
+    if (runningRef.current) await runningRef.current;
+    for (let i = 0; i < 3 && dirtyRef.current; i++) if (!(await save())) return saveWhyRef.current ?? "Your last changes could not be saved. Try again.";
+    return dirtyRef.current ? "You are still typing. Try again in a moment." : null;
+  };
+  /** An action that could not go on: said at the top, where the page is brought to. */
+  const say = (text: string, tone: "error" | "info" = "error") => {
+    setNotice({ text, tone });
+    if (tone === "error") setTimeout(() => document.querySelector('[data-banner="notice"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
 
   // The lease, renewed while the page is open; lost, said plainly.
   useEffect(() => {
@@ -388,9 +435,11 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   }, []);
 
   // ── Actions ──────────────────────────────────────────────────────────────
-  const post = async (path: string, body: unknown, method = "POST") => {
-    const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return { res, body: await res.json().catch(() => null) };
+  const post = async (path: string, body: unknown, method = "POST"): Promise<{ res: { ok: boolean; status: number }; body: any }> => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    try {
+      const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return { res, body: await res.json().catch(() => null) };
+    } catch { return { res: { ok: false, status: 0 }, body: { error: "network", message: "The connection failed, so this may not have been done. Reload to see, then try again." } }; }
   };
   const takeOver = async (h: Holder) => {
     if (!loaded) return;
@@ -401,16 +450,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const saveOverTheirs = async () => { const c = conflict; if (!c) return; setConflict(null); await save({ over: c.version }); };
   const act = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
   const duplicate = () => act(async () => {
-    if (!loaded || !(await flush())) return;
+    if (!loaded) return;
+    const why = await flush();
+    if (why) { say(`Not duplicated. ${why}`); return; }
     const { res, body } = await post("/api/estimates", { duplicate: loaded.path });
-    if (res.status !== 201) { setNotice({ text: body?.message ?? `Not duplicated (${res.status}).`, tone: "error" }); return; }
+    if (res.status !== 201) { say(body?.message ?? `Not duplicated (${res.status}).`); return; }
     router.push(`/estimates/${body.path}`);
   });
   const remove = () => act(async () => {
-    if (!loaded || !window.confirm(`Delete ${loaded.ref}, a draft? Its number is not used again.`)) return;
-    const res = await fetch(`/api/estimates/${loaded.path}`, { method: "DELETE" });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) { setNotice({ text: body?.message ?? `Not deleted (${res.status}).`, tone: "error" }); return; }
+    if (!loaded) return;
+    setDeleting(false);
+    const { res, body } = await post(`/api/estimates/${loaded.path}`, {}, "DELETE");
+    if (!res.ok) { say(body?.message ?? `Not deleted (${res.status}).`); return; }
     dirtyRef.current = false; leaseMineRef.current = false;
     router.push(body?.estimate_deleted ? "/estimates" : `/estimates/${estimateRef(loaded.number)}`);
   });
@@ -428,7 +479,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   });
   const markSent = async () => {
     setConfirmSent(false);
-    if (!(await flush())) return;
+    const why = await flush();
+    if (why) { say(`Not marked sent. ${why}`); return; }
     await status("mark_sent", async () => { leaseMineRef.current = false; setLease("none"); await load(loadedRef.current!.path); setNotice({ text: "Marked sent. Its PDF is kept as it is now.", tone: "info" }); });
   };
   const revise = () => status("revise", (b) => router.push(`/estimates/${String(b.path)}`));
@@ -472,30 +524,55 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     if (loaded?.storedStatus === "approved" && !window.confirm(`${loaded.ref} is accepted. Archive it? It leaves the list and its custom quote, and the customer's link stops working, until it is restored.`)) return;
     void status("archive");
   };
-  const link = async (jobId: string, importIt: boolean, replaceCustomer: boolean): Promise<boolean> => {
-    if (!loaded || !(await flush())) return false;
-    const { res, body } = await post(`/api/estimates/${loaded.path}`, { job: jobId, ...(importIt ? { import: true, base_version: versionRef.current, replace_customer: replaceCustomer } : {}) }, "PATCH");
-    if (!res.ok) { setNotice({ text: body?.message ?? body?.error ?? `Not linked (${res.status}).`, tone: "error" }); return false; }
+  /** Link to a quote -- with its rooms (Link & import), or replacing the estimate it has: then this draft is that number's next revision. */
+  const link = async (jobId: string, importIt: boolean, replaceCustomer: boolean, replace: Replacing | null): Promise<LinkResult> => {
+    if (!loaded) return { ok: false, message: "It is still loading." };
+    const why = await flush();
+    if (why) return { ok: false, message: `Not linked. ${why}` };
+    const { res, body } = await post(`/api/estimates/${loaded.path}`, { job: jobId, ...(importIt || replace ? { base_version: versionRef.current } : {}),
+      ...(importIt ? { import: true, replace_customer: replaceCustomer } : {}), ...(replace ? { replace } : {}) }, "PATCH");
+    // Answered twice: it is there already.
+    const there = res.ok && body?.replaced ? String(body.path) : body?.error === "moved" && body.path ? String(body.path) : null;
+    if (there) { dirtyRef.current = false; leaseMineRef.current = false; leftRef.current = true; router.push(`/estimates/${there}`); return { ok: true }; }
+    if (!res.ok) {
+      const message = body?.message ?? body?.error ?? `Not linked (${res.status}).`;
+      if (body?.error === "conflict" || body?.error === "lease" || body?.error === "not_draft") await load(loaded.path);
+      return { ok: false, message, ...(body && "existing" in body ? { existing: body.existing as ExistingEstimate | null } : {}) };
+    }
     await load(loaded.path);
-    return true;
+    return { ok: true };
   };
   const unlink = async () => {
-    if (!loaded || !window.confirm(`Unlink ${loaded.ref} from ${loaded.job?.id}? Nothing on the estimate changes.`)) return;
+    if (!loaded || busy || !window.confirm(`Unlink ${loaded.ref} from ${loaded.job?.id}? Nothing on the estimate changes.`)) return;
     const { res, body } = await post(`/api/estimates/${loaded.path}`, { job: null }, "PATCH");
     if (!res.ok) { setNotice({ text: body?.message ?? `Not unlinked (${res.status}).`, tone: "error" }); return; }
     await load(loaded.path);
   };
-  const createJob = async (): Promise<boolean> => {
-    if (!loaded || !(await flush())) return false;
+  /** ⚠ SAVE & CREATE CUSTOM QUOTE, one press (§6.43 point 4): what is typed saved, the quote made of it and linked. Null when done; else why not. */
+  const createJob = async (now: (what: "saving" | "creating") => void): Promise<string | null> => {
+    if (!loaded) return "It is still loading.";
+    now("saving");
+    const why = await flush();
+    if (why) return `No custom quote was made. ${why}`;
+    now("creating");
     const { res, body } = await post(`/api/estimates/${estimateRef(loaded.number)}/job`, {});
-    if (res.status !== 201) { setNotice({ text: body?.message ?? `The custom quote was not made (${res.status}).`, tone: "error" }); return false; }
+    if (res.status !== 201) {
+      // Linked meanwhile (another tab, someone else), or made but not linked: shown as it is.
+      if (body?.error === "linked" || body?.job_id) await load(loaded.path);
+      return body?.message ?? `The custom quote was not made (${res.status}).`;
+    }
     await load(loaded.path);
     const problems = Array.isArray(body?.room_problems) && body.room_problems.length ? ` Some rooms were not added to its specs: ${body.room_problems.join("; ")}.` : "";
-    setNotice({ text: `Custom quote ${body.job_id} made from this estimate, claimed by you and linked.${problems}`, tone: problems ? "error" : "info" });
-    return true;
+    say(`Saved, and custom quote ${body.job_id} made from this estimate, claimed by you and linked.${problems}`, problems ? "error" : "info");
+    return null;
   };
-  /** Send estimate: everything typed saved first, then the Review. */
-  const openSend = async () => { if (await flush()) setSending(true); };
+  /** Send estimate: what holds it said first; else everything typed saved, then the Review. */
+  const openSend = async (why: string | null, missing: boolean) => {
+    if (why || missing) { setNotReady({ how: "send", why }); return; }
+    const refused = await flush();
+    if (refused) { say(`Not sent. ${refused}`); return; }
+    setSending(true);
+  };
   const sendDone = async (r: SendResult) => {
     setSending(false);
     if (r.froze) { leaseMineRef.current = false; setLease("none"); }
@@ -514,7 +591,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   });
   const recheck = async () => {
     setRechecking(true);
-    try { await save({ recheck: true }); } finally { setRechecking(false); }
+    try { if (!(await save({ recheck: true })) && saveWhyRef.current) say(saveWhyRef.current); } finally { setRechecking(false); }
   };
   const pdfUrl = (view?: string) => (loaded ? `/api/estimates/${loaded.path}/pdf${view ? `?view=${view}` : ""}` : "");
   /** Download or Print the saved estimate -- asked first while a draft is not ready to send (it may go to a customer by hand). */
@@ -524,7 +601,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     const draft = l.storedStatus === "draft";
     if (draft && !asked && beforeSending(d, estimateTotals(d), { forSend: false, linked: !!l.job }).some((i) => i.level === "required")) { setGuard(how); return; }
     setGuard(null);
-    if (!(await flush())) return;
+    const why = await flush();
+    if (why) { say(`${how === "print" ? "Not printed" : "Not downloaded"}. ${why}`); return; }
     if (how === "print") { window.open(pdfUrl(), "_blank", "noopener"); return; }
     window.location.href = `${pdfUrl()}?download=1`;
     if (draft && l.revision === l.latest) setReminder(true);
@@ -541,14 +619,14 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   };
   const land = (target: string) => {
     const fold0 = target.split(".")[0];
+    // The customer card's own fields are not on the page while it is folded: opened first.
+    const folded = ["customer", "job", "prepared_by"].includes(fold0) ? document.querySelector('[data-panel="customer"][data-folded]') : null;
+    if (folded instanceof HTMLElement) { folded.click(); setTimeout(() => land(target), 80); return; }
     if (["discount", "delivery", "measuring", "tax"].includes(fold0)) { setFold(fold0); document.querySelector(`[data-panel="terms"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const sel = ["room", "finish", "line", "category", "groupdiscount", "quantity"].includes(fold0)
       ? `[data-field^="${target.split(".").slice(0, 2).join(".")}"]` : `[data-field="${target}"], [data-panel="${fold0 === "customer" ? "customer" : fold0}"]`;
-    // The custom quote's line lives in the customer card: opened when folded.
-    const el = document.querySelector(sel) ?? (fold0 === "job" ? document.querySelector(`[data-panel="customer"]`) : null)
-      ?? document.querySelector(`[data-panel="${fold0}"]`) ?? document.querySelector("[data-rooms]");
+    const el = document.querySelector(sel) ?? document.querySelector(`[data-panel="${fold0}"]`) ?? document.querySelector("[data-rooms]");
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (el instanceof HTMLElement && el.dataset.folded !== undefined) el.click();
     const input = el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el : el?.querySelector("input, select, textarea");
     if (input instanceof HTMLElement) setTimeout(() => input.focus(), 350);
   };
@@ -565,6 +643,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           <div className="glass rounded-brand p-4 text-[13px]" style={{ color: loadError.discarded ? "rgba(240,236,228,0.85)" : "#e89090" }} data-load-error>{loadError.text}</div>
           <div className="flex gap-2">
             {loadError.discarded && <Link href="/estimates/new" className={PILL_MAIN}>New estimate</Link>}
+            {loadError.moved && <Link href={`/estimates/${loadError.moved.path}`} className={PILL_MAIN}>Open {loadError.moved.ref}</Link>}
             <Link href="/estimates" className={PILL_NEUTRAL}><ChevronLeft className="w-3.5 h-3.5" />All estimates</Link>
           </div>
         </div>
@@ -576,7 +655,6 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const manager = loaded.me.access === "manager";
   const holder = typeof lease === "object" ? lease : null;
   const latest = loaded.revision === loaded.latest;
-  const held = checklist.find((i) => i.level === "required");
   const stateText = saving ? "Saving…" : dirty ? "Unsaved" : savedAt ? "Saved" : "";
   const pdfBusy = dirty || saving;
   const sent = loaded.storedStatus;
@@ -584,10 +662,18 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const standing = standingRevision(loaded.revisions), draft = draftOver(loaded.revisions), accepted = acceptedOther(loaded.revisions, loaded.revision);
   const isStanding = issued && loaded.revision === loaded.lastIssued;
   const hold = accepted ? holdText(loaded.number, accepted.revision) : null;
-  // Send: the latest draft (yours to edit), or the latest sent revision again.
-  const sendable = !loaded.archived && !hold && ((sent === "draft" && latest && !readOnly) || (isStanding && sent !== "canceled"));
-  const sendHeld = sent === "draft" ? held : !loaded.job ? { text: "Link to a custom quote" } : null;
-  const markHeld = hold ?? (loaded.archived ? "Archived: restore it first" : held ? `Before sending: ${held.text}` : null);
+  // ⚠ A draft a later revision replaced (§6.43 point 5): kept, read only, never sent.
+  const replaced = replacedDraft({ revision: loaded.revision, status: sent }, [...loaded.revisions, { revision: loaded.latest, status: "" }]);
+  // ⚠ Send (the latest draft, yours to edit; or the latest sent revision again) and Mark as sent are never greyed:
+  // why it cannot be sent at all -- in words -- or what is still missing, each opening its field (§6.43 point 3).
+  const barred = loaded.archived ? "It is archived. Restore it first (More)."
+    : hold ?? (sent === "canceled" ? "It is canceled. Make a revised copy, and send that."
+    : replaced ? `${revisionName(loaded.latest)} replaced this draft, so it is not sent. Open that one.`
+    : issued ? (isStanding ? null : `${estimateRef(loaded.number, loaded.lastIssued)} was sent after it. Send that one again.`)
+    : conflict ? `${conflict.saved_by_name ?? "Someone"} saved this after you opened it. Choose whose to keep, at the top.`
+    : holder ? `${holder.name} is editing this. Take over to send it, or ask them to.`
+    : readOnly ? "It is read-only here. Reload the page to edit it." : null);
+  const missing = issued ? (loaded.job ? [] : checklist.filter((i) => i.key === "job")) : checklist.filter((i) => i.level === "required");
   // ⚠ ACCEPTED IS FINAL: a team member's own mark goes back to sent; the customer's own acceptance never does (the database holds it).
   const mine = loaded.revisions.find((r) => r.revision === loaded.revision);
   const canceled = sent === "canceled", decided = deciderName(loaded.decidedBy);
@@ -602,7 +688,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const editorMain = (
     <div className="flex flex-col gap-3 min-w-0">
       <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
-        onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob}
+        issued={issued} ownRef={estimateRef(loaded.number)} onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob}
         kept={loaded.revisions.some((r) => r.status === "approved") ? estimateRef(loaded.number, loaded.revisions.find((r) => r.status === "approved")!.revision) : null} />
       <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} reveal={reveal}
         onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
@@ -636,9 +722,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               onChange={(e) => { const v = e.target.value as EstimateDoc["view"]; edit((d) => { d.view = v; }); }}>
               {VIEWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
-          <button type="button" className={PILL_MAIN} disabled={!sendable || !!sendHeld || busy} data-action="send"
-            title={hold ? hold : !sendable ? (loaded.archived ? "Archived: restore it first" : canceled ? "Canceled: send the revised copy" : issued ? "A later revision was sent" : "Read-only here") : sendHeld ? `Before sending: ${sendHeld.text}` : undefined}
-            onClick={() => void openSend()}>
+          <button type="button" className={PILL_MAIN} disabled={busy} data-action="send" onClick={() => void openSend(barred, missing.length > 0)}>
             <Send className="w-3.5 h-3.5" />{issued ? "Send again" : "Send estimate"}
           </button>
           <Menu label="More" button={<button type="button" className={PILL} aria-label="More"><MoreHorizontal className="w-3.5 h-3.5" /></button>}>
@@ -649,7 +733,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); void duplicate(); }}><Copy className="w-4 h-4" />Duplicate estimate</button>
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); document.getElementById("estimate-history")?.scrollIntoView({ behavior: "smooth" }); setMode("editor"); }}><History className="w-4 h-4" />Activity history</button>
                 {sent === "draft" && latest && (
-                  <button type="button" className={MENU_ITEM} disabled={readOnly || !!markHeld} title={markHeld ?? undefined} data-action="mark-sent" onClick={() => { close(); setConfirmSent(true); }}>
+                  <button type="button" className={MENU_ITEM} data-action="mark-sent" onClick={() => { close(); if (barred || missing.length) setNotReady({ how: "mark", why: barred }); else setConfirmSent(true); }}>
                     <Check className="w-4 h-4" />Mark as sent</button>
                 )}
                 {isStanding && (
@@ -658,14 +742,14 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                     {sent === "sent" && <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("decline"); }}><ThumbsDown className="w-4 h-4" />Mark declined</button>}
                     {(sent === "declined" || (sent === "approved" && !mine?.online)) && <button type="button" className={MENU_ITEM} onClick={() => { close(); if (sent === "approved") setUndo(true); else void status("undecide"); }}><RotateCcw className="w-4 h-4" />Back to sent</button>}
                     {latest && sent !== "approved" && <button type="button" className={MENU_ITEM} data-action="revise" onClick={() => { close(); void revise(); }}><FileText className="w-4 h-4" />{canceled ? `Make a revised copy (${reviseName})` : `Revise (${reviseName})`}</button>}
-                    {cancelable && <button type="button" className={MENU_ITEM} data-action="cancel" onClick={() => { close(); setCanceling(true); }}><Ban className="w-4 h-4" />Cancel estimate</button>}
+                    {cancelable && <button type="button" className={MENU_ITEM} style={{ color: STOP_WORDS }} data-action="cancel" onClick={() => { close(); setCanceling(true); }}><Ban className="w-4 h-4" />Cancel estimate</button>}
                     {loaded.archived
                       ? <button type="button" className={MENU_ITEM} onClick={() => { close(); void status("restore"); }}><ArchiveRestore className="w-4 h-4" />Restore</button>
                       : <button type="button" className={MENU_ITEM} onClick={() => { close(); archive(); }}><Archive className="w-4 h-4" />Archive</button>}
                   </>
                 )}
                 {manager && sent === "draft" && latest && (
-                  <button type="button" className={`${MENU_ITEM} border-t border-white/10 mt-1`} style={{ color: "#e89090" }} onClick={() => { close(); void remove(); }}><Trash2 className="w-4 h-4" />Delete draft</button>
+                  <button type="button" className={`${MENU_ITEM} border-t border-white/10 mt-1`} style={{ color: STOP_WORDS }} data-action="delete-draft" onClick={() => { close(); setDeleting(true); }}><Trash2 className="w-4 h-4" />Delete draft</button>
                 )}
               </>
             )}
@@ -697,17 +781,23 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
             <button type="button" onClick={() => void saveOverTheirs()} className={PILL}>Save yours over theirs</button>
           </div>
         )}
-        {!issued && standing && standing.status !== "draft" && (
+        {replaced && (
+          <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/85 flex flex-wrap items-center gap-3" data-banner="replaced">
+            <span className="flex-1">{revisionName(loaded.latest)} replaced this draft. It was never sent, and is kept as it was.</span>
+            <Link className={PILL} href={`/estimates/${estimatePath(loaded.number, loaded.latest)}`}>Open {revisionName(loaded.latest)}</Link>
+          </div>
+        )}
+        {!issued && !replaced && standing && standing.status !== "draft" && (
           <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/85 flex flex-wrap items-center gap-3" data-banner="standing">
             <span className="flex-1">{standingWords(standing, loaded.today)}. {draftWords(loaded.revision, totals.total, standing.total_cents)}.
               {hold && <span className="block text-[12.5px] mt-0.5" style={{ color: "#e8b56a" }} data-hold>An accepted estimate is not replaced: cancel it first, and this draft becomes the revised copy.</span>}</span>
-            <Link className={PILL} href={`/estimates/${standing.path}`}>Open the {standing.revision === 0 ? "Original" : revisionName(standing.revision)}</Link>
+            <Link className={PILL} href={`/estimates/${standing.path}`}>Open {standing.revision === 0 ? "the Original" : revisionName(standing.revision)}</Link>
           </div>
         )}
         {issued && (
           <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/80 flex flex-wrap items-center gap-3" data-banner="issued">
             <span className="flex-1">
-              {loaded.status === "expired" ? "Expired: " : loaded.status === "superseded" ? "Superseded: " : ""}{`Sent${loaded.sentAt ? ` ${longDay(loaded.sentAt)}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
+              {loaded.status === "expired" ? "Expired: " : loaded.status === "superseded" ? "Outdated: " : ""}{`Sent${loaded.sentAt ? ` ${longDay(loaded.sentAt)}` : ""}${loaded.sentBy ? ` by ${loaded.sentBy}` : ""}`}
               {loaded.viewedAt ? ` · viewed ${day(loaded.viewedAt)}` : ""}
               {loaded.decidedAt ? ` · ${mine?.online ? "accepted" : sent === "declined" ? "declined" : canceled ? "decided" : "marked accepted"} ${longDay(loaded.decidedAt)}${decided ? ` by ${decided}` : ""}${mine?.online ? ", online" : ""}` : ""}
               {canceled ? ` · canceled${loaded.canceledAt ? ` ${longDay(loaded.canceledAt)}` : ""}${loaded.canceledBy ? ` by ${loaded.canceledBy}` : ""}` : ""}. This revision is kept as it was sent and cannot change.
@@ -716,7 +806,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               {isStanding && draft && <span className="block text-[12.5px] text-cream/65 mt-0.5" data-draft-over>{draftWords(draft.revision, draft.total_cents, mine?.total_cents ?? 0)}. {canceled ? "Send it, and the customer has their revised estimate." : "The customer still has this one."}</span>}
             </span>
             {isStanding && draft && <Link className={PILL} href={`/estimates/${draft.path}`}>Open {revisionName(draft.revision)}</Link>}
-            {cancelable && sent === "approved" && <button type="button" className={PILL} disabled={busy} data-action="cancel-banner" onClick={() => setCanceling(true)}><Ban className="w-3.5 h-3.5" />Cancel estimate</button>}
+            {cancelable && sent === "approved" && <button type="button" className={PILL_STOP_ASK} disabled={busy} data-action="cancel-banner" onClick={() => setCanceling(true)}><Ban className="w-3.5 h-3.5" />Cancel estimate</button>}
             {latest && sent !== "approved" && <button type="button" className={PILL_MAIN} data-action="revise-banner" onClick={() => void revise()} disabled={busy}><FileText className="w-3.5 h-3.5" />{canceled ? "Make a revised copy" : "Revise"}</button>}
           </div>
         )}
@@ -736,7 +826,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                   <span className="inline-flex items-center gap-2 text-[11.5px] text-cream/60" data-link-state={x.link.state}>
                     {x.link.state === "live" ? (canceled ? "Its link says it is canceled" : !isStanding ? "Its link says it is outdated" : `Link works through ${day(`${x.link.until}T19:00:00Z`)}`) : x.link.state === "expired" ? "Link expired after 90 days"
                       : `Link revoked${x.link.revoked_at ? ` ${day(x.link.revoked_at)}` : ""}${x.link.revoked_by_name ? ` by ${x.link.revoked_by_name}` : ""}`}
-                    {x.link.state === "live" && isStanding && !canceled && <button type="button" className={PILL} disabled={busy} data-action="revoke" onClick={() => setRevoking(x)}><Unlink className="w-3 h-3" />Revoke link</button>}
+                    {x.link.state === "live" && isStanding && !canceled && <button type="button" className={PILL_STOP_ASK} disabled={busy} data-action="revoke" onClick={() => setRevoking(x)}><Unlink className="w-3 h-3" />Revoke link</button>}
                   </span>
                 )}
                 {x.hide_state === "pending" && x.hide_error && <span className="w-full text-[11.5px]" style={{ color: "#e8b56a" }}>Not hidden from later emails yet: {x.hide_error}. Retried every 15 minutes.</span>}
@@ -758,8 +848,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         {reminder && sent === "draft" && latest && (
           <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/85 flex flex-wrap items-center gap-3" data-banner="reminder">
             <span className="flex-1">Sending it yourself? Mark as sent keeps this PDF and locks the revision.</span>
-            <button type="button" className={PILL_MAIN} disabled={readOnly || !!markHeld} title={markHeld ?? undefined}
-              onClick={() => { setReminder(false); setConfirmSent(true); }}><Check className="w-3.5 h-3.5" />Mark as sent</button>
+            <button type="button" className={PILL_MAIN} onClick={() => { if (barred || missing.length) { setNotReady({ how: "mark", why: barred }); return; } setReminder(false); setConfirmSent(true); }}><Check className="w-3.5 h-3.5" />Mark as sent</button>
             <button type="button" className={PILL} onClick={() => setReminder(false)}>Not now</button>
           </div>
         )}
@@ -796,6 +885,25 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           </div>
         )}
       </div>
+      {notReady && (
+        <Modal title={notReady.why ? (notReady.how === "send" ? "This cannot be sent" : "This cannot be marked sent") : "Not ready to send yet"} kicker={loaded.ref} onClose={() => setNotReady(null)} footer={
+          <button type="button" className={PILL} onClick={() => setNotReady(null)}>Close</button>
+        }>
+          {notReady.why ? <p className="text-[13.5px] text-cream/85" data-not-sendable>{notReady.why}</p> : (
+            <>
+              <ul className="flex flex-col" data-not-ready>
+                {missing.map((i) => (
+                  <li key={i.key} className="border-b border-white/10">
+                    <button type="button" onClick={() => { setNotReady(null); setMode((m) => (m === "preview" ? "editor" : m)); setTimeout(() => jump(i.target), 60); }} className="w-full flex items-center gap-2.5 py-2 text-left text-[14px] text-cream hover:bg-white/5" data-missing={i.key}>
+                      <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: "#e8b56a" }} /><span className="flex-1">{i.text}</span><ChevronRight className="w-4 h-4 text-cream/55" /></button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[12.5px] text-cream/65 mt-2.5">{missing.length ? "Press one to go to it." : "Nothing is missing now. Close this, and send it."}</p>
+            </>
+          )}
+        </Modal>
+      )}
       {guard && (
         <Modal title="Not ready to send" kicker={loaded.ref} onClose={() => setGuard(null)} footer={
           <>
@@ -819,7 +927,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         <Modal title="Back to sent" kicker={loaded.ref} onClose={() => setUndo(false)} footer={
           <>
             <button type="button" className={PILL} onClick={() => setUndo(false)}>Keep it accepted</button>
-            <button type="button" className={PILL_MAIN} disabled={busy} data-action="undo-acceptance" onClick={() => { setUndo(false); void status("undecide"); }}>
+            <button type="button" className={PILL_STOP} disabled={busy} data-action="undo-acceptance" onClick={() => { setUndo(false); void status("undecide"); }}>
               <RotateCcw className="w-3.5 h-3.5" />Back to sent</button>
           </>
         }>
@@ -831,11 +939,22 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         <CancelDialog refText={loaded.ref} standing={cancelWords} accepted={sent === "approved"} job={loaded.job} late={jobLate} draft={draft ? revisionName(draft.revision) : null}
           busy={busy} onClose={() => setCanceling(false)} onCancel={(reason, copy) => void cancel(reason, copy)} />
       )}
+      {deleting && (
+        <Modal title="Delete draft" kicker={loaded.ref} onClose={() => setDeleting(false)} footer={
+          <>
+            <button type="button" className={PILL} onClick={() => setDeleting(false)}>Keep it</button>
+            <button type="button" className={PILL_STOP} disabled={busy} data-action="delete-confirm" onClick={() => void remove()}><Trash2 className="w-3.5 h-3.5" />Delete draft</button>
+          </>
+        }>
+          <p className="text-[13.5px] text-cream/85">Delete {loaded.ref}, a draft of {money(totals.total)}? It cannot be undone.{loaded.revisions.length === 1 ? " Its number is not used again."
+            : loaded.revisions.some((r) => r.revision === loaded.revision - 1 && r.status === "draft") ? ` ${revisionName(loaded.revision - 1)}, the draft it replaced, is the draft again.` : ""}</p>
+        </Modal>
+      )}
       {revoking && (
         <Modal title="Revoke link" kicker={loaded.ref} onClose={() => setRevoking(null)} footer={
           <>
             <button type="button" className={PILL} onClick={() => setRevoking(null)}>Keep it</button>
-            <button type="button" className={PILL_MAIN} disabled={busy} data-action="revoke-confirm" onClick={() => void revoke(revoking)}><Unlink className="w-3.5 h-3.5" />Revoke link</button>
+            <button type="button" className={PILL_STOP} disabled={busy} data-action="revoke-confirm" onClick={() => void revoke(revoking)}><Unlink className="w-3.5 h-3.5" />Revoke link</button>
           </>
         }>
           <p className="text-[13.5px] text-cream/85 mb-2">Revoke the link emailed to {revoking.to}? It stops working at once. Send again makes a new one.</p>

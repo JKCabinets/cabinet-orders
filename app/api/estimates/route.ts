@@ -3,12 +3,14 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import {
-  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, recordKindChange, withImport,
+  JOB_ID_RE, acceptedOnline, customerSignals, databaseRefusal, estimatesOnJobs, jobImport, jobTrail, loadContext, loadEstimate, prepareDoc, readReplace, recordKindChange, replaceEstimate,
+  withImport,
 } from "@/lib/estimateServer";
 import { blankDoc, duplicateDoc, estimatePath, estimateRef, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaToday } from "@/lib/estimateMath";
 import { shownStatusOf } from "@/lib/estimateStanding";
-import { draftOver, standingRevision } from "@/lib/estimateRevisions";
+import { draftOver, replacedDraft, standingRevision } from "@/lib/estimateRevisions";
+import { notifyCanceled } from "@/lib/estimateSend";
 
 /**
  * /api/estimates (2026-12-17, item 18; part 1a, revised for parts 1b and 1c --
@@ -24,15 +26,22 @@ import { draftOver, standingRevision } from "@/lib/estimateRevisions";
  *      `?job=CUS-1001`: that job's estimates with EVERY revision -- its amount,
  *      status, when and to whom it was emailed, first viewed, who accepted or
  *      declined it and when, who canceled it, when and why (1d), and whether its
- *      PDF is kept. For the team only: nothing of it is the customer's.
+ *      PDF is kept. For the team only: nothing of it is the customer's. And
+ *      `existing`: the one New estimate would replace (§6.43 point 5).
  * POST a new estimate, MADE AT ONCE (§6.28 point 1: "its number, today's date,
  *      Valid through the default 30 days; everything else blank"):
  *        { blank: true }          -- blank;
  *        { job: "CUS-1001" }      -- linked to the job and its customer, rooms,
  *                                    finishes, measuring booking and SKU lines
- *                                    imported (a job's New estimate);
+ *                                    imported (a job's New estimate). ⚠ ONE
+ *                                    NUMBER FOR A QUOTE (§6.43 point 5): one that
+ *                                    has an estimate is refused with it (409,
+ *                                    `existing`); then { job, replace: { number,
+ *                                    seen, reason? } } makes its next revision
+ *                                    from the quote's rooms;
  *        { duplicate: "JK-EST-1042" } -- a copy: a new number, a draft, today's
- *                                    date, the measuring credit cleared;
+ *                                    date, the measuring credit cleared, ⚠ no
+ *                                    custom quote: linking it asks as any does;
  *        { doc, job? }            -- a document as sent (1a's first save, from a
  *                                    page opened before the 1b deploy).
  *      The caller holds its edit lease from the start.
@@ -74,7 +83,9 @@ export async function GET(req: NextRequest) {
     const { data: es, error } = await supabase.from("estimates").select("number").eq("job_id", job).is("deleted_at", null).order("number", { ascending: false });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     const numbers = (es ?? []).map((e) => Number(e.number));
-    if (numbers.length === 0) return NextResponse.json({ estimates: [] });
+    if (numbers.length === 0) return NextResponse.json({ estimates: [], existing: null });
+    const there = await estimatesOnJobs([job], auth.me);
+    if ("error" in there) return NextResponse.json({ error: there.error }, { status: 500 });
     const [{ data: revs, error: rErr }, sends, signals] = await Promise.all([
       supabase.from("estimate_revisions").select(`${LIST_COLUMNS}, decided_at, decided_by, decided_by_name, canceled_at, canceled_by_name, cancel_reason, pdf_path`).in("number", numbers)
         .order("number", { ascending: false }).order("revision", { ascending: true }),
@@ -87,13 +98,14 @@ export async function GET(req: NextRequest) {
     for (const x of sends.data ?? []) emailed.set(`${x.number}:${x.revision}`, { to: String(x.to_email), at: String(x.sent_at) });
     const by = new Map<number, JobRow[]>();
     for (const r of (revs ?? []) as JobRow[]) by.set(r.number, [...(by.get(r.number) ?? []), r]);
-    return NextResponse.json({ estimates: numbers.map((n) => {
+    return NextResponse.json({ existing: there.get(job) ?? null, estimates: numbers.map((n) => {
       const list = by.get(n) ?? [];
       const lastIssued = Math.max(-1, ...list.filter((r) => r.status !== "draft").map((r) => r.revision));
       return { number: n, ref: estimateRef(n), revisions: list.map((r) => {
         const k = `${n}:${r.revision}`;
         return { revision: r.revision, ref: estimateRef(n, r.revision), path: estimatePath(n, r.revision),
-          status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k), later: r.revision < lastIssued }, today),
+          status: shownStatusOf({ status: r.status, valid_until: r.valid_until, viewed: signals.viewed.has(k), changes: signals.changes.has(k), later: r.revision < lastIssued,
+            replaced: replacedDraft(r, list) }, today), prepared_by: r.prepared_by, saved_by_name: r.saved_by_name,
           total_cents: Number(r.total_cents), estimate_date: r.estimate_date, customer_name: r.customer_name, saved_at: r.saved_at,
           sent_at: r.sent_at, emailed_to: emailed.get(k)?.to ?? null, emailed_at: emailed.get(k)?.at ?? null, viewed_at: signals.viewed.get(k) ?? null,
           decided_at: r.decided_at, decided_by_name: r.decided_by_name, online: acceptedOnline(r),
@@ -133,10 +145,20 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   const limited = await rateLimitOr429(req, 30, 60_000, "estimates:create");
   if (limited) return limited;
-  let body: { blank?: unknown; doc?: unknown; job?: unknown; duplicate?: unknown };
+  let body: { blank?: unknown; doc?: unknown; job?: unknown; duplicate?: unknown; replace?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const me = auth.me;
   const today = arizonaToday();
+
+  // ⚠ One custom quote, one number (§6.43 point 5): asked before anything is made (the database holds it too).
+  const ask = body.replace === undefined ? null : readReplace(body.replace);
+  if (body.replace !== undefined && (!ask || typeof body.job !== "string")) return NextResponse.json({ error: "replace (number, seen) and a job required" }, { status: 422 });
+  if (typeof body.job === "string" && !ask) {
+    const there = await estimatesOnJobs([body.job], me);
+    if ("error" in there) return NextResponse.json({ error: there.error }, { status: 500 });
+    const existing = there.get(body.job);
+    if (existing) return databaseRefusal("job_has_estimate", { job: body.job, number: existing.number, existing });
+  }
 
   let raw: unknown, prev: EstimateDoc | null = null, job: string | null = null, detail: Record<string, unknown> = {};
   if (body.duplicate !== undefined) {
@@ -149,7 +171,6 @@ export async function POST(req: NextRequest) {
     if ("error" in ctx) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
     raw = duplicateDoc(src.rev.doc, ctx, today);
     prev = src.rev.doc;
-    job = src.estimate.job_id;
     detail = { duplicated_from: estimateRef(ref.number, src.rev.revision) };
   } else if (body.doc !== undefined) {
     // 1a's first save, from a page opened before the deploy: its document, as sent.
@@ -179,8 +200,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "One of blank, job, duplicate or doc." }, { status: 422 });
   }
 
-  const ready = await prepareDoc(raw, prev, me, null);
+  const ready = await prepareDoc(raw, prev, me, ask?.number ?? null);
   if (ready instanceof NextResponse) return ready;
+  if (ask && job) {
+    const r = await replaceEstimate(ask, job, me, null, { doc: ready.doc, stored: ready.stored });
+    if (r instanceof NextResponse) return r;
+    if (r.canceled !== null) await notifyCanceled({ number: r.number, revision: r.canceled, by: me.name, reason: ask.reason, next: "copy" });
+    return NextResponse.json({ number: r.number, ref: estimateRef(r.number, r.revision), path: estimatePath(r.number, r.revision), version: 1, replaced: true, doc: ready.doc, totals: ready.totals }, { status: 201 });
+  }
   const { data, error } = await supabase.rpc("estimate_create", {
     p_doc: ready.doc, p_totals: ready.stored, p_by: me.id, p_by_name: me.name, p_job: job, p_detail: detail,
   });

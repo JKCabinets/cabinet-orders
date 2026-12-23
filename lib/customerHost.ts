@@ -6,8 +6,8 @@
  *
  * One app answers both hosts (config/deploy.yml lists both). proxy.ts keeps them
  * apart: estimates.jkcabinets2you.com serves ONLY the customer's estimate page,
- * its answers and its PDF, and the files those pages load -- every other path
- * is not found; the orders host serves none of those paths. The root layout
+ * its answers and its PDF, the files those pages load, and the email's two pictures --
+ * every other path is not found; the orders host serves none of those paths. The root layout
  * draws the customer page bare: no sign-in, no staff shell, no store.
  *
  * Runs in the proxy and in the layout, so nothing here needs Node.
@@ -33,5 +33,13 @@ export function isCustomerPath(pathname: string): boolean {
   return /^\/e\/[^/]+\/?$/.test(pathname) || /^\/api\/public\/estimate\/[^/]+(\/pdf)?\/?$/.test(pathname);
 }
 
-/** What else the customer's page loads from the app (Next's own files bypass the proxy). */
-export const CUSTOMER_FILES: readonly string[] = ["/favicon.ico", "/icon.svg", "/apple-icon.png"];
+/**
+ * ⚠ THE ESTIMATE EMAIL'S TWO PICTURES (2026-12-22, §6.43 point 7), files of the app
+ * (public/mail): from our own address, not Shopify's CDN -- an email Shopify did not
+ * send, with Shopify's pictures, is a known mark of a scam. Emails sent before keep
+ * Shopify's. ⚠ Never renamed or removed: emails already sent load them by these names.
+ */
+export const EMAIL_LOGO = "/mail/logo.png", EMAIL_PHOTO = "/mail/kitchen.jpg";
+
+/** What else the customer host serves: what its page loads (Next's own files bypass the proxy), and the email's pictures -- nothing else. */
+export const CUSTOMER_FILES: readonly string[] = ["/favicon.ico", "/icon.svg", "/apple-icon.png", EMAIL_LOGO, EMAIL_PHOTO];

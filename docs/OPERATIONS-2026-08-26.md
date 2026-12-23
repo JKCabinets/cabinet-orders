@@ -2,6 +2,10 @@
 
 **As of 2026-09-15, amended through 2026-12-22 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
 
+⚠ **AMENDED 2026-12-22, later (item 18, after the second deploy).** §1: one estimate
+number for each custom quote, and Replace; making or linking a custom quote from an
+estimate; a discount in one of three fields.
+
 ⚠ **AMENDED 2026-12-22 (item 18, estimates part 1d, its second deploy).** §1:
 sending, accepting, canceling and revising an estimate as they are now; a discount
 on one group; a link sent to the wrong person. §5: the GHCR token renewed. §10:
@@ -401,11 +405,23 @@ sent**; the customer's own acceptance never does. ⚠ An order already placed is
 stopped by it: Cancel says so when the custom quote is at Ordered or later.
 
 **A discount on one group** (2026-12-22): open the category, **Add a discount** —
-a name the customer reads ("Hardware sale"), a percent or a flat amount off once,
+a name the customer reads ("Hardware sale"), then a flat amount off once OR a percent,
 for the whole group or, in a room of several door styles, for one. **Estimates
 Managers only.** It comes off first, so First order's 5% and its $5,000 minimum are
-of the reduced price. **How many cabinets:** each room prints its quantities;
-counted from its lines, or typed when a category is priced as one amount.
+of the reduced price. The same three fields take a discount off the WHOLE estimate
+(Discount, at the right). **How many cabinets:** each group has its own number, beside
+its amount and finish; counted from its lines, or typed when it is priced as one
+amount.
+
+**One estimate number for each custom quote** (2026-12-22, later). An estimate with no
+custom quote has two buttons: **Save & Create Custom Quote** saves what is typed, makes
+the quote in your name and links it, in one press; **Link to Custom Quote** finds one
+that exists. If that quote has an estimate already, you are asked whether to replace
+it. **Replace** makes yours the next revision of the same number (JK-EST-1042-R1). The
+customer keeps the one they have until you send yours. Every older version stays on the
+custom quote, for the team to open. An accepted estimate has to be canceled first; the
+same window asks why and does both. Someone else has its draft open: ask them to close
+it. An estimate that was itself sent keeps its number: duplicate it, and link the copy.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
