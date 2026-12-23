@@ -145,7 +145,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         revoked_at: x.revoked_at, revoked_by_name: x.revoked_by_name } })),
     answers: (answers.data ?? []).map((a) => ({ ...a, sent_to: a.kind === "accept" ? sent.find((x) => x.id === a.send_id)?.to_email ?? null : null })),
     viewed: Object.fromEntries(got.revisions.map((r) => [r.revision, signals.viewed.get(`${ref.number}:${r.revision}`) ?? null])),
-    context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking },
+    context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking, makers: context.makers },
     team: (team.data ?? []).map((t) => ({ id: t.id, name: t.name, active: t.active })),
     me: { id: auth.me.id, name: auth.me.name, access: auth.me.access },
     today,

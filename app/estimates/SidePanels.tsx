@@ -145,7 +145,7 @@ function DiscountBody({ doc, edit, readOnly, manager, ctx, totals, bookings, pur
               <span className="text-[13.5px] font-medium text-cream flex-1">{p.label || p.name} · {p.tier ? (o?.percent_bp ? percentText(o.percent_bp) : "trade tier") : percentText(p.percent_bp)}</span>
               {!readOnly && <button type="button" className="text-[11.5px] text-cream/55 hover:text-cream" onClick={() => edit((x) => { x.discounts.promotions = x.discounts.promotions.filter((c) => c.promotion_id !== p.promotion_id); })}>Remove</button>}
             </div>
-            <span>{WHO[p.customers]} · {p.counts === "cabinets" ? "cabinetry" : "every category"} of {eligibleMakersText(p.eligible_makers)}{p.minimum_cents ? ` · ${money(p.minimum_cents)} or more` : ""}
+            <span>{WHO[p.customers]} · {p.counts === "cabinets" ? "cabinetry" : "every category"} of {eligibleMakersText(p.eligible_makers, Object.fromEntries((ctx.makers ?? []).map((m) => [m.key, m.label])))}{p.minimum_cents ? ` · ${money(p.minimum_cents)} or more` : ""}
               {p.starts_on ? ` · from ${shortDate(p.starts_on)}` : ""}{p.ends_on ? ` · to ${shortDate(p.ends_on)}` : ""}</span>
             {o && (o.applies
               ? <span style={{ color: GREEN }} data-saves>Saves {money(o.cents)} — {percentText(o.percent_bp)} of {money(o.qualifying)} qualifying {p.counts === "cabinets" ? "cabinetry" : "products"}{totals.groupDiscount > 0 ? ", after its groups' discounts" : ""}</span>

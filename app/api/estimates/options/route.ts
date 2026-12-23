@@ -3,6 +3,7 @@ import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
 import { storedDoc } from "@/lib/estimateDoc";
+import { addedMakers } from "@/lib/estimateServer";
 import { MAKER_KEYS, makerOfText, type Maker } from "@/lib/estimateMakers";
 
 /**
@@ -15,6 +16,10 @@ import { MAKER_KEYS, makerOfText, type Maker } from "@/lib/estimateMakers";
  *   - the rest (and any with none in the catalogue): what earlier estimates
  *     typed for that manufacturer.
  * Suggestions, not rules: the fields stay free text ("Other" typed).
+ *
+ * And `added`: the manufacturers added on Manufacturers & Spec Books (2026-12-22, Import
+ * A), for the Manufacturer list itself. ⚠ Asked for again each time: one just added is
+ * there on the next estimate opened.
  */
 type Opts = { door_styles: string[]; finishes: string[]; from: "catalogue" | "estimates" | "none" };
 const RECENT = 200;
@@ -25,7 +30,9 @@ export async function GET(req: NextRequest) {
   const limited = await rateLimitOr429(req, 60, 60_000, "estimates:options");
   if (limited) return limited;
 
-  const maps = await supabase.from("sku_mappings").select("vendor, kind, avis_name, sku_code, active, discontinued_at");
+  const [maps, added] = await Promise.all([supabase.from("sku_mappings").select("vendor, kind, avis_name, sku_code, active, discontinued_at"), addedMakers()]);
+  if ("error" in added) return NextResponse.json({ error: added.error }, { status: 500 });
+  const keys: Maker[] = [...MAKER_KEYS, ...added.map((m) => m.key)];
   if (maps.error) return NextResponse.json({ error: maps.error.message }, { status: 500 });
   const cat = new Map<Maker, { door_styles: Set<string>; finishes: Set<string> }>();
   for (const r of (maps.data ?? []) as { vendor: string | null; kind: string | null; avis_name: string | null; sku_code: string | null; active: boolean | null; discontinued_at: string | null }[]) {
@@ -44,7 +51,7 @@ export async function GET(req: NextRequest) {
   }
 
   const typed = new Map<Maker, { door_styles: Set<string>; finishes: Set<string> }>();
-  const needTyped = MAKER_KEYS.some((m) => !cat.get(m)?.door_styles.size && !cat.get(m)?.finishes.size);
+  const needTyped = keys.some((m) => !cat.get(m)?.door_styles.size && !cat.get(m)?.finishes.size);
   if (needTyped) {
     const revs = await supabase.from("estimate_revisions").select("doc").order("saved_at", { ascending: false }).limit(RECENT);
     if (revs.error) return NextResponse.json({ error: revs.error.message }, { status: 500 });
@@ -62,7 +69,7 @@ export async function GET(req: NextRequest) {
   }
 
   const byMaker = {} as Record<Maker, Opts>;
-  for (const m of MAKER_KEYS) {
+  for (const m of keys) {
     const c = cat.get(m), t = typed.get(m);
     const sorted = (s: Set<string> | undefined) => [...(s ?? [])].sort((a, b) => a.localeCompare(b));
     byMaker[m] = c && (c.door_styles.size || c.finishes.size)
@@ -71,5 +78,5 @@ export async function GET(req: NextRequest) {
         ? { door_styles: sorted(t.door_styles), finishes: sorted(t.finishes), from: "estimates" }
         : { door_styles: [], finishes: [], from: "none" };
   }
-  return NextResponse.json({ byMaker }, { headers: { "Cache-Control": "private, max-age=300" } });
+  return NextResponse.json({ byMaker, added: added.filter((m) => m.active) }, { headers: { "Cache-Control": "private, no-cache" } });
 }

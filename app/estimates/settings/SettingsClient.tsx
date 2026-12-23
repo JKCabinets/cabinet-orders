@@ -6,7 +6,8 @@
  * mockup's pages 10 and 11). Three tabs:
  *   - Promotions -- each offer: its discount (or the customer's trade tier),
  *     minimum qualifying cabinetry, eligible customers, qualifying
- *     manufacturers (each of the eight its own choice, 1c),
+ *     manufacturers (each of the eight its own choice, 1c; and each added on
+ *     Manufacturers & Spec Books, Import A),
  *     dates, first-time customers only, combining, active, and the words it
  *     prints as; a sentence saying it; a Promotion preview of sample dollars;
  *     an Eligibility card written from the settings.
@@ -27,12 +28,12 @@ import {
   CATEGORY_KINDS, CATEGORY_LABELS, blankDoc, newCategory, newFinish, newLine, newRoom, promotionTerms, settle,
   type EstimateSettings, type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
-import { MAKERS } from "@/lib/estimateMakers";
+import { MAKERS, type AddedMaker } from "@/lib/estimateMakers";
 import { arizonaDateOf, arizonaToday, estimateTotals, longDate, minus, money, mulDivHalfUp, percentText, rateText, taxTreatmentWords } from "@/lib/estimateMath";
 import { MoneyInput, PercentInput } from "../inputs";
 import { Card, FIELD, LABEL } from "../ui";
 
-type All = { settings: EstimateSettings; rates: TaxRate[]; promotions: Promotion[]; me: { access: "estimates" | "manager" } };
+type All = { settings: EstimateSettings; rates: TaxRate[]; promotions: Promotion[]; makers?: AddedMaker[]; me: { access: "estimates" | "manager" } };
 type Put = (change: Record<string, unknown>, done: string) => Promise<boolean>;
 type Tab = "promotions" | "tax" | "defaults";
 const parseRate = (s: string): number | null => {
@@ -88,7 +89,7 @@ export function SettingsClient() {
         {error && <div className="glass rounded-brand px-4 py-2.5 text-[13px]" style={{ color: "#e89090" }}>{error}</div>}
         {note && <div className="glass rounded-brand px-4 py-2.5 text-[13px] text-cream/80">{note}</div>}
         {!all && !error && <div className="text-[13px] text-cream/60">Loading…</div>}
-        {all && tab === "promotions" && <PromotionsTab promotions={all.promotions} manager={manager} put={put} />}
+        {all && tab === "promotions" && <PromotionsTab promotions={all.promotions} added={all.makers ?? []} manager={manager} put={put} />}
         {all && tab === "tax" && <TaxTab s={all.settings} rates={all.rates} manager={manager} put={put} />}
         {all && tab === "defaults" && <Defaults s={all.settings} manager={manager} put={put} />}
       </div>
@@ -97,7 +98,7 @@ export function SettingsClient() {
 }
 
 // ── Promotions ─────────────────────────────────────────────────────────────
-function PromotionsTab({ promotions, manager, put }: { promotions: Promotion[]; manager: boolean; put: Put }) {
+function PromotionsTab({ promotions, added, manager, put }: { promotions: Promotion[]; added: AddedMaker[]; manager: boolean; put: Put }) {
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState(1000000), [nq, setNq] = useState(100000);
   const active = promotions.filter((p) => p.active);
@@ -105,8 +106,8 @@ function PromotionsTab({ promotions, manager, put }: { promotions: Promotion[]; 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-3 items-start">
       <div className="flex flex-col gap-3">
-        {promotions.map((p) => <PromotionCard key={p.id} p={p} manager={manager} put={put} />)}
-        {adding && <PromotionCard p={null} manager={manager} put={async (c, d) => { const ok = await put(c, d); if (ok) setAdding(false); return ok; }} />}
+        {promotions.map((p) => <PromotionCard key={p.id} p={p} added={added} manager={manager} put={put} />)}
+        {adding && <PromotionCard p={null} added={added} manager={manager} put={async (c, d) => { const ok = await put(c, d); if (ok) setAdding(false); return ok; }} />}
         {manager && !adding && <button type="button" className={`${PILL} self-start`} onClick={() => setAdding(true)}><Plus className="w-3.5 h-3.5" />Add promotion</button>}
       </div>
       <div className="flex flex-col gap-3 xl:sticky xl:top-4">
@@ -145,7 +146,7 @@ function PreviewRow({ label, pct, cents, min }: { label: string; pct: number; ce
   );
 }
 
-function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: boolean; put: Put }) {
+function PromotionCard({ p, added, manager, put }: { p: Promotion | null; added: AddedMaker[]; manager: boolean; put: Put }) {
   const init = () => ({
     name: p?.name ?? "", label: p?.label ?? "", tier: p?.tier ?? false, percent_bp: p?.percent_bp ?? 500, minimum_cents: p?.minimum_cents ?? 0,
     counts: p?.counts ?? "cabinets", customers: p?.customers ?? "all",
@@ -157,6 +158,8 @@ function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: bool
   const [v, setV] = useState(init);
   useEffect(() => { setV(init()); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const d = !manager;
+  // Those of the list, then those added: one taken off the list shows while an offer still counts it.
+  const makers: { key: Maker; label: string }[] = [...MAKERS.filter((m) => m.key !== "other"), ...added.filter((m) => m.active || v.eligible_makers.includes(m.key)), ...MAKERS.filter((m) => m.key === "other")];
   const what = v.counts === "cabinets" ? "qualifying cabinetry" : "qualifying products";
   const sentence = `${v.tier ? "The customer's trade tier (5% or 10%)" : `${percentText(v.percent_bp)}`} off ${v.customers === "trade" ? "eligible trade " : ""}${what}`
     + `${v.minimum_cents ? ` of ${money(v.minimum_cents)} or more` : ""}${v.customers === "retail" ? ", retail customers only" : ""}${v.first_time_only ? ", first-time customers" : ""}`
@@ -179,9 +182,9 @@ function PromotionCard({ p, manager, put }: { p: Promotion | null; manager: bool
       </div>
       <p className={LABEL}>Qualifying manufacturers</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-1 text-[13px] text-cream/85" data-makers>
-        {MAKERS.map((m) => (
+        {makers.map((m) => (
           <label key={m.key} className="flex items-center gap-1.5"><input type="checkbox" disabled={d} checked={v.eligible_makers.includes(m.key)} aria-label={m.label}
-            onChange={(e) => setV({ ...v, eligible_makers: e.target.checked ? MAKERS.map((x) => x.key).filter((k) => k === m.key || v.eligible_makers.includes(k)) : v.eligible_makers.filter((k) => k !== m.key) })} />{m.label}</label>
+            onChange={(e) => setV({ ...v, eligible_makers: e.target.checked ? makers.map((x) => x.key).filter((k) => k === m.key || v.eligible_makers.includes(k)) : v.eligible_makers.filter((k) => k !== m.key) })} />{m.label}</label>
         ))}
       </div>
       <p className="text-[11.5px] text-cream/55 mb-3">Together toward one minimum, each item counted once.</p>

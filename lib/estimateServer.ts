@@ -30,6 +30,7 @@ import {
   type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
   type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
+import { isListed, type AddedMaker } from "@/lib/estimateMakers";
 import { addDays, arizonaDateOf, arizonaToday, estimateTotals, longDate, storedTotals, type EstimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { kindIsCurrent, lookUpCustomerKind } from "@/lib/estimateShopify";
 import type { EstimatesMe } from "@/lib/estimateAccess";
@@ -55,13 +56,38 @@ export function readPromotion(x: Record<string, unknown>): Promotion {
     starts_on: (x.starts_on as string | null) ?? null, ends_at: (x.ends_at as string | null) ?? null, active: !!x.active };
 }
 
+/** The manufacturers added on Manufacturers & Spec Books, by name (Import A). */
+export async function addedMakers(): Promise<AddedMaker[] | { error: string }> {
+  const { data, error } = await supabase.from("manufacturers").select("key, label, active").eq("built_in", false).order("label", { ascending: true });
+  return error ? { error: error.message } : ((data ?? []) as AddedMaker[]);
+}
+/**
+ * ⚠ EACH FINISH'S MANUFACTURER AGAINST THE LIST AS IT IS NOW (Import A): an added one must
+ * be there, and takes the list's name for it; words typed under Other that are an added
+ * one's name ARE that one (a custom job names its manufacturers in words). An offer counts
+ * by the key. Or the refusal.
+ */
+export function withMakers(doc: EstimateDoc, added: readonly AddedMaker[]): EstimateDoc | { problem: string } {
+  let problem = "";
+  const rooms = doc.rooms.map((r) => ({ ...r, finishes: r.finishes.map((f) => {
+    if (f.maker === "" || (f.maker !== "other" && isListed(f.maker))) return f;
+    const m = f.maker === "other" ? added.find((x) => x.active && x.label.toLowerCase() === f.maker_other.trim().toLowerCase()) : added.find((x) => x.key === f.maker);
+    if (m) return { ...f, maker: m.key, maker_other: m.label };
+    if (f.maker !== "other") problem = `${f.maker_other || "That manufacturer"} is not on the manufacturer list any more. Choose another.`;
+    return f;
+  }) }));
+  return problem ? { problem } : { ...doc, rooms };
+}
+
 /** The settings, the rates and the promotions -- and the booking a document names. */
 export async function loadContext(bookingId: number | null): Promise<EstimateContext | { error: string }> {
-  const [s, r, p] = await Promise.all([
+  const [s, r, p, makers] = await Promise.all([
     supabase.from("estimate_settings").select(SETTINGS_COLUMNS).eq("id", 1).maybeSingle(),
     supabase.from("estimate_tax_rates").select("id, name, rate_milli, active").order("id"),
     supabase.from("estimate_promotions").select(PROMOTION_COLUMNS).order("id"),
+    addedMakers(),
   ]);
+  if ("error" in makers) return makers;
   if (s.error || r.error || p.error) return { error: (s.error ?? r.error ?? p.error)!.message };
   if (!s.data) return { error: "estimate_settings has no row" };
   let booking: BookingSnapshot | null = null;
@@ -81,7 +107,7 @@ export async function loadContext(bookingId: number | null): Promise<EstimateCon
   };
   const rates: TaxRate[] = (r.data ?? []).map((x) => ({ id: Number(x.id), name: String(x.name), rate_milli: Number(x.rate_milli), active: !!x.active }));
   const promotions: Promotion[] = (p.data ?? []).map((x) => readPromotion(x as Record<string, unknown>));
-  return { settings, rates, promotions, booking };
+  return { settings, rates, promotions, booking, makers };
 }
 
 // ── A revision ─────────────────────────────────────────────────────────────
@@ -386,9 +412,12 @@ export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: Est
     Promise<{ doc: EstimateDoc; totals: EstimateTotals; stored: StoredTotals } | NextResponse> {
   const read = readDoc(raw);
   if ("problem" in read) return fail(422, "bad_doc", read.problem);
-  const got = read.doc;
+  let got = read.doc;
   const ctx = await loadContext(got.measuring.measured_by === "jk" ? got.measuring.booking_id : null);
   if ("error" in ctx) return fail(500, "settings_unavailable", "Could not read the estimate settings, so nothing was saved. Try again.");
+  const named = withMakers(got, ctx.makers ?? []);
+  if ("problem" in named) return fail(422, "maker_unavailable", named.problem);
+  got = named;
   for (const a of got.discounts.promotions) {
     const p = ctx.promotions.find((x) => x.id === a.promotion_id);
     const had = prev?.discounts.promotions.some((x) => x.promotion_id === a.promotion_id);

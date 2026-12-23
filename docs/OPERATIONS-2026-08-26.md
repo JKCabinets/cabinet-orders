@@ -2,6 +2,10 @@
 
 **As of 2026-09-15, amended through 2026-12-22 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
 
+⚠ **AMENDED 2026-12-22, night (item 22, Import A).** §1: a manufacturer's multiplier,
+markup and price book; adding a manufacturer. §11: the spec books' files are in no
+backup, like every stored file.
+
 ⚠ **AMENDED 2026-12-22, later (item 18, after the second deploy).** §1: one estimate
 number for each custom quote, and Replace; making or linking a custom quote from an
 estimate; a discount in one of three fields.
@@ -422,6 +426,25 @@ customer keeps the one they have until you send yours. Every older version stays
 custom quote, for the team to open. An accepted estimate has to be canceled first; the
 same window asks why and does both. Someone else has its draft open: ask them to close
 it. An estimate that was itself sent keeps its number: duplicate it, and link the copy.
+
+**A manufacturer's prices** (2026-12-22, night; admins only): Admin → **Manufacturers &
+Spec Books**. For each manufacturer, a **multiplier** (list × multiplier = your cost), a
+**markup** in percent (45, not 1.45) and, if there is one, a **surcharge**. Before you
+save, real cabinets show the price now and with the change. Every change is kept, with
+who made it. Estimates do not take prices from here yet; they will with Import from 2020.
+
+**A new price book:** choose the manufacturer, **Upload a new edition**, choose its PDF.
+It is read in a few seconds and kept as a draft. **Review** lists what looks wrong in it,
+each with a link to its page: keep what is printed, correct it, or leave it out. Then set
+the date it is in effect from, and **Publish**. A published one never changes; **Correct
+it in a new edition** starts a copy. **Changes** shows every price that differs from the
+one before. Only Waypoint's PDF is read so far; for the others, **Upload a spec book**
+takes a CSV, or cells copied from Excel: SKU, then a column for each price. A book over
+50 MB: raise the limit first, in Supabase, Storage, Settings.
+
+**A new manufacturer:** the same page, **Add a manufacturer**. It is in an estimate's
+Manufacturer list at once, and in the promotions' choices, where it has to be ticked to
+count.
 
 **Removing an order that came from Shopify** (2026-10-13): cancel it — or delete
 it — in Shopify. The OMS removes it with its files on its own. It cannot be
@@ -1744,7 +1767,9 @@ mode this system actually has — and **the restore has never been tested**.
   stop when it is on). Recorded only (Garrett). The Storage files are in
   neither backup — item 14. ⚠ Since 2026-12-18 that includes the PDF of every
   estimate marked sent (bucket `estimate-pdfs`): the record of what a customer
-  was given. (This said "Supabase PITR status and retention
+  was given. And since 2026-12-22 the spec books' own files (bucket `spec-books`):
+  keep each PDF on the laptop too; the prices read from it are in the database, which
+  is backed up. (This said "Supabase PITR status and retention
   are still unknown".)
 - **The secrets off the box:** the laptop's only `.env.kamal` copy was from
   2026-05-20, 12 of its 24 keys missing or different — refreshed 2026-11-23,

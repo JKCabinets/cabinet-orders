@@ -66,6 +66,11 @@ export function Fold({ icon, title, value, open, onToggle, children, testid, ton
  * A dropdown that also takes a typed value: its choices, and "Other" -- chosen,
  * the same field takes the words ("Other · Red Mesa Millwork"). `value` is the
  * text; a value not among the choices shows as Other.
+ *
+ * ⚠ IN A DIALOG THE LIST IS LAID OVER IT, NOT INSIDE IT (2026-12-22, Import A): a dialog
+ * scrolls what does not fit, so the list was cut off at its edge -- two manufacturers
+ * showing in "Add a finish". Fixed to the screen there (the dialog's overlay is the whole
+ * screen), above the field when there is more room above, and closed if the dialog scrolls.
  */
 export function Combo({ value, choices, onChange, placeholder, disabled, label, allowOther = true, testid }: {
   value: string; choices: readonly string[]; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; label: string; allowOther?: boolean; testid?: string;
@@ -74,6 +79,16 @@ export function Combo({ value, choices, onChange, placeholder, disabled, label, 
   const [typing, setTyping] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState<CSSProperties | null>(null);
+  const toggle = () => {
+    const el = box.current, r = el?.getBoundingClientRect();
+    if (!open && el?.closest("[role=dialog]") && r) {
+      const below = window.innerHeight - r.bottom - 12, above = r.top - 12, up = below < 300 && above > below;
+      setOver({ position: "fixed", left: r.left, width: r.width, maxHeight: Math.min(340, up ? above : below), ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), marginTop: 0 });
+    } else setOver(null);
+    setOpen(!open);
+  };
   const isOther = value !== "" && !choices.includes(value);
   useEffect(() => {
     if (!open) return;
@@ -81,6 +96,12 @@ export function Combo({ value, choices, onChange, placeholder, disabled, label, 
     document.addEventListener("mousedown", off);
     return () => document.removeEventListener("mousedown", off);
   }, [open]);
+  useEffect(() => {
+    if (!open || !over) return;
+    const moved = (e: Event) => { if (!(e.target instanceof Node) || !list.current?.contains(e.target)) setOpen(false); };
+    window.addEventListener("scroll", moved, true); window.addEventListener("resize", moved);
+    return () => { window.removeEventListener("scroll", moved, true); window.removeEventListener("resize", moved); };
+  }, [open, over]);
   useEffect(() => { if (typing) input.current?.focus(); }, [typing]);
   const showTyped = typing || isOther;
   return (
@@ -91,16 +112,16 @@ export function Combo({ value, choices, onChange, placeholder, disabled, label, 
           <input ref={input} className="bg-transparent outline-none flex-1 min-w-0 text-[13px] text-cream" value={value} maxLength={120} disabled={disabled}
             aria-label={label} placeholder="Type it" onChange={(e) => onChange(e.target.value)} onBlur={() => setTyping(false)} />
         ) : (
-          <button type="button" className="flex-1 min-w-0 text-left truncate" disabled={disabled} aria-label={label} onClick={() => setOpen(!open)}>
+          <button type="button" className="flex-1 min-w-0 text-left truncate" disabled={disabled} aria-label={label} onClick={toggle}>
             {value || <span className="text-cream/40">{placeholder ?? "Choose"}</span>}
           </button>
         )}
-        <button type="button" aria-label={`${label}: choices`} disabled={disabled} onClick={() => setOpen(!open)} className="text-cream/55 hover:text-cream">
+        <button type="button" aria-label={`${label}: choices`} disabled={disabled} onClick={toggle} className="text-cream/55 hover:text-cream">
           <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
       {open && !disabled && (
-        <div className="absolute z-30 mt-1 w-full min-w-[200px] max-h-[280px] overflow-y-auto rounded-xl border border-white/14 bg-[#22302c] shadow-2xl py-1" role="listbox">
+        <div ref={list} style={over ?? undefined} className="absolute z-30 mt-1 w-full min-w-[200px] max-h-[340px] overflow-y-auto rounded-xl border border-white/14 bg-[#22302c] shadow-2xl py-1" role="listbox">
           {choices.length === 0 && <div className="px-3 py-2 text-[12px] text-cream/45">No suggestions yet: choose Other and type it.</div>}
           {choices.map((c) => (
             <button key={c} type="button" role="option" aria-selected={c === value} onClick={() => { onChange(c); setOpen(false); setTyping(false); }}

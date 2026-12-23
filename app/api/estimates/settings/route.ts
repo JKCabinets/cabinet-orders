@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimitOr429 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { requireEstimates } from "@/lib/estimateAccess";
-import { loadContext } from "@/lib/estimateServer";
+import { addedMakers, loadContext } from "@/lib/estimateServer";
 import { CATEGORY_KINDS, isDate, type CategoryKind, type Maker } from "@/lib/estimateDoc";
 import { MAKER_KEYS } from "@/lib/estimateMakers";
 
@@ -21,7 +21,8 @@ import { MAKER_KEYS } from "@/lib/estimateMakers";
  * 5%"), its percent or the customer's trade tier, what it counts (the Cabinets
  * or every category), who may have it (retail and trade, retail only, trade
  * accounts only), its qualifying MANUFACTURERS -- each of the eight its own
- * choice (1c; 1b's four brand groups are no longer written) -- minimum, dates,
+ * choice (1c; 1b's four brand groups are no longer written), and each added on
+ * Manufacturers & Spec Books (Import A) -- minimum, dates,
  * first-time question, whether it combines with other offers, and whether it
  * is on.
  *
@@ -35,7 +36,7 @@ const whole = (v: unknown, lo: number, hi: number): v is number => typeof v === 
 async function fresh(access: string) {
   const ctx = await loadContext(null);
   if ("error" in ctx) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
-  return NextResponse.json({ settings: ctx.settings, rates: ctx.rates, promotions: ctx.promotions, me: { access } });
+  return NextResponse.json({ settings: ctx.settings, rates: ctx.rates, promotions: ctx.promotions, makers: ctx.makers ?? [], me: { access } });
 }
 
 export async function GET(req: NextRequest) {
@@ -118,8 +119,10 @@ export async function PUT(req: NextRequest) {
     if (p.counts !== "cabinets" && p.counts !== "all") return fail(422, "What it counts: the Cabinets, or every category.");
     if (p.customers !== "all" && p.customers !== "retail" && p.customers !== "trade") return fail(422, "Eligible customers: retail and trade, retail only, or trade accounts only.");
     if (p.tier && p.customers !== "trade") return fail(422, "A promotion at the customer's trade tier is for trade accounts only.");
-    const makers = p.eligible_makers;
-    if (!Array.isArray(makers) || makers.length === 0 || !makers.every((m) => (MAKER_KEYS as readonly string[]).includes(String(m))) || new Set(makers).size !== makers.length) return fail(422, "Which manufacturers qualify: at least one.");
+    const makers = p.eligible_makers, added = await addedMakers();
+    if ("error" in added) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the manufacturers, so nothing was saved. Try again." }, { status: 500 });
+    const keys: Maker[] = [...MAKER_KEYS, ...added.map((m) => m.key)];
+    if (!Array.isArray(makers) || makers.length === 0 || !makers.every((m) => keys.includes(String(m))) || new Set(makers).size !== makers.length) return fail(422, "Which manufacturers qualify: at least one.");
     if (typeof p.first_time_only !== "boolean" || typeof p.active !== "boolean" || typeof p.combinable !== "boolean") return fail(422, "First-time only, combines with other offers and active: yes or no.");
     if (!(p.starts_on === null || isDate(p.starts_on))) return fail(422, "Starts: a date, or none.");
     if (!(p.ends_on === null || isDate(p.ends_on))) return fail(422, "Ends: a date, or none.");
@@ -127,7 +130,7 @@ export async function PUT(req: NextRequest) {
     // Its last day, to 11:59:59 p.m. in Arizona (UTC-7 all year).
     // In the list's order, so the same choice is always stored the same way.
     const row = { name, label, percent_bp: p.percent_bp, tier: p.tier, minimum_cents: p.minimum_cents,
-      eligible_makers: MAKER_KEYS.filter((k) => (makers as string[]).includes(k)) as Maker[],
+      eligible_makers: keys.filter((k) => (makers as string[]).includes(k)),
       counts: p.counts, customers: p.customers, first_time_only: p.first_time_only, combinable: p.combinable,
       starts_on: p.starts_on ?? null, ends_at: p.ends_on ? `${p.ends_on}T23:59:59-07:00` : null, active: p.active, updated_by: by, updated_at: now };
     if (p.id === undefined || p.id === null) {

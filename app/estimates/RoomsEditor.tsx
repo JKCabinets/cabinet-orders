@@ -37,7 +37,7 @@ import {
   CATEGORY_KINDS, CATEGORY_LABELS, categoryName, filledLines, newCategory, newFinish, newLine, newRoom,
   type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
-import { APPLIES_TO, MAKERS, MAKER_LABEL, type Maker } from "@/lib/estimateMakers";
+import { APPLIES_TO, MAKERS, makerName, type AddedMaker, type Maker } from "@/lib/estimateMakers";
 import { categoryCents, categoryCentsBy, lineCents, longDate, money, roomCents } from "@/lib/estimateMath";
 import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
 import { GroupDiscounts } from "./GroupDiscounts";
@@ -46,11 +46,15 @@ import { DoorNumber, GroupNumbers, RoomReads, foldedNumbers } from "./RoomQuanti
 import { Card, Combo, FIELD, KICKER, LABEL, Modal } from "./ui";
 
 type Edit = (fn: (d: EstimateDoc) => void) => void;
-export type MakerOptions = Record<Maker, { door_styles: string[]; finishes: string[]; from: string }>;
+/** What each manufacturer's dropdowns suggest, and the manufacturers added on Manufacturers & Spec Books (Import A). */
+export type MakerOptions = { by: Record<string, { door_styles: string[]; finishes: string[]; from: string }>; added: AddedMaker[] };
 
 const MAKER_CHOICES = MAKERS.filter((m) => m.key !== "other").map((m) => m.label);
-const makerText = (f: Pick<EstimateFinish, "maker" | "maker_other">) => (f.maker === "other" ? f.maker_other : f.maker ? MAKER_LABEL[f.maker] : "");
-const fromMakerText = (t: string): { maker: Maker | ""; maker_other: string } => {
+const makerText = (f: Pick<EstimateFinish, "maker" | "maker_other">) => (f.maker === "other" ? f.maker_other : makerName(f.maker, f.maker_other));
+/** ⚠ An added one's name goes in the document with its key (lib/estimateMakers). */
+const fromMakerText = (t: string, added: readonly AddedMaker[]): { maker: Maker | ""; maker_other: string } => {
+  const a = added.find((x) => x.label === t);
+  if (a) return { maker: a.key, maker_other: a.label };
   const m = MAKERS.find((x) => x.key !== "other" && x.label === t);
   return m ? { maker: m.key, maker_other: "" } : t ? { maker: "other", maker_other: t.slice(0, 120) } : { maker: "other", maker_other: "" };
 };
@@ -204,10 +208,13 @@ function RoomCard({ room, index, open, onToggle, edit, readOnly, manager, option
 }
 
 function FinishFields({ f, set, options, disabled }: { f: EstimateFinish; set: (p: Partial<EstimateFinish>) => void; options: MakerOptions | null; disabled: boolean }) {
-  const o = f.maker && options ? options[f.maker] : null;
+  const o = f.maker && options ? options.by[f.maker] : null, added = options?.added ?? [];
+  // One of this finish's own not on the list (taken off it since) still shows as chosen, not as typed.
+  const own = f.maker !== "other" && makerText(f) && !MAKER_CHOICES.includes(makerText(f)) && !added.some((a) => a.label === makerText(f)) ? [makerText(f)] : [];
   return {
     applies: <Combo label="Applies to" value={f.applies_to} choices={APPLIES_TO} disabled={disabled} placeholder="Applies to" onChange={(v) => set({ applies_to: v.slice(0, 120) })} />,
-    maker: <Combo label="Manufacturer" value={makerText(f)} choices={MAKER_CHOICES} disabled={disabled} placeholder="Choose manufacturer" onChange={(v) => set(fromMakerText(v))} />,
+    maker: <Combo label="Manufacturer" value={makerText(f)} choices={[...MAKER_CHOICES, ...added.map((a) => a.label), ...own]} disabled={disabled} placeholder="Choose manufacturer"
+      onChange={(v) => { if (!own.includes(v)) set(fromMakerText(v, added)); }} />,
     door: <Combo label="Door style" value={f.door_style} choices={o?.door_styles ?? []} disabled={disabled} placeholder="Choose door style" onChange={(v) => set({ door_style: v.slice(0, 120) })} />,
     finish: <Combo label="Finish" value={f.finish} choices={o?.finishes ?? []} disabled={disabled} placeholder="Choose finish" onChange={(v) => set({ finish: v.slice(0, 120) })} />,
   };
@@ -253,7 +260,7 @@ function FinishModal({ room, index, options, onClose, onAdd }: { room: EstimateR
         <label><span className={LABEL}>Manufacturer</span>{parts.maker}</label>
         <label><span className={LABEL}>Finish</span>{parts.finish}</label>
       </div>
-      {f.maker && options?.[f.maker]?.from === "estimates" && <p className="text-[11.5px] text-cream/50 mt-2">Door styles and finishes suggested from earlier estimates for this manufacturer.</p>}
+      {f.maker && options?.by[f.maker]?.from === "estimates" && <p className="text-[11.5px] text-cream/50 mt-2">Door styles and finishes suggested from earlier estimates for this manufacturer.</p>}
     </Modal>
   );
 }

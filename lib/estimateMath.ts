@@ -36,7 +36,7 @@
 import type {
   CategoryKind, EstimateDoc, EstimateCategory, EstimateLine, EstimateRoom, AppliedPromotion, GroupDiscount,
 } from "@/lib/estimateDoc";
-import { MAKER_KEYS, MAKER_SHORT, type Maker } from "@/lib/estimateMakers";
+import { MAKER_KEYS, MAKER_SHORT, isListed, type Maker } from "@/lib/estimateMakers";
 
 /** a × b / d, rounded half up -- exact (BigInt), for a, b ≥ 0 and d > 0. */
 export function mulDivHalfUp(a: number, b: number, d: number): number {
@@ -189,14 +189,21 @@ export type StoredTotals = { subtotal: number; discount: number; delivery: numbe
 export const storedTotals = (t: EstimateTotals): StoredTotals =>
   ({ subtotal: t.subtotal, discount: t.discount, delivery: t.delivery, tax: t.tax, credit: t.credit, total: t.total });
 
-/** "Select, J&K, HCI or Waypoint"; all eight -- "every manufacturer's". In the list's order. */
-export function eligibleMakersText(makers: readonly Maker[]): string {
-  if (MAKER_KEYS.every((k) => makers.includes(k))) return "every manufacturer's";
-  const names = MAKER_KEYS.filter((k) => makers.includes(k)).map((k) => MAKER_SHORT[k]);
+/**
+ * "Select, J&K, HCI or Waypoint"; all eight and every one added -- "every manufacturer's".
+ * In the list's order, then any added, by the names given (`added`: key -> name); one with
+ * none is "added manufacturers'".
+ */
+export function eligibleMakersText(makers: readonly Maker[], added: Readonly<Record<string, string>> = {}): string {
+  if (MAKER_KEYS.every((k) => makers.includes(k)) && Object.keys(added).every((k) => makers.includes(k))) return "every manufacturer's";
+  const names = [...new Set([...MAKER_KEYS.filter((k) => makers.includes(k)).map((k) => MAKER_SHORT[k]), ...makers.filter((k) => !isListed(k)).map((k) => added[k] ?? "added manufacturers'")])];
   return names.length <= 1 ? (names[0] ?? "no") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
-const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_makers">) =>
-  `${eligibleMakersText(p.eligible_makers)} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
+/** The names of the added manufacturers this document has: what is said of it can name those. */
+const addedNames = (doc: EstimateDoc): Record<string, string> =>
+  Object.fromEntries(doc.rooms.flatMap((r) => r.finishes).filter((f) => f.maker && !isListed(f.maker)).map((f) => [f.maker, f.maker_other]));
+const whatCounts = (p: Pick<AppliedPromotion, "counts" | "eligible_makers">, doc: EstimateDoc) =>
+  `${eligibleMakersText(p.eligible_makers, addedNames(doc))} ${p.counts === "cabinets" ? "cabinetry" : "products"}`;
 
 const kindOf = (doc: EstimateDoc, categoryId: string): CategoryKind => doc.rooms.flatMap((r) => r.categories).find((c) => c.id === categoryId)?.kind ?? "other";
 
@@ -227,9 +234,9 @@ export function offerStatus(doc: EstimateDoc, p: AppliedPromotion): OfferStatus 
   if (p.first_time_only && !p.first_time_confirmed) return no("Answer the first-time customer question to apply the offer.");
   if (qualifying < p.minimum_cents) {
     const less = groupDiscountsOf(doc).some((g) => g.cents > 0 && countsCategory(p.counts, kindOf(doc, g.category_id)));
-    return no(`The ${name} needs ${money(p.minimum_cents)} of ${whatCounts(p)}; this estimate has ${money(qualifying)}${less ? " after its groups' discounts" : ""}.`);
+    return no(`The ${name} needs ${money(p.minimum_cents)} of ${whatCounts(p, doc)}; this estimate has ${money(qualifying)}${less ? " after its groups' discounts" : ""}.`);
   }
-  if (qualifying === 0) return no(`There is no ${whatCounts(p)} on this estimate.`);
+  if (qualifying === 0) return no(`There is no ${whatCounts(p, doc)} on this estimate.`);
   return { ...base, cents: mulDivHalfUp(qualifying, pct, 10000), applies: true, reason: "" };
 }
 

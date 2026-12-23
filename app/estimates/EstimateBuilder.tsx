@@ -252,7 +252,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       try {
         const res = await fetch("/api/estimates/options");
         const body = await res.json().catch(() => null);
-        if (live && res.ok && body?.byMaker) setOptions(body.byMaker as MakerOptions);
+        if (live && res.ok && body?.byMaker) setOptions({ by: body.byMaker as MakerOptions["by"], added: Array.isArray(body.added) ? body.added as MakerOptions["added"] : [] });
       } catch { /* suggestions only */ }
     })();
     return () => { live = false; };

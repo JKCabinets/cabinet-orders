@@ -46,8 +46,8 @@ import {
   addDays, arizonaDateOf, estimateTotals, longDate, parseMoney, money, percentText,
 } from "@/lib/estimateMath";
 import {
-  BRAND_KEYS, MAKER_KEYS, makerName, makerOfText, makersOfLines,
-  type BrandGroup, type Maker,
+  BRAND_KEYS, isListed, isMakerKey, makerName, makerOfText, makersOfLines,
+  type AddedMaker, type BrandGroup, type Maker,
 } from "@/lib/estimateMakers";
 import type { CustomSpecs, SkuItem } from "@/lib/data";
 import type { QuoteRequest } from "@/lib/quoteSubmission";
@@ -304,6 +304,8 @@ export interface EstimateContext {
   promotions: Promotion[];
   /** The booking the document names, when it names one. */
   booking: BookingSnapshot | null;
+  /** The manufacturers added on Manufacturers & Spec Books (Import A); none when not given. */
+  makers?: AddedMaker[];
 }
 
 // ── Making ─────────────────────────────────────────────────────────────────
@@ -673,8 +675,11 @@ function readRooms(raw: unknown, v: DocV): { rooms: unknown[] } | Problem {
         if (!oneOf(f.line, ["select", "jk", "hci", "other"] as const) || !str(f.name, LIMITS.name) || !str(f.manufacturer, LIMITS.name)) return { problem: `${rn}: a finish could not be read.` };
         finishes.push({ id: f.id, name: f.name, line: f.line, manufacturer: f.manufacturer, door_style: f.door_style, finish: f.finish });
       } else {
-        if (!str(f.applies_to, LIMITS.name) || !(f.maker === "" || oneOf(f.maker, MAKER_KEYS)) || !str(f.maker_other, LIMITS.name)) return { problem: `${rn}: a finish could not be read.` };
-        if (f.maker !== "other" && f.maker_other !== "") return { problem: `${rn}: a finish's typed manufacturer is only for Other.` };
+        if (!str(f.applies_to, LIMITS.name) || !(f.maker === "" || isMakerKey(f.maker)) || !str(f.maker_other, LIMITS.name)) return { problem: `${rn}: a finish could not be read.` };
+        // One of the list's own has its name in the code; one added since carries it here (lib/estimateMakers).
+        const own = f.maker === "" || (f.maker !== "other" && isListed(f.maker));
+        if (own && f.maker_other !== "") return { problem: `${rn}: a finish's typed manufacturer is only for Other.` };
+        if (!own && f.maker !== "other" && !f.maker_other.trim()) return { problem: `${rn}: a finish's manufacturer has no name.` };
         finishes.push({ id: f.id, applies_to: f.applies_to, maker: f.maker, maker_other: f.maker_other, door_style: f.door_style, finish: f.finish });
       }
     }
@@ -712,7 +717,7 @@ function readRooms(raw: unknown, v: DocV): { rooms: unknown[] } | Problem {
  */
 function readTerms(ds: Record<string, unknown>, v: DocV): AppliedPromotion | null {
   let makers: Maker[] | null;
-  if (v >= 3) makers = "eligible_lines" in ds ? null : subset(ds.eligible_makers, MAKER_KEYS);
+  if (v >= 3) makers = "eligible_lines" in ds || !Array.isArray(ds.eligible_makers) || !ds.eligible_makers.every(isMakerKey) ? null : subset(ds.eligible_makers, ds.eligible_makers);
   else { const lines = subset(ds.eligible_lines, BRAND_KEYS); makers = lines ? makersOfLines(lines) : null; }
   if (!whole(ds.promotion_id, 1, Number.MAX_SAFE_INTEGER) || typeof ds.first_time_confirmed !== "boolean" || !str(ds.name, LIMITS.name)
       || !whole(ds.percent_bp, 0, 10000) || !whole(ds.minimum_cents, 0, LIMITS.amountCents) || !makers || typeof ds.first_time_only !== "boolean"
