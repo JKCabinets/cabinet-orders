@@ -33,22 +33,23 @@ from 2020 Design with Manufacturers & Spec Books, designed (§6.40). On
 2026-12-22: both agreed, with a discount on one group added to Deploy 2 and
 pricing by manufacturer (§6.41); then Deploy 2 built, migrated, deployed and
 LIVE (§6.42); Garrett's look at it, four changes and the email in spam,
-designed and decided (§6.43) — to build next, then item 22's Import A.
+designed and decided (§6.43), built, migrated, deployed and LIVE (§6.44) — item
+22's Import A next.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo45.tar.gz HEAD && cd ~ && sha256sum repo45.tar.gz > repo45_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo46.tar.gz HEAD && cd ~ && sha256sum repo46.tar.gz > repo46_tar_gz.sha256
    ```
-2. **Upload** `repo45.tar.gz`, `repo45_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-22c.tar.gz` with its
-   `harness-2026-12-22c_tar_gz.sha256` (handed over together, 2026-12-22) —
+2. **Upload** `repo46.tar.gz`, `repo46_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-22d.tar.gz` with its
+   `harness-2026-12-22d_tar_gz.sha256` (handed over together, 2026-12-22) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
-   two deploys' files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
-   §6.29, §6.30, §6.32, §6.34, §6.35, §6.37, §6.42), and item 22's package and
+   three deploys' files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
+   §6.29, §6.30, §6.32, §6.34, §6.35, §6.37, §6.42, §6.44), and item 22's package and
    readers (§6.40). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
@@ -56,35 +57,37 @@ designed and decided (§6.43) — to build next, then item 22's Import A.
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18, four changes after Deploy 2, decided (2026-12-22)"* (its hash: `git
-log -1`), `HEAD~1` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
-(2026-12-22)"*, `HEAD~2` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
-its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~3` `05b6f9b`
+item 18 part 1d, one estimate number, live (2026-12-22)"*, `HEAD~1` *"Item 18 part
+1d: one estimate number for each custom quote; lit buttons (2026-12-22)"*
+(deployed), `HEAD~2` *"Docs: item 18, four changes after Deploy 2, decided
+(2026-12-22)"* (their hashes: `git log -3`), `HEAD~3` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
+(2026-12-22)"*, `HEAD~4` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
+its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~5` `05b6f9b`
 *"Docs: items 18 and 22 agreed; group discounts, pricing by manufacturer
-(2026-12-22)"*, `HEAD~4` `588ca8a` *"Docs: item 18
-Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~5`
-`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~6`
-`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~7`
+(2026-12-22)"*, `HEAD~6` `588ca8a` *"Docs: item 18
+Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~7`
+`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~8`
+`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~9`
 `2c90a50` *"Item 18 part 1d, Deploy 1: an accepted estimate protected
-(2026-12-21)"* (deployed), `HEAD~8` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~9` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+(2026-12-21)"* (deployed), `HEAD~10` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~11` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~10` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~11` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~12` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~13` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~14` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~15` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~16` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~17` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~18` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~19` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~20` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~21`
+`HEAD~12` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~13` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~14` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~15` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~16` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~17` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~18` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~19` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~20` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~21` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~22` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~23`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~22` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~24` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~2`, `e587010`, part 1d's second deploy** (§6.42); against
+running image is `HEAD~1`, one estimate number** (§6.44); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -96,9 +99,10 @@ as expected), **item 19's** (`2026-12-16-measuring-bookings.sql`, run
 line as expected), **part 1b's** (`2026-12-18-estimates-1b.sql`, run
 2026-12-18 before the deploy, its check line as expected, §6.30), **part
 1c's** (`2026-12-19-estimates-1c.sql`, run 2026-12-19 before the deploy, its
-check line as expected, §6.34) **and part 1d's two**
+check line as expected, §6.34) **and part 1d's three**
 (`2026-12-21-estimates-1d-protect.sql`, run 2026-12-21 before its deploy,
-§6.37; `2026-12-22-estimates-1d.sql`, run before its deploy, §6.42). **DNS:** `estimates.jkcabinets2you.com` → the
+§6.37; `2026-12-22-estimates-1d.sql`, run before its deploy, §6.42;
+`2026-12-22-estimates-one-number.sql`, run before its deploy, §6.44). **DNS:** `estimates.jkcabinets2you.com` → the
 box (Garrett, 2026-12-19), the customer's estimate pages' own host.
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
@@ -327,7 +331,8 @@ being added is how 16.4.0's critical advisories were found.
      deployed and LIVE 2026-12-19 (§6.34), its live test and one fix LIVE
      2026-12-21 (§6.35), 1d designed and decided (§6.36), its first
      deploy LIVE 2026-12-21 (§6.37), its second decided (§6.38, §6.39,
-     §6.41), LIVE 2026-12-22 (§6.42), four changes to it decided (§6.43);
+     §6.41), LIVE 2026-12-22 (§6.42), four changes to it decided (§6.43) and
+     LIVE the same day (§6.44);
      19 (measuring
      bookings) ✅ DONE — designed (§6.25), built, deployed and LIVE 2026-12-16
      (§6.26).
@@ -405,8 +410,9 @@ being added is how 16.4.0's critical advisories were found.
      it in the email; an accepted estimate canceled, never revised, its copy the
      next revision; each link its own revision's; the acceptance's full record;
      quantities by room; a discount on one group; what was sent kept as sent.
-     ⚠ **Next: Garrett's four changes to it, and the email's pictures (§6.43)**,
-     decided 2026-12-22 — to build. Then, in his order: the
+     ✅ **His four changes to it, and the email's pictures (§6.43), DONE — built,
+     migrated, deployed and LIVE 2026-12-22 (§6.44)**: one estimate number for
+     each custom quote, its versions stacked. Then, in his order: the
      acceptance receipt, Converted to Order, the terms and expiration as
      settings, the one-time code. Later, not scheduled: **protected design
      layouts** (§6.38).
@@ -440,8 +446,9 @@ being added is how 16.4.0's critical advisories were found.
      price book, its exceptions settled by the designer, and made a draft
      estimate; an admin page for the books. Waypoint first, then Superior and
      Primary. Designed 2026-12-21 (§6.40), ✅ **agreed 2026-12-22 with
-     pricing by manufacturer (§6.41)**. **Import A follows item 18's four
-     changes (§6.43)**; Deploy 2, whose document it writes to, is live (§6.42).
+     pricing by manufacturer (§6.41)**. ⚠ **Next: Import A** — item 18's
+     Deploy 2, whose document it writes to, and its four changes are live (§6.42,
+     §6.44).
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -595,7 +602,7 @@ Garrett's four changes to it, designed (§6.31), and as built and live
 and decided (§6.38, §6.39); item 22, estimates imported from 2020 Design
 (§6.40); both agreed, with group discounts and pricing by manufacturer
 (§6.41); Deploy 2 as built and live (§6.42); and four changes to it, decided
-(§6.43).
+(§6.43) and as built and live (§6.44).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -5853,3 +5860,94 @@ code, still to read whole:** `estimateSend`, `estimatePdf`, `estimateContact`, t
 `OrdersHubClient`.
 
 **After it:** item 22's Import A.
+
+### 6.44 Item 18, part 1d — one custom quote, one estimate number; quantity in the group; a discount's three fields; lit buttons: AS BUILT, migrated, deployed, LIVE (2026-12-22)
+
+Built to §6.43. What the system does now is OMS-STATE's "Estimates — part 1d, one
+number" and §1's pills; this is the record. Garrett saw pictures of the real screens,
+on made-up customers, before the deploy: *"Looks perfect"*.
+
+**His answers since the design:** the outlines (point 6): *"b"* — softer, the whole
+OMS. And the colours, from boards 8 to 10: *"Green for all progress and saves and
+terracotta for all cancel and delete functions if that makes sense."* ⚠ **That
+supersedes point 3's terracotta for the next step** (and board 12's drawing of it).
+
+- **The migration** (`2026-12-22-estimates-one-number.sql`, sha256 `add8c662…`; run before
+  the deploy). Four functions new (`estimate_replace`, `estimate_of_job`,
+  `estimate_later_revision`, `estimate_seen`), none gone, every signature and grant
+  kept, no table, column, trigger or row changed. Remade: version 4's check,
+  `estimate_create`, `_link`, `_save`, `_lease`, `_mark_sent`, `_delete_draft`, and for
+  the fault below `_cancel`, `_decide`, `_archive`.
+- **The code** — 5 files new (`LinkDialog`, `ReplaceDialog`, the two pictures, the
+  migration), 50 changed. Not among them: the customer's page and its answers, the
+  PDF, what the customer reads, the terms, sending.
+- **Where the build went past the design:**
+  - ⚠ **A fault in the live database, found proving Replace.** Canceling an accepted
+    estimate, taking a Mark accepted back to sent, or archiving it, in the same instant
+    as its quote changed stage or its follow-up was marked done, stopped one of the two
+    with a database error — each waited for the other; nothing was half done. Those
+    functions held the estimate `for update`, which kept out even the stage's own line
+    on its trail. `for no key update` now.
+  - ⚠ **A replaced draft's measuring credit.** Its credit is free for another estimate
+    while it is replaced. Should it be the draft again, it claims it again as it is
+    sent, or is not sent.
+  - **The colours reach further than the design's pages**, by his rule: the order
+    lists' step buttons (Claim, Submit order, the next stage) are a green tint, New
+    custom job on the dashboard, Create claim and Record the claim lit green, the bulk
+    bar's and Team's Delete terracotta. A terracotta tint there now read as a cancel.
+  - **On a phone, an order's buttons go under its name**: the claim covered the name
+    (live before this).
+  - **A canceled estimate with its copy in progress** is under Older versions: the
+    customer has nothing.
+  - The quote's two panels had one React key: each its own now.
+- **The proof** (`prove_1f.py`, `proof_1f.txt`, `proof_one_number_migration.txt`; none
+  failed): the migration's own 52 checks (twice, nothing changed to the byte; a
+  failure at the very last write undone whole; twenty-two races, nearly all of 25 rounds: two
+  replaces, two links, a make and a link, a save as it moves, the customer accepting as
+  it is replaced, a stage move); Replace by the routes against twelve states of the
+  quote's estimate, with who and when it is refused, and its credit (109); the new
+  windows and the stack (44); 30 of the pure parts; and every suite of Deploy
+  2 carried forward (89, 32, 34, 101, 62). ⚠ **6,000 documents as the
+  database holds them: totals, rows, quantities and the customer's view the same by the
+  live code and the new. The 17 estimates stored before, in three formats, as sent
+  before Deploy 2 and since: 102 PDFs, 170 pages, the text and the picture the same.**
+  **Between the migration and the deploy**, the live code on the migrated database: its
+  own suites, all but the one step that makes a second estimate on a quote. The
+  typecheck with an error planted in each of 51 files. **25 faults planted, each
+  caught.** `next build` served: both hosts (64, the two pictures and nothing else of
+  the app's files); Chrome (36 and 44): every action pressed while a save was
+  under way, each window at a computer and a phone, thirteen main pages, and every lit
+  button's words read for contrast, 4.7 to 1 or better.
+- ⚠ **The two attempts, before and after, in Chrome:** the live code, Create pressed
+  while the page said Saving…: *"message none; linked: no"*, and a second press made it.
+  This one: one press.
+- **The chain:** as Deploy 2's; it names any quote with two numbers from before.
+- **Deployed and LIVE:** *"Item 18 part 1d: one estimate number for each custom quote;
+  lit buttons (2026-12-22)"* — its hash: `git log -2`.
+- ⚠ **Rolled back** after either is used: Deploy 2's code reads a flat discount on the
+  whole estimate as nothing off, and a number typed in a group as missing. The
+  documents are whole; come forward again rather than save over them. Its database
+  functions stay either way.
+- **The live look:** to do — an estimate made and linked in one press; Replace over a
+  sent one, and the older version opened from its quote; the next email to Yahoo, its
+  pictures from our own host, as the test of §6.43 point 7. Still open from Deploy 2: an
+  acceptance, a cancel with a revised copy, JK-EST-1003 unchanged; and the default
+  **Your next step** (§6.42).
+- **Next: item 22, Import A** (§6.40, §6.41 B). Needed from Garrett for it: a Cabinet
+  List with a quantity of 2, and its quote; whether March 2025 is Waypoint's current
+  list, or its prices as Excel; one job already priced from Waypoint.
+- **The harness** (`harness-2026-12-22d.tar.gz`, its sha256 in `harness-2026-12-22d_tar_gz.sha256`, handed
+  over together): `prove_1f.py`, `prove_one_number_migration.py`, `mk_1f*.py`,
+  `tests/est1f_*`, `e3_serve.sh`, `e3_browser.sh`, `est1f_pdfs.sh`,
+  `chain_1d_one_number/`; the PostgREST stand-in answers searches, the order lists and
+  a kept file.
+
+**The 2026-12-22 lessons (item 18, one number):**
+- **Race the new thing against everything that touches the same rows**, not only
+  against itself. Two replaces at once were right the first time; a replace beside a
+  stage move found a fault that had been live for a day.
+- **An action that cannot go on must say so.** Create, Send, Link and four more each
+  returned without a word while a save was under way. No error was ever logged, because
+  nothing had failed.
+- **A colour is a rule once it means something.** When terracotta came to mean cancel,
+  every place it still meant "next" became wrong, on pages nobody had asked about.
