@@ -33,61 +33,64 @@ from 2020 Design with Manufacturers & Spec Books, designed (§6.40). On
 2026-12-22: both agreed, with a discount on one group added to Deploy 2 and
 pricing by manufacturer (§6.41); then Deploy 2 built, migrated, deployed and
 LIVE (§6.42); Garrett's look at it, four changes and the email in spam,
-designed and decided (§6.43), built, migrated, deployed and LIVE (§6.44) — item
-22's Import A next.
+designed and decided (§6.43), built, migrated, deployed and LIVE (§6.44); and item
+22's Import A, Manufacturers & Spec Books, built, migrated, deployed and LIVE
+(§6.45) — Import B next.
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo46.tar.gz HEAD && cd ~ && sha256sum repo46.tar.gz > repo46_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo47.tar.gz HEAD && cd ~ && sha256sum repo47.tar.gz > repo47_tar_gz.sha256
    ```
-2. **Upload** `repo46.tar.gz`, `repo46_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-22d.tar.gz` with its
-   `harness-2026-12-22d_tar_gz.sha256` (handed over together, 2026-12-22) —
+2. **Upload** `repo47.tar.gz`, `repo47_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-22e.tar.gz` with its
+   `harness-2026-12-22e_tar_gz.sha256` (handed over together, 2026-12-22) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
    three deploys' files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
    §6.29, §6.30, §6.32, §6.34, §6.35, §6.37, §6.42, §6.44), and item 22's package and
-   readers (§6.40). Check both hashes — by VALUE: an upload
+   readers (§6.40) and its Import A's (§6.45). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 18 part 1d, one estimate number, live (2026-12-22)"*, `HEAD~1` *"Item 18 part
-1d: one estimate number for each custom quote; lit buttons (2026-12-22)"*
-(deployed), `HEAD~2` *"Docs: item 18, four changes after Deploy 2, decided
-(2026-12-22)"* (their hashes: `git log -3`), `HEAD~3` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
-(2026-12-22)"*, `HEAD~4` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
-its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~5` `05b6f9b`
+item 22, Import A live (2026-12-22)"*, `HEAD~1` *"Item 22, Import A: Manufacturers &
+Spec Books (2026-12-22)"* (deployed) (their hashes: `git log -2`), `HEAD~2` `77ae0f0`
+*"Docs: item 18 part 1d, one estimate number, live (2026-12-22)"*, `HEAD~3` `7770924`
+*"Item 18 part 1d: one estimate number for each custom quote; lit buttons
+(2026-12-22)"* (deployed), `HEAD~4` `8ce26fe` *"Docs: item 18, four changes after
+Deploy 2, decided (2026-12-22)"*, `HEAD~5` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
+(2026-12-22)"*, `HEAD~6` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
+its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~7` `05b6f9b`
 *"Docs: items 18 and 22 agreed; group discounts, pricing by manufacturer
-(2026-12-22)"*, `HEAD~6` `588ca8a` *"Docs: item 18
-Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~7`
-`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~8`
-`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~9`
+(2026-12-22)"*, `HEAD~8` `588ca8a` *"Docs: item 18
+Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~9`
+`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~10`
+`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~11`
 `2c90a50` *"Item 18 part 1d, Deploy 1: an accepted estimate protected
-(2026-12-21)"* (deployed), `HEAD~10` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~11` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+(2026-12-21)"* (deployed), `HEAD~12` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~13` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~12` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~13` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~14` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~15` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~16` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~17` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~18` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~19` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~20` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~21` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~22` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~23`
+`HEAD~14` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~15` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~16` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~17` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~18` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~19` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~20` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~21` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~22` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~23` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~24` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~25`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~24` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~26` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~1`, one estimate number** (§6.44); against
+running image is `HEAD~1`, Import A** (§6.45); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -102,7 +105,8 @@ line as expected), **part 1b's** (`2026-12-18-estimates-1b.sql`, run
 check line as expected, §6.34) **and part 1d's three**
 (`2026-12-21-estimates-1d-protect.sql`, run 2026-12-21 before its deploy,
 §6.37; `2026-12-22-estimates-1d.sql`, run before its deploy, §6.42;
-`2026-12-22-estimates-one-number.sql`, run before its deploy, §6.44). **DNS:** `estimates.jkcabinets2you.com` → the
+`2026-12-22-estimates-one-number.sql`, run before its deploy, §6.44), **and item
+22's** (`2026-12-23-spec-books.sql`, run before its deploy, §6.45). **DNS:** `estimates.jkcabinets2you.com` → the
 box (Garrett, 2026-12-19), the customer's estimate pages' own host.
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
@@ -446,9 +450,16 @@ being added is how 16.4.0's critical advisories were found.
      price book, its exceptions settled by the designer, and made a draft
      estimate; an admin page for the books. Waypoint first, then Superior and
      Primary. Designed 2026-12-21 (§6.40), ✅ **agreed 2026-12-22 with
-     pricing by manufacturer (§6.41)**. ⚠ **Next: Import A** — item 18's
-     Deploy 2, whose document it writes to, and its four changes are live (§6.42,
-     §6.44).
+     pricing by manufacturer (§6.41)**. ✅ **Import A DONE — Manufacturers & Spec
+     Books, built, migrated, deployed and LIVE 2026-12-22 (§6.45)**: a price book read,
+     reviewed and published from a date (Waypoint's March 2025 is the current
+     one: Garrett), each manufacturer's multiplier and markup, a manufacturer
+     added. ⚠ **Next: Import
+     B** — Import from 2020, once Garrett has sent its samples (§6.45).
+   - **23. The Admin page's first draw** (found building Import A, on the live
+     code too). In Chrome's console, React says what the server drew is not what
+     the page drew (error 418), and draws it again. Nothing is seen or lost. To
+     look at, if wanted. Not yet chosen.
 6. ⚠ **IN THREE BUNDLES (Garrett, 2026-11-23: "lets proceed with your
    recommendations").** Bundle 1, what staff screens show wrong — the
    backorders sort, the calendar's saves, the strip's claim, the projects
@@ -602,7 +613,8 @@ Garrett's four changes to it, designed (§6.31), and as built and live
 and decided (§6.38, §6.39); item 22, estimates imported from 2020 Design
 (§6.40); both agreed, with group discounts and pricing by manufacturer
 (§6.41); Deploy 2 as built and live (§6.42); and four changes to it, decided
-(§6.43) and as built and live (§6.44).
+(§6.43) and as built and live (§6.44); and item 22's Import A as built and live
+(§6.45).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -5951,3 +5963,79 @@ supersedes point 3's terracotta for the next step** (and board 12's drawing of i
   nothing had failed.
 - **A colour is a rule once it means something.** When terracotta came to mean cancel,
   every place it still meant "next" became wrong, on pages nobody had asked about.
+
+### 6.45 Item 22, Import A — Manufacturers & Spec Books: AS BUILT, migrated, deployed, LIVE (2026-12-22)
+
+Built to §6.40 as amended by §6.41 B, and to the agreed screen (canvas board 2). What
+the system does now is OMS-STATE's "Manufacturers & Spec Books"; this is the record.
+Garrett saw seven pictures of the real page, with the real March 2025 book in it, before
+the deploy: *"All pictures look perfect. And yes, all of these are up to date"* — so the
+March 2025 Waypoint book is the current one, and Superior's and Primary's with it.
+
+- **The migration** (`2026-12-23-spec-books.sql`, sha256 `cfd47e7a…`; run before the
+  deploy). Seven tables new, RLS on, no policy; eighteen functions, all `catalog_…`; the
+  private bucket `spec-books`. Remade: version 4's check of an estimate's document and an
+  offer's manufacturers, both only to take an ADDED manufacturer. No row changed.
+- **The code** — 24 files new, 14 changed. Not among them: the customer's page and
+  its answers, the PDF, the email, the packages.
+- **Where the build differs from the design:**
+  - **An item's prices are one list on its row**, in its table's column order, not a row
+    for each price. `catalog_prices` was not made.
+  - **Not made yet, with Import B that fills and uses them:** `catalog_2020_groups`,
+    `catalog_styles`, `catalog_options`, `catalog_matches`, and so the tabs Door styles
+    and finishes, Modifications and 2020 matches. Garrett was told.
+  - **A manufacturer has books, a book its editions.** One manufacturer can have two
+    books in use at once.
+  - **A published edition can be taken out of use** (terracotta, asked), for one
+    published by mistake: kept whole, and the one before it is in use again.
+  - **The Waypoint reader goes by WHERE an amount stands on the page**, not by counting:
+    the one row with no code (P-60) has its prices one column to the left, and counting
+    would have priced it a series too low.
+  - **What each heading's items count as** (cabinet, panel, filler…) is guessed from the
+    heading's words, and an admin changes it for the heading while it is a draft.
+  - ⚠ **Price Studio's rounding, exactly:** cost and surcharge to the nearest cent, then
+    never below the exact amount before .99. 40,000 random prices the same as its engine.
+- **An added manufacturer on an estimate:** its name goes in the document (`maker_other`),
+  so what was sent keeps the name it was sent with. ⚠ The words typed under **Other**,
+  when they are an added manufacturer's name, become that manufacturer at the save. An
+  offer counts one only when it is ticked.
+- ⚠ **A fault live before this, fixed:** in **Add a finish**, the Manufacturer list was
+  cut off by its own window — two of the names showing, the rest found by scrolling. A
+  list in a window is laid over it now (`Combo` in `app/estimates/ui.tsx`).
+- **The proof** (`prove_ia.py`, `proof_ia.txt`, `proof_spec_books_migration.txt`; none
+  failed): the migration's own 21 checks (twice; not a byte of the tables there were
+  changed; 8,932 documents judged the same by the old check and the new but for an added
+  manufacturer; four people at once saving a pricing, keeping a file, publishing); ⚠
+  **every price of the book by two readers that share nothing: all 2,885 rows the other
+  took the same, and the three it could not take flagged**; the parts alone (28); the
+  routes with the real book (55); the estimates' own suites as they were; today's code on
+  the migrated database; 6,000 documents and 102 PDFs the same as before; no page or
+  route outside `/admin/spec-books` reaches a cost, followed through its imports; the
+  typecheck with an error planted in each of 37 files; **26 faults planted, each
+  caught**; `next build` served, Chrome (34): the 35.9 MB book read in about five
+  seconds, sent to storage under the page's own security policy, reviewed, published.
+- **The chain:** as part 1d's; before anything is changed it reads the new tables and the
+  bucket, and asks storage for an address and whether it takes a file from our page.
+- **Deployed and LIVE:** *"Item 22, Import A: Manufacturers & Spec Books (2026-12-22)"* —
+  its hash: `git log -2`.
+- ⚠ **Rolled back** after an added manufacturer is on an estimate or an offer: the code
+  before this cannot open that estimate, or count that offer. The documents are whole;
+  come forward again. Nothing else of this reaches the code before it.
+- **The live look:** to do — the book uploaded (⚠ the one step the sandbox could not
+  prove: production's own storage), its 21 rows answered, Waypoint's multiplier and
+  markup, Publish from a date.
+- **Next: Import B** — Import from 2020 (§6.40). Needed from Garrett for it: a 2020
+  Cabinet List with a quantity of 2, and its quote; whether an export is one file for a
+  room or for the house; one job already priced from Waypoint. For Superior: Supabase's
+  file size limit raised from 50 MB to 100 MB (its book is 71.5 MB).
+- **The harness** (`harness-2026-12-22e.tar.gz`, its sha256 in `harness-2026-12-22e_tar_gz.sha256`, handed
+  over together): `prove_ia.py`, `prove_spec_books_migration.py`, `tests/ia_*`,
+  `ia_serve.sh`, `ia_browser.sh`, `mk_e4_0.sh`, `chain_import_a/`; storage in both
+  stand-ins, and the database's over https, so the page's security policy is in force.
+
+**The 2026-12-22 lessons (item 22, Import A):**
+- **Look at the picture as well as the check.** On a phone, Save pricing ran past its
+  card with every check green: the check asked whether the PAGE scrolled sideways. The
+  cut-off manufacturer list was found the same way, in a picture taken for something else.
+- **A second reader is worth more than a second look.** Two programs that share no code
+  agreed on every price; where they differed, the book was wrong.
