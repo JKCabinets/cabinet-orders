@@ -5,7 +5,7 @@ session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
-2026-12-23** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
+2026-12-28** by the 2026-11-10/12-16 session: §4 items 1–4 done, items 8, 9,
 10 and 12 designed, built and LIVE, item 11 done in part, item 6's three
 bundles, item 7a, and items 7b and 13 designed, built and LIVE (§6), the
 catalogue sync's one red (§6.4); items 15 and 16 found (§4 item 5). On
@@ -37,65 +37,69 @@ designed and decided (§6.43), built, migrated, deployed and LIVE (§6.44); and 
 22's Import A, Manufacturers & Spec Books, built, migrated, deployed and LIVE
 (§6.45). On 2026-12-23: ⚠ its scope changed by Garrett — the catalogs and price books
 paused, their work kept — and Cabinet Pricing with Import 2020 Design designed,
-approved with his adjustments, built, migrated and deployed (§6.46).
+approved with his adjustments, built, migrated and deployed (§6.46). On 2026-12-28: the
+2020 Quote imported, with dealer costs and a Manager's prices held for review, built,
+migrated and deployed (§6.47).
 
 ## 0. A new session, first
 
 1. **Snapshot, on the box**, after this file's commit:
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo48.tar.gz HEAD && cd ~ && sha256sum repo48.tar.gz > repo48_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo49.tar.gz HEAD && cd ~ && sha256sum repo49.tar.gz > repo49_tar_gz.sha256
    ```
-2. **Upload** `repo48.tar.gz`, `repo48_tar_gz.sha256`, this file, and the
-   harness archive `harness-2026-12-23b.tar.gz` with its
-   `harness-2026-12-23b_tar_gz.sha256` (handed over together, 2026-12-23) —
+2. **Upload** `repo49.tar.gz`, `repo49_tar_gz.sha256`, this file, and the
+   harness archive `harness-2026-12-28.tar.gz` with its
+   `harness-2026-12-28_tar_gz.sha256` (handed over together, 2026-12-28) —
    it carries items 10, 12, item 6's three bundles', item 7a's, items 7b and
    13's, item 19's, item 18 part 1a's, the Next.js upgrade's, item 18 part
    1b's, its four changes', part 1c's, its live-test fix's and part 1d's
    three deploys' files (§6.13, §6.15, §6.17, §6.19, §6.21, §6.26, §6.27,
    §6.29, §6.30, §6.32, §6.34, §6.35, §6.37, §6.42, §6.44), and item 22's package and
    readers (§6.40), its Import A's (§6.45), the paused catalog work and Cabinet
-   Pricing's (§6.46). Check both hashes — by VALUE: an upload
+   Pricing's (§6.46), and the Quote's (§6.47). Check both hashes — by VALUE: an upload
    renames `x.tar.gz` to `x_tar.gz`, so `sha256sum -c` fails on the name (§3).
 3. **Read this file whole**, then the method (§3), before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is *"Docs:
-item 22, Cabinet Pricing live (2026-12-23)"*, `HEAD~1` *"Item 22: Cabinet Pricing, and
-Import 2020 Design (2026-12-23)"* (deployed), `HEAD~2` *"Docs: item 22, Import A live
-(2026-12-22)"*, `HEAD~3` *"Item 22, Import A: Manufacturers & Spec Books (2026-12-22)"*
-(deployed) (their hashes: `git log -4`), `HEAD~4` `77ae0f0`
-*"Docs: item 18 part 1d, one estimate number, live (2026-12-22)"*, `HEAD~5` `7770924`
+item 22, the 2020 Quote live (2026-12-28)"*, `HEAD~1` *"Item 22: the 2020 Quote imported,
+and dealer costs (2026-12-28)"* (deployed), `HEAD~2` *"Docs: item 22, Cabinet Pricing live
+(2026-12-23)"*, `HEAD~3` *"Item 22: Cabinet Pricing, and Import 2020 Design
+(2026-12-23)"* (deployed), `HEAD~4` *"Docs: item 22, Import A live
+(2026-12-22)"*, `HEAD~5` *"Item 22, Import A: Manufacturers & Spec Books (2026-12-22)"*
+(deployed) (their hashes: `git log -6`), `HEAD~6` `77ae0f0`
+*"Docs: item 18 part 1d, one estimate number, live (2026-12-22)"*, `HEAD~7` `7770924`
 *"Item 18 part 1d: one estimate number for each custom quote; lit buttons
-(2026-12-22)"* (deployed), `HEAD~6` `8ce26fe` *"Docs: item 18, four changes after
-Deploy 2, decided (2026-12-22)"*, `HEAD~7` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
-(2026-12-22)"*, `HEAD~8` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
-its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~9` `05b6f9b`
+(2026-12-22)"* (deployed), `HEAD~8` `8ce26fe` *"Docs: item 18, four changes after
+Deploy 2, decided (2026-12-22)"*, `HEAD~9` `be89418` *"Docs: item 18 part 1d, Deploy 2 live
+(2026-12-22)"*, `HEAD~10` `e587010` *"Item 18 part 1d, Deploy 2: the estimate on
+its page, accepted is final, group discounts (2026-12-22)"* (deployed), `HEAD~11` `05b6f9b`
 *"Docs: items 18 and 22 agreed; group discounts, pricing by manufacturer
-(2026-12-22)"*, `HEAD~10` `588ca8a` *"Docs: item 18
-Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~11`
-`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~12`
-`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~13`
+(2026-12-22)"*, `HEAD~12` `588ca8a` *"Docs: item 18
+Deploy 2 amended; item 22, 2020 import, proposed (2026-12-21)"*, `HEAD~13`
+`e63a86c` *"Docs: item 18 part 1d, Deploy 2 decided (2026-12-21)"*, `HEAD~14`
+`5fe80d7` *"Docs: item 18 part 1d, Deploy 1 live (2026-12-21)"*, `HEAD~15`
 `2c90a50` *"Item 18 part 1d, Deploy 1: an accepted estimate protected
-(2026-12-21)"* (deployed), `HEAD~14` `43d3c53` *"Docs: item 18 part 1d decided
-(2026-12-21)"*, `HEAD~15` `0dc5dc1` *"Docs: item 18 part 1c's live test and
+(2026-12-21)"* (deployed), `HEAD~16` `43d3c53` *"Docs: item 18 part 1d decided
+(2026-12-21)"*, `HEAD~17` `0dc5dc1` *"Docs: item 18 part 1c's live test and
 fix; part 1d designed (2026-12-21)"*,
-`HEAD~16` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
-it (2026-12-21)"* (deployed), `HEAD~17` `17aac11` *"Docs: item 18 part 1c live
-(2026-12-19)"*, `HEAD~18` `9eff3b6` *"Item 18: estimates, part 1c
-(2026-12-19)"* (deployed), `HEAD~19` `2aaad2d` *"Docs: item 18 part 1c designed
-(2026-12-18)"*, `HEAD~20` `120a214` *"Docs: item 18
-part 1b's four changes live (2026-12-18)"*, `HEAD~21` `aae290b` *"Item 18:
-part 1b's four changes (2026-12-18)"* (deployed), `HEAD~22` `5218d89` *"Docs:
-item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~23` `a6d1547`
-*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~24` `bc858a2` *"Item 18:
-estimates, part 1b (2026-12-18)"* (deployed), `HEAD~25` `a510558` *"Docs:
-Next.js 16.5.3 live (2026-12-18)"*, `HEAD~26` `c132d32` *"Next.js 16.4.0 to
-16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~27`
+`HEAD~18` `e3e57a2` *"Item 18 part 1c: a sent email found as Help Scout lists
+it (2026-12-21)"* (deployed), `HEAD~19` `17aac11` *"Docs: item 18 part 1c live
+(2026-12-19)"*, `HEAD~20` `9eff3b6` *"Item 18: estimates, part 1c
+(2026-12-19)"* (deployed), `HEAD~21` `2aaad2d` *"Docs: item 18 part 1c designed
+(2026-12-18)"*, `HEAD~22` `120a214` *"Docs: item 18
+part 1b's four changes live (2026-12-18)"*, `HEAD~23` `aae290b` *"Item 18:
+part 1b's four changes (2026-12-18)"* (deployed), `HEAD~24` `5218d89` *"Docs:
+item 18 part 1b's four changes designed (2026-12-18)"*, `HEAD~25` `a6d1547`
+*"Docs: item 18 part 1b live (2026-12-18)"*, `HEAD~26` `bc858a2` *"Item 18:
+estimates, part 1b (2026-12-18)"* (deployed), `HEAD~27` `a510558` *"Docs:
+Next.js 16.5.3 live (2026-12-18)"*, `HEAD~28` `c132d32` *"Next.js 16.4.0 to
+16.5.3: two critical advisories (2026-12-18)"* (deployed), `HEAD~29`
 `244e8e5` *"Docs: item 18 part 1a live, revised and decided (2026-12-17)"*,
-`HEAD~28` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
+`HEAD~30` `b50a3c5` *"Item 18: estimates, part 1a (2026-12-17)"* (deployed).
 **The next chain checks: `HEAD`'s subject is that one, tree clean.** ⚠ **The
-running image is `HEAD~1`, Cabinet Pricing** (§6.46); against
+running image is `HEAD~1`, the 2020 Quote** (§6.47); against
 this docs `HEAD` the image check reads MISMATCH until the next deploy, by
 design. ⚠ **Production's
 database carries item 7a's migration** (`2026-11-24-quote-helpscout.sql`, run
@@ -111,8 +115,9 @@ check line as expected, §6.34) **and part 1d's three**
 (`2026-12-21-estimates-1d-protect.sql`, run 2026-12-21 before its deploy,
 §6.37; `2026-12-22-estimates-1d.sql`, run before its deploy, §6.42;
 `2026-12-22-estimates-one-number.sql`, run before its deploy, §6.44), **and item
-22's two** (`2026-12-23-spec-books.sql`, run before its deploy, §6.45;
-`2026-12-24-cabinet-pricing.sql`, run before its deploy, §6.46). **DNS:** `estimates.jkcabinets2you.com` → the
+22's three** (`2026-12-23-spec-books.sql`, run before its deploy, §6.45;
+`2026-12-24-cabinet-pricing.sql`, run before its deploy, §6.46;
+`2026-12-24-quote-import.sql`, run before its deploy, §6.47). **DNS:** `estimates.jkcabinets2you.com` → the
 box (Garrett, 2026-12-19), the customer's estimate pages' own host.
 `~/cron-jobs/run-cron.sh` is bundle 2's (`2c3c64c7…`), installed by its chain;
 the deploy chain's cron diff checks it. The 2026-11-04/06
@@ -463,8 +468,10 @@ being added is how 16.4.0's critical advisories were found.
      added. ⚠ **THE SCOPE CHANGED 2026-12-23 (§6.46):** the books, 2020's
      catalog ZIPs and their matching are PAUSED, the work kept; ✅ **Cabinet
      Pricing and Import 2020 Design DONE**: 2020's CSV made into a draft's lines,
-     by its own numbers, at each cabinet line's multiplier and markup. ⚠ **Next:
-     Garrett's look at it live.**
+     by its own numbers, at each cabinet line's multiplier and markup; ✅ **the 2020
+     Quote DONE** (§6.47): the file to import, held to its own totals. ⚠ **Next: his
+     word on Superior's Quote** (§6.47: this build stops it, on 2¢ of 2020's own
+     rounding), then the second deploy (§6.47, "After it").
    - **23. The Admin page's first draw** (found building Import A, on the live
      code too). In Chrome's console, React says what the server drew is not what
      the page drew (error 418), and draws it again. Nothing is seen or lost. To
@@ -624,7 +631,7 @@ and decided (§6.38, §6.39); item 22, estimates imported from 2020 Design
 (§6.41); Deploy 2 as built and live (§6.42); and four changes to it, decided
 (§6.43) and as built and live (§6.44); and item 22's Import A as built and live
 (§6.45), then its scope changed, Cabinet Pricing and Import 2020 Design as designed,
-decided and built (§6.46).
+decided and built (§6.46), and the 2020 Quote (§6.47).
 
 ### 6.1 Item 8 — Arizona's "today". DESIGN, agreed 2026-11-10
 
@@ -6173,3 +6180,86 @@ Design"; this is the record.
 - **Round once, where it is printed.** Two costs a cent off were found by Garrett with a
   calculator. Every total is a sum of what is printed, or one product rounded once; the
   test adds up the printed page.
+
+### 6.47 Item 22, the 2020 Quote imported: found, decided, AS BUILT (2026-12-23/28)
+
+**Why.** Garrett, on his first live import (JK-EST-1007, 2026-12-23): *"the price is off by
+a couple hundred dollars"*, and *"maple map"* for a finish. He sent the same design's Quote
+and Cabinet List. All 42 lines of the List are in the Quote at the same price. ⚠ **THE
+CABINET LIST LEAVES OUT WHAT IS NOT DRAWN**: scribe molding, a touch-up kit, All Plywood
+Construction (10% of the island's cabinets), a sink. $522.76 of customer price here.
+
+**Decided** (his words are in the harness, `q1/decisions_2026-12-23b.txt`): the Quote is the
+file, the Cabinet List second with a warning; nearest cent, once a complete line; stop for
+everyone when it does not add up; a percentage charge its own line, uncounted; an answer
+that makes a percentage wrong is corrected in 2020; other products never at the cabinet
+maker's rates; a designer types the selling price, a Manager the cost, and a missing cost is
+never $0.00; three choices for an item typed already; Check against a Quote changes nothing;
+a revised design at the estimate's own rates; a Manager's price changed by a Manager only,
+reviewed before sending. Two deploys: this one is everything that touches a price. He
+reviewed 12 screens (2026-12-24), asked for changes, saw 11 again and approved them
+(2026-12-28).
+
+**AS BUILT** — what the system does is OMS-STATE's "The 2020 Quote"; this is the record.
+
+- **The migration** (`2026-12-24-quote-import.sql`, sha256 `2920e131…`; run before the deploy):
+  `estimate_imports.report`, `estimate_import_lines.amount_cents` and three more answers, the
+  table `estimate_line_costs`, two functions remade (`estimate_design_save`,
+  `estimate_doc_problem_v4`). No row that was there changed (`proof_quote_migration.txt`).
+- **The code** — 2 files new, 25 changed (the two docs among them).
+- ⚠ **A FAULT THAT WAS LIVE, FIXED HERE** (found 2026-12-24): `sameSource` compared a line with
+  its saved self as text. The database keeps fields in its own order, so an estimate with a
+  Shopify price was refused on a later day (422 `catalogue_price`), and a designer's save
+  after a Manager changed such a price (403). Proof on the code before: `tests/order_probe.ts`.
+- **Dealer cost** is rounded up once for the whole design, no longer once a catalog: his
+  28,320.20 × 0.388 = 10,988.24, where two catalogs rounded apart gave .25.
+- **The proof** (`prove_quote.sh`, `proof_quote_2026-12-28.txt`; none failed): his Quote and
+  List to the cent; the parts alone (77 new checks), the routes (45 new), every
+  earlier suite as it was, on this code and on the live code over the new tables; 102 PDFs of
+  earlier estimates the same to the byte; the typecheck; **30 faults planted, each
+  caught**; Chrome (61 new, 44 as before), with an estimate made by the live code to
+  stand for JK-EST-1007.
+- **Deployed:** *"Item 22: the 2020 Quote imported, and dealer costs (2026-12-28)"* — its hash:
+  `git log -2`.
+- ⚠ **ROLLED BACK** (tested: `tests/roll_a.ts`, `roll_b.ts`): `kamal rollback` to *"Item 22:
+  Cabinet Pricing, and Import 2020 Design (2026-12-23)"*. The migration STAYS; the older code
+  works on it. Every estimate opens and saves, a kept PDF and a stored total do not move. But
+  the older code knows neither a line's whole amount nor a review: ⚠ an estimate made from a
+  Quote reads a few cents differently there (3¢ on his), and **a draft SAVED there loses its
+  Manager reviews, so it could be sent**. Until it comes forward again, no draft made from a
+  Quote is edited or sent; one that was is imported again.
+- **The harness** (`harness-2026-12-28.tar.gz`, its sha256 in `harness-2026-12-28_tar_gz.sha256`, handed over
+  together): `csv/quote1*.csv`, `csv/quote_superior.csv` (the customers' names taken out),
+  `tests/quote_*`, `tests/roll_*`, `tests/sup_*`, `*_box` tests for the code before,
+  `prove_quote.sh`, `prove_quote_migration.sh`, `quote_plants.py`, `chain_quote_import/`.
+
+⚠ **SUPERIOR'S FIRST REAL QUOTE** (Garrett, 2026-12-28; 104 lines, three catalogs, $54,861.82).
+Every line is read, and every item drawn has the price its Cabinet List has, which was matched
+to Superior's own list on 2026-12-23: ✅ **a Superior Quote prints LIST prices.** ⚠ **THIS BUILD
+STOPS IT**, adding nothing: 2020 adds up a subtotal before rounding its lines, and Superior's
+square-foot panels have cents, so "Cabinets subtotal" prints 2¢ under its own lines (7,552.87;
+7,552.89), while each catalog's total and the Quote's match to the cent. Also found:
+- "Black Walnut PROMO", 1,132.93, is 15% of its catalog with no "%" in its words, so an answer
+  that makes it wrong is not held. Its Cabinet List leaves it out: $776.79 of customer price;
+- a size in the code leaves "- " before the words ("- Wall 2 Door");
+- eleven more $0.00 lines that only say how the cabinets are made (standard front, dovetail
+  drawer, maple print) are each asked about; the finish is one of them ("Accessible Beige
+  5-Piece", "Spice on Black Walnut").
+
+**Proposed to him, WAITING FOR HIS WORD, not in this build** (tried on a copy: the harness's
+`superior_trial.patch`; the kitchen then reads whole, 29 cabinets, $36,947.45 before the
+sink): a subtotal alone may be off by half a cent for each of its lines that has cents, where
+every total matches; a percentage known by its arithmetic too; "- " taken off; those $0.00
+lines in the history; the finish filled in. ⚠ Until then: no Superior Quote, and a Superior
+Cabinet List is checked for a promo or an upcharge by hand.
+
+**After it:** the second deploy (To be determined for a finish or door style, how a finish is
+shown, modifications' words, a blank description, counts after a revised import, remembered
+answers for Managers); a Primary Quote to try; later, a Missing Costs mark on the Estimates
+list for Managers.
+
+**The 2026-12-28 lessons:**
+- **A file's own total is what it is held to, and a file can round its own subtotal
+  otherwise.** The first maker's prices were all in whole dollars and hid it.
+- **A rule learned from one maker's words ("%") is checked against the next maker's file
+  before it is relied on.**
