@@ -45,7 +45,13 @@ export function linesOf(doc: EstimateDoc, id: string): { room: EstimateRoom; cat
 
 // ── The design it takes the place of ───────────────────────────────────────
 /** The import a revised design replaces: its catalogs, and its record's lines. */
-export interface OldDesign { id: string; sections: { index: number; catalog: string; release: string; group: string }[]; lines: PriorLine[] }
+export interface OldDesign {
+  id: string; sections: { index: number; catalog: string; release: string; group: string }[]; lines: PriorLine[];
+  /** ⚠ Its catalogs that this file has and that were not chosen (§6.48): their lines STAY, as they are and that import's own. */
+  stays: ReadonlySet<number>;
+}
+/** The lines a revised design takes the place of. */
+export const replacedBy = (doc: EstimateDoc, old: OldDesign) => linesOf(doc, old.id).filter((x) => !old.stays.has(x.line.source.section));
 /** What was chosen for the prices a Manager set, and by whom. */
 export interface Choosing { overrides: Overrides; manager: boolean }
 
@@ -118,7 +124,7 @@ export interface Comparison {
   open: number;
 }
 export function compareDesign(doc: EstimateDoc, old: OldDesign, plan: Plan, c: Choosing): Comparison {
-  const lines = linesOf(doc, old.id).map((x) => x.line), m = match(lines, old, plan), used = new Set([...m.values()].map((x) => x.line)), at = catalogsOf(old, plan);
+  const lines = replacedBy(doc, old).map((x) => x.line), m = match(lines, old, plan), used = new Set([...m.values()].map((x) => x.line)), at = catalogsOf(old, plan);
   const groupOf = new Map(old.sections.map((s) => [s.index, s.group]));
   const out: Comparison = { added: [], removed: [], changed: [], same: 0, managers: [], was: lines.reduce((t, l) => t + lineCents(l), 0), now: 0, causes: { design: 0, list: 0, typed: 0, managers: 0, rounding: 0 }, open: 0 };
   for (const s of plan.sections) for (const i of s.items) {
@@ -161,7 +167,7 @@ export function findDoubles(doc: EstimateDoc, sections: Rows, old: OldDesign | n
   const typed = doc.rooms.flatMap((room) => room.categories.flatMap((cat) => (cat.method === "lines" ? cat.lines.filter((l) => l.source.kind !== "design" && filledLine(l) && !l.optional).map((line) => ({ room, line })) : [])));
   if (typed.length === 0) return [];
   const was = new Map<string, number>(), out: Double[] = [], used = new Set<string>();
-  for (const l of old ? linesOf(doc, old.id) : []) was.set(l.line.item, (was.get(l.line.item) ?? 0) + 1);
+  for (const l of old ? replacedBy(doc, old) : []) was.set(l.line.item, (was.get(l.line.item) ?? 0) + 1);
   const rows = sections.flatMap((s) => s.rows).filter((r) => !r.no.includes(".") && r.cents > 0).filter((r) => { const n = was.get(r.code) ?? 0; if (n > 0) was.set(r.code, n - 1); return n === 0; });
   const pair = (r: Rows[number]["rows"][number], x: (typeof typed)[number]) => {
     const prior = old?.lines.find((p) => p.answer === "kept_own" && p.code === r.code && p.estimate_line === x.line.id);
@@ -187,7 +193,7 @@ export function overlapOf(doc: EstimateDoc, id: string, sections: Rows): { same:
 }
 /** A group typed as one amount where this file brings its own lines: said, not changed. */
 export function besideAmounts(doc: EstimateDoc, plan: Plan, places: readonly Place[]): string[] {
-  const rooms = new Set(plan.sections.map((s) => lower(places[s.index]?.room ?? "")));
+  const rooms = new Set(plan.sections.filter((s) => !s.skipped).map((s) => lower(places[s.index]?.room ?? "")));
   return doc.rooms.filter((r) => r.name.trim() && rooms.has(lower(r.name))).flatMap((r) => r.categories.filter((c) => c.method === "amount" && c.amount_cents > 0 && (c.kind === "cabinets" || c.kind === "panels"))
     .map((c) => `${r.name}, ${categoryName(c)}, already has one amount of ${dollars(c.amount_cents)} typed by hand. It stays, and this design is added to it. Remove it if it was for the same cabinets.`));
 }
@@ -220,16 +226,16 @@ const lower = (s: string) => s.trim().toLowerCase();
 export function layDesign(from: EstimateDoc, plan: Plan, places: readonly Place[], importId: string, how: Choosing & { old: OldDesign | null }):
     { doc: EstimateDoc; ids: Map<number, string> } | { problem: string } {
   const doc = structuredClone(from), ids = new Map<number, string>(), replaced = how.old;
-  const old = replaced ? linesOf(doc, replaced.id) : [], kept = replaced ? match(old.map((x) => x.line), replaced, plan) : new Map<PlanItem, Hit>();
+  const old = replaced ? replacedBy(doc, replaced) : [], goes = new Set<EstimateLine>(old.map((x) => x.line)), kept = replaced ? match(old.map((x) => x.line), replaced, plan) : new Map<PlanItem, Hit>();
   const reviews = new Map((doc.reviews ?? []).map((r) => [r.id, r]));
   // Where the last file's lines were: taken out, their places kept for what comes instead.
   const spot = new Map<EstimateCategory, number>(), oldRoom = new Map<number, { room: EstimateRoom; finish: string | null }>(), at = replaced ? catalogsOf(replaced, plan) : new Map<number, number>();
   for (const { room, cat, line } of old) {
-    if (!spot.has(cat)) spot.set(cat, cat.lines.findIndex((l) => isOf(l, replaced!.id)));
+    if (!spot.has(cat)) spot.set(cat, cat.lines.findIndex((l) => goes.has(l)));
     if (!oldRoom.has(line.source.section)) oldRoom.set(line.source.section, { room, finish: line.finish_id });
   }
   const homeOf = new Map<EstimateLine, EstimateCategory>(old.map((x) => [x.line, x.cat]));
-  for (const cat of spot.keys()) cat.lines = cat.lines.filter((l) => !isOf(l, replaced!.id));
+  for (const cat of spot.keys()) cat.lines = cat.lines.filter((l) => !goes.has(l));
   // ⚠ "Use the Quote's item": the line someone typed makes way for it, and leaves it its description and its id.
   const twins = new Map<number, EstimateLine>();
   for (const d of plan.doubles) {

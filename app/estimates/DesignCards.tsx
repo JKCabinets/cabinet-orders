@@ -135,7 +135,7 @@ export function DesignCard({ designs, path, readOnly, onCheck, onRevise, onRepri
         {designs.map((d) => (
           <li key={d.id} data-design={d.file_name}>
             <p className="text-[13.5px] text-cream break-all">{d.file_name}</p>
-            <p className="text-[12px] text-cream/60 mb-2">{HOW[d.kind]} {when(d.at)} by {d.by_name}{d.report === "quote" ? ", from a Quote" : ""}</p>
+            <p className="text-[12px] text-cream/60 mb-2">{HOW[d.kind]} {when(d.at)} by {d.by_name}{d.report === "quote" ? ", from a Quote" : ""}{d.skipped.length > 0 ? `. Not chosen: ${d.skipped.join(", ")}` : ""}</p>
             {d.report === "cabinet_list" && <p className="text-[12.5px] text-cream/80 mb-2 flex items-start gap-1.5" data-from-list><AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: AMBER }} />Made from a Cabinet List: items added by hand in 2020 may be missing.</p>}
             <div className="flex flex-wrap gap-1.5">
               {d.report === "cabinet_list" && <button type="button" className={PILL_SMALL} data-action="check-quote" onClick={() => onCheck(d)}><Scale className="w-3 h-3" />Check against a Quote</button>}
@@ -170,7 +170,9 @@ function Past({ path, onClose }: { path: string; onClose: () => void }) {
           <section key={d.id} className="border-t border-white/10 pt-3 first:border-t-0 first:pt-0" data-import={d.id}>
             <h3 className="text-[15px] font-medium text-cream break-all">{d.file_name}{d.in_use && <span className="ml-2 text-[11.5px] px-2 py-0.5 rounded-full bg-white/10 text-cream/85 whitespace-nowrap">In this estimate</span>}</h3>
             <p className="text-[12.5px] text-cream/65">{HOW[d.kind]} {when(d.at)} by {d.by_name}. {money(d.list)} list, {money(d.price)} to the customer{d.cost !== null ? `, ${money(d.cost)} dealer cost` : ""}.</p>
-            {d.sections.map((s) => <p key={s.index} className="text-[12.5px] text-cream/65">{s.maker}, catalog {s.catalog}, {s.group}{s.rates ? `: ${ratesText(s.rates)}` : ""}</p>)}
+            {d.sections.map((s) => <p key={s.index} className="text-[12.5px] text-cream/65">{s.maker}, catalog {s.catalog}{s.group ? `, ${s.group}` : ""}{s.rates ? `: ${ratesText(s.rates)}` : ""}</p>)}
+            {d.sections.flatMap((s) => s.notes.map((n) => <p key={`${s.index}${n}`} className="text-[12.5px] text-cream/75 mt-1" data-import-kept>{s.catalog}: {n}</p>))}
+            {d.skipped.length > 0 && <p className="text-[12.5px] text-cream/65" data-skipped>Not chosen: {d.skipped.join(", ")}</p>}
             {d.answered.length > 0 && (
               <div className="overflow-x-auto mt-2"><table className="w-full min-w-[560px] text-[13px] tabular-nums">
                 <thead><tr className="text-[11.5px] text-cream/60 border-b border-white/12"><th className="text-left font-medium py-1 w-[54px]">#</th><th className="text-left font-medium py-1">Item</th><th className="text-right font-medium py-1 px-2">Qty</th><th className="text-right font-medium py-1 px-2">In the file</th><th className="text-left font-medium py-1 pl-3">Answer</th></tr></thead>

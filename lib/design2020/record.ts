@@ -20,6 +20,10 @@ export interface RecordSection {
   /** ⚠ Null: another product's catalog that no rule prices. Its lines have typed prices, and typed costs (§6.47). */
   line_id: number | null; line_name: string; line_version: number | null;
   multiplier_e4: number | null; markup_bp: number | null; room: string; applies_to: string; door_style: string; finish: string; read: number; list_cents: number; cost_cents: number; price_cents: number;
+  /** ⚠ In the file, and not chosen (§6.48): its lines are kept as left out, and nothing of it is on the estimate. */
+  skipped?: boolean;
+  /** ⚠ In words, for the history: a subtotal of 2020's off by its own rounding, what it printed that is no item, a charge given other words (§6.48). */
+  notes?: string[];
 }
 // ── The designs an estimate holds ──────────────────────────────────────────
 const IMPORT_COLUMNS = "id, number, revision, kind, report, replaces, file_name, file_sha256, design, sections, list_cents, cost_cents, price_cents, by_name, at";
@@ -32,20 +36,23 @@ export async function importsOf(ids: readonly string[]): Promise<ImportRow[] | {
 /** An import as a page knows it. `rates` and `cost`: an Estimates Manager's, else null. */
 export interface DesignInfo {
   id: string; kind: ImportRow["kind"]; report: Report; file_name: string; design: string; by_name: string; at: string; list: number; price: number; cost: number | null;
-  sections: { index: number; catalog: string; group: string; maker: string; name: string; room: string; applies_to: string; rates: Rates | null }[];
+  sections: { index: number; catalog: string; group: string; maker: string; name: string; room: string; applies_to: string; rates: Rates | null; notes: string[] }[];
+  /** The file's catalogs that were not chosen. */
+  skipped: string[];
 }
 export const designsFor = (rows: readonly ImportRow[], manager: boolean): DesignInfo[] => rows.map((r) => ({ id: r.id, kind: r.kind, report: r.report, file_name: r.file_name, design: r.design, by_name: r.by_name, at: r.at, list: Number(r.list_cents), price: Number(r.price_cents),
-  cost: manager ? Number(r.cost_cents) : null, sections: r.sections.map((s) => ({ index: s.index, catalog: s.catalog, group: s.group, maker: s.manufacturer_label, name: s.line_name, room: s.room, applies_to: s.applies_to,
+  cost: manager ? Number(r.cost_cents) : null, skipped: r.sections.filter((s) => s.skipped).map((s) => s.catalog), sections: r.sections.filter((s) => !s.skipped).map((s) => ({ index: s.index, catalog: s.catalog, group: s.group, maker: s.manufacturer_label, name: s.line_name, room: s.room, applies_to: s.applies_to, notes: s.notes ?? [],
     rates: manager && s.multiplier_e4 !== null && s.markup_bp !== null ? { multiplier_e4: s.multiplier_e4, markup_bp: s.markup_bp } : null })) }));
 
 /** An import's own lines, as answered: what a revised design is held against (lib/design2020/lay). */
 export async function linesOfImport(id: string, sections: readonly RecordSection[]): Promise<PriorLine[] | { error: string }> {
-  const release = new Map(sections.map((s) => [s.index, s.release])), out: PriorLine[] = [];
+  // ⚠ (A catalog that was not chosen says nothing about one that is now: its lines were never answered.)
+  const release = new Map(sections.filter((s) => !s.skipped).map((s) => [s.index, s.release])), out: PriorLine[] = [];
   for (let page = 0; page < 5; page++) {
     const { data, error } = await supabase.from("estimate_import_lines").select("seq, section, no, parent_no, code, description, qty, exported_cents, list_cents, amount_cents, answer, estimate_line").eq("import_id", id).order("seq").range(page * 1000, page * 1000 + 999);
     if (error) return { error: error.message };
     const cents = (v: unknown) => (v === null ? null : Number(v));
-    for (const r of (data ?? []) as (Omit<PriorLine, "release"> & { section: number })[]) out.push({ release: release.get(r.section) ?? "", no: r.no, parent_no: r.parent_no, code: r.code, description: r.description, qty: r.qty, exported_cents: cents(r.exported_cents), list_cents: cents(r.list_cents), amount_cents: cents(r.amount_cents), answer: r.answer, estimate_line: r.estimate_line });
+    for (const r of (data ?? []) as (Omit<PriorLine, "release"> & { section: number })[]) if (release.has(r.section)) out.push({ release: release.get(r.section) ?? "", no: r.no, parent_no: r.parent_no, code: r.code, description: r.description, qty: r.qty, exported_cents: cents(r.exported_cents), list_cents: cents(r.list_cents), amount_cents: cents(r.amount_cents), answer: r.answer, estimate_line: r.estimate_line });
     if (!data || data.length < 1000) break;
   }
   return out;

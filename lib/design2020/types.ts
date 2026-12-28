@@ -60,8 +60,10 @@ export interface CabinetList {
   /** A Quote's own totals: before and after a discount made in 2020. Null in a Cabinet List, or when the file is cut short. */
   total: number | null; net: number | null;
   mismatches: Mismatch[];
+  /** ⚠ Subtotals that are off by 2020's own rounding alone (§6.48): each catalog's total and the Quote's are to the cent. Said, not stopped. */
+  rounded: Mismatch[];
   /** ⚠ Column names that are not a Quote's as the OMS knows it, as printed: the import stops. */
-  strange: string[];
+  strange: { catalog: string; text: string }[];
   /** A discount or a markup made in 2020, as printed. */
   adjusted: string[];
   /** The design's own file in 2020, without its folder: "Emily Kitchen.kit". */

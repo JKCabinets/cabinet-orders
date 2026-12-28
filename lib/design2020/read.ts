@@ -16,7 +16,10 @@
  *   - a line with no number under an item is a note about it ("ship door loose");
  *   - a page break in the middle of a catalog prints the column names again, another way;
  *   - a credit is in brackets: "(20.00)". A size may be below zero;
- *   - "*31" was added in 2020 by hand; "%" ends the description of a percentage.
+ *   - "*31" was added in 2020 by hand; "%" ends the description of a percentage;
+ *   - ⚠ a Quote is printed two ways (2026-12-28, §6.48): what a sink has is over the columns,
+ *     under "Feature", or under the sink with no number, below "Section Name:". Its two prices
+ *     are run together: "0.000.00". Neither is an item.
  *
  * ⚠ NOTHING IS SKIPPED. A line that is none of these is `unread`, kept as printed. A Cabinet
  * List's count, and every subtotal and total of a Quote, is compared with what was read:
@@ -62,7 +65,7 @@ function heading(cat: Section, l: string): boolean {
 }
 
 function readCabinetList(lines: readonly string[]): { list: CabinetList } | { problem: string } {
-  const list: CabinetList = { report: "cabinet_list", total: null, net: null, mismatches: [], adjusted: [], strange: [], design: "", printed: "", sections: [] };
+  const list: CabinetList = { report: "cabinet_list", total: null, net: null, mismatches: [], rounded: [], adjusted: [], strange: [], design: "", printed: "", sections: [] };
   let cat: Section | null = null, last: Row | null = null, closed = true;
   for (const [i, l] of lines.entries()) {
     const line = i + 1;
@@ -107,6 +110,8 @@ const ITEM = new RegExp(String.raw`^(\*?)(\d+(?:\.\d+)?),(\d+),(.*?),${COST}$`);
 const ADJUSTED = /\b(discount|mark-?up|adjustment|multiplier)\b/i;
 const TOTAL = new RegExp(String.raw`^(.*?total):?,${COST}$`, "i");
 const COLUMNS = "#,Qty,User code,Manuf. code,Description";
+/** What an item has, with no number: ",Faucet deck-mounted:Kitchen Faucet - 1,0.000.00". ⚠ At no charge, both its prices: one with a price is not this. */
+const FEATURE = /^,(.*\S.*),0\.000\.00$/;
 /** The parts of a catalog, by their own titles; another is known by the total printed for it. */
 const TITLES = new Set(["Cabinets", "Charges", "Accessories", "Appliances", "Countertops", "Hardware", "Moldings", "Trims"]);
 
@@ -130,11 +135,12 @@ export function tidyWords(words: string, code: string): string {
     if (x && w.length > x.length && w.toUpperCase().endsWith(` ${x.toUpperCase()}`)) w = w.slice(0, -x.length - 1).trim();
     if (x && w.length > x.length && w.toUpperCase().startsWith(`${x.toUpperCase()} `)) w = w.slice(x.length + 1).trim();
   }
+  w = w.replace(/^-\s+/, "");   // (Superior: "W2418-15 - Wall 2 Door")
   return w.slice(0, 1).toUpperCase() + w.slice(1);
 }
 
 function readQuote(lines: readonly string[]): { list: CabinetList } | { problem: string } {
-  const list: CabinetList = { report: "quote", total: null, net: null, mismatches: [], adjusted: [], strange: [], design: "", printed: "", sections: [] };
+  const list: CabinetList = { report: "quote", total: null, net: null, mismatches: [], rounded: [], adjusted: [], strange: [], design: "", printed: "", sections: [] };
   /** Titles this file has a total for, whatever they are: "Fillers" when there is a "Fillers subtotal". */
   const titled = new Set([...TITLES, ...lines.flatMap((l) => { const m = TOTAL.exec(l); return m ? [m[1].replace(/\s+(net total|subtotal|total)$/i, "")] : []; })]);
   let cat: Section | null = null, title = "", last: Row | null = null, columns = false, again = "", summary = false;
@@ -175,7 +181,7 @@ function readQuote(lines: readonly string[]): { list: CabinetList } | { problem:
     if (/^#\s*,/.test(l)) {
       // ⚠ The columns, exactly: the last is the price, named for the price group ("Price" in another product's). On the next page it is on a line of its own.
       const known = l === COLUMNS ? again !== "" : l.startsWith(`${COLUMNS},`) && [cat.group, "Price"].includes(l.slice(COLUMNS.length + 1).trim());
-      if (!known) list.strange.push(l.slice(0, 200));
+      if (!known) list.strange.push({ catalog: cat.catalog, text: l.slice(0, 200) });
       columns = true;
       if (l.startsWith(`${COLUMNS},`)) again = l.slice(COLUMNS.length + 1);
       continue;
@@ -186,7 +192,7 @@ function readQuote(lines: readonly string[]): { list: CabinetList } | { problem:
       const label = total[1].trim(), cents = priceCents(total[2]), key = label.toLowerCase(), rows = cat.rows;
       const of = (t: string) => rows.filter((r) => r.title.toLowerCase() === t);
       const whole = key.startsWith(`${cat.catalog.toLowerCase()} `), named = key.replace(/\s+(net total|subtotal|total)$/, "");
-      const own = whole ? rows : key === "cabinets net total" ? rows.filter((r) => r.title === "Cabinets" || r.title === "Charges") : of(named).length ? of(named) : since;
+      const own = whole ? rows : key === "cabinets net total" ? rows.filter((r) => r.title === "Cabinets" || r.title === "Charges") : of(named).length ? of(named) : since.length ? since : rows;
       // ⚠ A total of a kind not met before adds up one of the ways a total can, or the import stops at it.
       const fits = [own, since, rows, of(title.toLowerCase())].find((x) => sum(x) === cents);
       if (!fits) hold(cat.catalog, label.replace(new RegExp(`^${cat.catalog.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `, "i"), ""), own, cents);
@@ -195,6 +201,9 @@ function readQuote(lines: readonly string[]): { list: CabinetList } | { problem:
       continue;
     }
     if (titled.has(l)) { title = l; since = []; last = null; continue; }
+    if (/^Section Name:/i.test(l)) { since = []; last = null; continue; }   // a heading, whether 2020 has a name for it or not
+    const has = FEATURE.exec(l);
+    if (has && last) { last.notes.push(has[1].replace(/\s*:\s*/g, ": ").replace(/(\d)(?=[A-Z])/g, "$1, ").trim()); continue; }
     const m = ITEM.exec(l), cw = m ? codeAndWords(m[4]) : null;
     if (m && cw) {
       const code = cw.code.trim().replace(/\s+/g, " ");
@@ -208,6 +217,21 @@ function readQuote(lines: readonly string[]): { list: CabinetList } | { problem:
     (cat.unread as Unread[]).push({ line, text: l });
   }
   if (list.sections.length === 0) return { problem: "This Quote has no catalog in it, so there is nothing to import." };
+  // ⚠ 2020 ADDS UP A SUBTOTAL BEFORE IT ROUNDS ITS LINES (Superior's panels, priced by the square foot: §6.48). Where the catalog's
+  // own totals AND the whole Quote's match to the cent, a subtotal inside it may be off by half a cent for each of its lines that has
+  // cents -- never more, never for lines in whole dollars, and never where a line's number is missing (Garrett, 2026-12-28). It is
+  // said on the import and kept in its record; anything else stops it.
+  const whole = (m: Mismatch) => m.label === "Quote summary" || /net total$/i.test(m.label);
+  const own = (m: Mismatch): boolean => {
+    const s = list.sections.find((x) => x.catalog === m.catalog);
+    if (!s || !s.totaled || whole(m) || list.total === null || list.net !== list.total || list.adjusted.length > 0 || list.mismatches.some((x) => x.catalog === "" || (x.catalog === m.catalog && whole(x)))) return false;
+    const a = s.rows.findIndex((r) => r.no === m.from), b = s.rows.findIndex((r) => r.no === m.to), lines = s.rows.slice(a, b + 1);
+    const nos = lines.filter((r) => !r.no.includes(".")).map((r) => Number(r.no));
+    if (nos.some((n, i) => i > 0 && n !== nos[i - 1] + 1)) return false;
+    return Math.abs(m.expected - m.imported) * 2 <= lines.filter((r) => r.cents % 100 !== 0).length;
+  };
+  list.rounded = list.mismatches.filter(own);
+  list.mismatches = list.mismatches.filter((m) => !list.rounded.includes(m));
   return { list };
 }
 

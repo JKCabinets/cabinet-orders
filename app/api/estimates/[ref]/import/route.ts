@@ -14,9 +14,10 @@ import { designsFor, importsOf, type ImportRow } from "@/lib/design2020/record";
  * /api/estimates/JK-EST-1042[-R1]/import (2026-12-23, item 22; SESSION-HANDOFF-2026-11-06.md
  * §6.46 and §6.47): 2020 Design's Quote (or its Cabinet List) into a DRAFT.
  *
- * POST { action: "preview", file_name, text, answers?, types?, places?, doubles?, overrides?, replaces?, second? }
+ * POST { action: "preview", file_name, text, catalogs?, answers?, types?, places?, doubles?, overrides?, replaces?, second? }
  *        what the file would put in, what stops it and what is to be answered. Writes nothing.
- *      { action: "check", file_name, text, replaces }
+ *        ⚠ `catalogs`: which of the file's are wanted, chosen first (§6.48); without it, all.
+ *      { action: "check", file_name, text, catalogs?, replaces }
  *        ⚠ a design already on the estimate held against a Quote of it: what is missing, what
  *        is priced otherwise, and the totals. Any estimate, sent or accepted too: NOTHING is
  *        ever written.
@@ -151,7 +152,10 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   rows.sort((a, b) => (a.at < b.at ? 1 : -1));
   const told = [];
   for (const d of designsFor(rows, auth.me.access === "manager")) {
-    const l = await supabase.from("estimate_import_lines").select("seq, no, parent_no, code, description, qty, exported_cents, as_printed, list_cents, amount_cents, answer, answered_by_name, remembered, note").eq("import_id", d.id).neq("answer", "as_exported").neq("answer", "history").order("seq").limit(500);
+    // (A catalog that was not chosen is said by its name, not by each of its lines.)
+    let asked = supabase.from("estimate_import_lines").select("seq, no, parent_no, code, description, qty, exported_cents, as_printed, list_cents, amount_cents, answer, answered_by_name, remembered, note").eq("import_id", d.id).neq("answer", "as_exported").neq("answer", "history");
+    for (const s of rows.find((r) => r.id === d.id)?.sections ?? []) if (s.skipped) asked = asked.neq("section", s.index);
+    const l = await asked.order("seq").limit(500);
     if (l.error) return say(500, "unavailable", "The imports could not be read. Try again.");
     const h = await supabase.from("estimate_import_lines").select("seq, no, code, description, qty").eq("import_id", d.id).eq("answer", "history").order("seq").limit(200);
     if (h.error) return say(500, "unavailable", "The imports could not be read. Try again.");

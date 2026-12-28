@@ -8,6 +8,14 @@
  * added: every other box here shows only when there is something in it. The server reads the
  * file each time and does every sum; this page shows what it answered and sends the answers back.
  *
+ * ⚠ WHICH OF THE FILE'S CATALOGS ARE WANTED IS CHOSEN FIRST (Garrett, 2026-12-28, §6.48): "this
+ * would be Waypoint A, Waypoint B and Blanco". Nothing of one left out is asked, priced or
+ * added, and nothing wrong in it stops the others; on a revised design its lines stay as they
+ * are. A file with one catalog goes straight on.
+ *
+ * ⚠ A QUESTION SAYS WHAT IT IS ABOUT: the line as 2020 printed it, where it is, its catalog. And
+ * a Quote that does not add up shows the lines of the total that is off (§6.48).
+ *
  *   No charge     in the estimate at $0.00.
  *   Type a price  a LIST price; the usual pricing is applied to it. ⚠ For another product (a
  *                 sink) it is what the CUSTOMER pays: no multiplier, no markup.
@@ -27,7 +35,7 @@
  * `check`: a design on the estimate held against a Quote of it. Nothing is changed.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, FileUp, Info, Lock, X, XCircle } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, FileUp, Info, ListChecks, Lock, X, XCircle } from "lucide-react";
 import { PILL, PILL_MAIN, PILL_MAIN_HELD, PILL_SMALL, pillToggle } from "@/components/pill";
 import { APPLIES_TO } from "@/lib/estimateMakers";
 import { money, parseMoney } from "@/lib/estimateMath";
@@ -50,7 +58,12 @@ export type Imported = { version: number; saved_at: string; doc: EstimateDoc; de
 type File1 = { name: string; text: string };
 
 const HOW = "In 2020: Presentation, Reports, Quote, View, Export, CSV. Choose the price group before you export.";
-type Sent = { file: File1; answers: Answers; types: TypeAnswers; places: Place[] | null; doubles: Doubles; overrides: Overrides; second: boolean; replaces: string | null };
+/** ⚠ The catalogs of a design already here that were left out on purpose, now that some of it is on the estimate. (A Quote over a Cabinet List has a sink nobody left out: that is one design taking the other's place.) */
+const leftOut = (v: Preview, fresh: boolean): PreviewSection[] => {
+  const no = fresh && v.same_design && v.sections.some((s) => s.on) ? v.sections.filter((s) => !s.on) : [], d = v.same_design;
+  return no.length > 0 && no.every((s) => d!.skipped.includes(s.catalog)) ? no : [];
+};
+type Sent = { file: File1; answers: Answers; types: TypeAnswers; places: Place[] | null; doubles: Doubles; overrides: Overrides; second: boolean; replaces: string | null; catalogs: number[] | null };
 
 /** `check`: hold it against a Quote, changing nothing; `canImport`: it is a draft, so that Quote may then take its place. */
 export function ImportDesign({ path, refText, version, replaces: from, check, canImport, rooms, onClose, onDone, onRefused }: {
@@ -60,13 +73,17 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
   const [file, setFile] = useState<File1 | null>(null), [view, setView] = useState<Preview | null>(null);
   const [answers, setAnswers] = useState<Answers>({}), [types, setTypes] = useState<TypeAnswers>({}), [remember, setRemember] = useState<Set<string>>(new Set()), [places, setPlaces] = useState<Place[] | null>(null);
   const [doubles, setDoubles] = useState<Doubles>({}), [overrides, setOverrides] = useState<Overrides>({}), [second, setSecond] = useState(false), [replaces, setReplaces] = useState(from), [checking, setChecking] = useState(check);
+  /** Every catalog of the file, as it was first read; those ticked; and those chosen -- null until Continue is pressed. */
+  const [all, setAll] = useState<PreviewSection[]>([]), [ticks, setTicks] = useState<ReadonlySet<number>>(new Set()), [catalogs, setCatalogs] = useState<number[] | null>(null), [choosing, setChoosing] = useState(false);
+  /** The catalogs whose room nobody has said yet: the first one named is theirs too. */
+  const follow = useRef<Set<number>>(new Set());
   const [busy, setBusy] = useState(false), [saving, setSaving] = useState(false), [error, setError] = useState<string | null>(null);
   const asked = useRef(0), input = useRef<HTMLInputElement>(null), top = useRef<HTMLDivElement>(null);
 
   const send = useCallback(async (action: "preview" | "check" | "apply", x: Sent, keep: Set<string> = new Set()) => {
     try {
       const res = await fetch(`/api/estimates/${path}/import`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, file_name: x.file.name, text: x.file.text, answers: x.answers, types: x.types, places: x.places,
-        doubles: x.doubles, overrides: x.overrides, second: x.second, remember: [...keep], replaces: x.replaces, base_version: version() }) });
+        doubles: x.doubles, overrides: x.overrides, second: x.second, catalogs: x.catalogs, remember: [...keep], replaces: x.replaces, base_version: version() }) });
       return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
     } catch { return { ok: false, status: 0, body: { message: "The connection failed, so nothing was imported. Try again." } }; }
   }, [path, version]);
@@ -83,6 +100,8 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
     const v = r.body as Preview;
     setView(v);
     setPlaces((p) => (x.places ? p ?? v.places : v.places));
+    if (!x.places) follow.current = new Set(v.places.flatMap((p, i) => (p.room.trim() ? [] : [i])));
+    return v;
   }, [send]);
 
   const choose = async (f: File | undefined) => {
@@ -90,11 +109,24 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
     setError(null);
     if (f.size > 1_000_000) { setError("That file is too large to be a 2020 Quote."); return; }
     const chosen = { name: f.name, text: await f.text() };
-    setFile(chosen); setView(null); setAnswers({}); setTypes({}); setRemember(new Set()); setPlaces(null); setDoubles({}); setOverrides({}); setSecond(false); setReplaces(from);
-    await look({ file: chosen, answers: {}, types: {}, places: null, doubles: {}, overrides: {}, second: false, replaces: from?.id ?? null }, checking ? "check" : "preview");
+    setFile(chosen); setView(null); setAnswers({}); setTypes({}); setRemember(new Set()); setPlaces(null); setDoubles({}); setOverrides({}); setSecond(false); setReplaces(from); setAll([]); setCatalogs(null); setChoosing(false);
+    const v = await look({ file: chosen, answers: {}, types: {}, places: null, doubles: {}, overrides: {}, second: false, replaces: from?.id ?? null, catalogs: null }, checking ? "check" : "preview");
+    if (!v) return;
+    setAll(v.sections); 
+    // ⚠ The same design again, with a catalog not on the estimate yet (the sink, left out before): that one alone, so nothing is added twice.
+    const rest = leftOut(v, !from);
+    setTicks(new Set((rest.length > 0 ? rest : v.sections.filter((s) => !s.last_skipped)).map((s) => s.index))); setChoosing(v.sections.length > 1);
+  };
+  /** The catalogs ticked are the ones: the file read again with those alone. */
+  const goOn = () => {
+    if (!file || ticks.size === 0) return;
+    const picked = all.map((s) => s.index).filter((i) => ticks.has(i)), first = catalogs === null;
+    setCatalogs(picked); setChoosing(false);
+    if (first) setPlaces(null);
+    void look({ file, answers, types, places: first ? null : places, doubles, overrides, second, replaces: replaces?.id ?? null, catalogs: picked }, checking ? "check" : "preview");
   };
   /** Everything answered so far, with one thing changed. */
-  const again = (p: Partial<Sent>) => { if (file) void look({ file, answers, types, places, doubles, overrides, second, replaces: replaces?.id ?? null, ...p }); };
+  const again = (p: Partial<Sent>) => { if (file) void look({ file, answers, types, places, doubles, overrides, second, replaces: replaces?.id ?? null, catalogs, ...p }); };
   const answer = (q: Question, a: Answer | null) => {
     if (!file) return;
     const next = { ...answers };
@@ -110,7 +142,12 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
     setReplaces(v); setPlaces(null); again({ replaces: v.id, places: null });
   };
   const typed = (q: Question, t: TypeAnswers[string]) => { if (!file) return; const next = { ...types, [q.code]: t }; setTypes(next); again({ types: next }); };
-  const place = (i: number, p: Partial<Place>) => setPlaces((all) => (all ?? view?.places ?? []).map((x, n) => (n === i ? { ...x, ...p } : x)));
+  const place = (i: number, p: Partial<Place>) => {
+    // The room said for one catalog is every other's that had none, until theirs is said.
+    if (p.room !== undefined) follow.current.delete(i);
+    const too = new Set(follow.current);
+    setPlaces((list) => (list ?? view?.places ?? []).map((x, n) => (n === i ? { ...x, ...p } : p.room !== undefined && too.has(n) ? { ...x, room: p.room } : x)));
+  };
 
   // What each place still needs, by the same rule the server holds it to.
   const needs = useMemo((): { section: number; field: keyof Place }[] => {
@@ -125,10 +162,10 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
   const todo = useMemo((): string[] => {
     if (!view || view.stops.length || checking) return [];
     const asks = view.compare?.managers.filter((m) => m.ask).map((m) => m.code) ?? [];
-    const answer = [...view.questions.filter((q) => !q.answered).map((q) => (q.code === "?" ? `line ${q.nos[0]}` : q.code)), ...view.doubles.filter((d) => !d.answered).map((d) => d.code), ...asks], names = [...new Set(answer)];
+    const answer = [...view.questions.filter((q) => !q.answered).map((q) => (q.kind === "unread" || q.code === "?" ? (q.nos[0] === "?" ? `the line ${q.near.split(",")[0] || "that could not be read"}` : `line ${q.nos[0]}`) : q.code)), ...view.doubles.filter((d) => !d.answered).map((d) => d.code), ...asks], names = [...new Set(answer)];
     const place = (f: keyof Place) => needs.filter((n) => n.field === f).map((n) => view.sections[n.section].catalog);
     return [names.length ? `answer ${names.slice(0, 2).join(" and ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}` : "",
-      place("room").length ? `choose the room for ${place("room").join(" and ")}` : "", place("applies_to").length ? `choose what ${place("applies_to").join(" and ")} appl${place("applies_to").length === 1 ? "ies" : "y"} to` : "",
+      place("room").length ? `choose the room for ${listed(place("room"))}` : "", place("applies_to").length ? `choose what ${listed(place("applies_to"))} appl${place("applies_to").length === 1 ? "ies" : "y"} to` : "",
       view.holds.length ? `correct ${view.holds.map((h) => h.code).slice(0, 2).join(" and ")}${view.holds.length > 2 ? ` and ${view.holds.length - 2} more` : ""} in 2020` : ""].filter(Boolean);
   }, [view, needs, checking]);
   const held = useMemo(() => new Map((view?.holds ?? []).map((h) => [h.line, h])), [view]);
@@ -137,11 +174,11 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
     if (!file || !view) return;
     if (!ready) { (top.current?.querySelector("[data-todo]") ?? top.current)?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     setSaving(true); setError(null);
-    const r = await send("apply", { file, answers, types, places, doubles, overrides, second, replaces: replaces?.id ?? null }, remember);
+    const r = await send("apply", { file, answers, types, places, doubles, overrides, second, replaces: replaces?.id ?? null, catalogs }, remember);
     setSaving(false);
     if (r.ok) {
       const b = r.body as Imported, n = view.sections.reduce((t, s) => t + (s.counts.cabinet ?? 0), 0);
-      onDone(b, replaces ? `The 2020 lines are replaced with ${file.name}.` : `${file.name} is in the estimate: ${count(n, "cabinet")} and everything with ${n === 1 ? "it" : "them"}.`);
+      onDone(b, replaces ? `The 2020 lines are replaced with ${file.name}.` : n > 0 ? `${file.name} is in the estimate: ${count(n, "cabinet")} and everything with ${n === 1 ? "it" : "them"}.` : `${file.name} is in the estimate, from ${listed(shown.map((s) => s.catalog))}.`);
       return;
     }
     if (r.body?.preview) setView(r.body.preview as Preview);
@@ -150,25 +187,29 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const stopped = !!view && view.stops.length > 0;
+  const stopped = !!view && !choosing && view.stops.length > 0;
   // ⚠ The same design again: that is settled first, before anything else is asked.
-  const again1 = !!view && !stopped && !checking && !!view.same_design;
+  const again1 = !!view && !choosing && !stopped && !checking && !!view.same_design;
+  const shown = view?.sections.filter((s) => !s.skipped) ?? [];
   /** Closed: at once, or -- with answers given -- once that is sure. */
   const leave = () => { if (saving) return; if (!checking && Object.keys(answers).length + Object.keys(types).length + Object.keys(doubles).length + Object.keys(overrides).length > 0 && !window.confirm("Leave this import? Your answers are not kept.")) return; onClose(); };
-  const title = checking ? (stopped ? "This file cannot be used" : "Check against a Quote") : !view ? (replaces ? "Import a revised design" : "Import 2020 design") : stopped ? "This file cannot be imported" : again1 ? "Import it again?" : left && view.holds.length ? `${count(left, "question")} left, and ${view.holds.length} to correct in 2020` : left ? `${count(left, "question")} left` : view.holds.length ? "Correct this in 2020" : replaces ? "Replace the 2020 lines?" : "Ready to add";
+  const title = choosing ? (checking ? "Which catalogs should be checked?" : "Which catalogs should be imported?") : checking ? (stopped ? "This file cannot be used" : "Check against a Quote") : !view ? (replaces ? "Import a revised design" : "Import 2020 design") : stopped ? "This file cannot be imported" : again1 ? "Import it again?" : left && view.holds.length ? `${count(left, "question")} left, and ${view.holds.length} to correct in 2020` : left ? `${count(left, "question")} left` : view.holds.length ? "Correct this in 2020" : replaces ? "Replace the 2020 lines?" : "Ready to add";
   return (
     <Modal wide pinned title={title} kicker={checking ? `${from?.file_name ?? refText}${file ? `, against ${file.name}` : ""}` : file ? `${replaces ? "Revised design" : "Import 2020 design"}, from ${file.name}` : refText} onClose={leave} footer={
       <>
         {busy ? <span className="text-[12.5px] text-cream/65 mr-auto" role="status">Reading…</span>
+          : choosing ? ticks.size === 0 && <span className="text-[12.5px] mr-auto flex items-center gap-1.5" style={{ color: AMBER }} role="status" data-import-missing><AlertTriangle className="w-4 h-4 shrink-0" />Choose at least one catalog.</span>
           : todo.length > 0 && !again1 && <span className="text-[12.5px] mr-auto flex items-start gap-1.5 min-w-0" style={{ color: view!.holds.length ? RED : AMBER }} role="status" data-import-missing>{view!.holds.length ? <XCircle className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}<span>Not ready yet: {todo.join("; ")}.</span></span>}
         <button type="button" className={PILL} disabled={saving} onClick={leave}>{checking ? "Close" : "Cancel"}</button>
         {view && <button type="button" className={stopped ? PILL_MAIN : PILL} disabled={saving} data-action="another-file" onClick={() => input.current?.click()}>Choose another file</button>}
-        {view && !stopped && checking && canImport && <button type="button" className={PILL} data-action="use-quote" onClick={() => { setChecking(false); again({}); }}>Replace it with this Quote…</button>}
-        {view && !stopped && !checking && !again1 && <button type="button" className={ready ? PILL_MAIN : PILL_MAIN_HELD} disabled={saving || busy} aria-disabled={!ready} title={ready ? undefined : `Not ready yet: ${todo.join("; ")}.`} data-action="add-design" onClick={() => void add()}>{ready ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}{saving ? "Adding…" : replaces ? "Replace the 2020 lines" : "Add to estimate"}</button>}
+        {view && !choosing && all.length > 1 && <button type="button" className={PILL} disabled={saving || busy} data-action="catalogs" onClick={() => setChoosing(true)}><ListChecks className="w-3.5 h-3.5" />Catalogs: {shown.length} of {all.length}</button>}
+        {choosing && <button type="button" className={ticks.size ? PILL_MAIN : PILL_MAIN_HELD} disabled={busy} aria-disabled={ticks.size === 0} data-action="use-catalogs" onClick={goOn}>Continue<ChevronRight className="w-3.5 h-3.5" /></button>}
+        {view && !choosing && !stopped && checking && canImport && <button type="button" className={PILL} data-action="use-quote" onClick={() => { setChecking(false); again({}); }}>Replace it with this Quote…</button>}
+        {view && !choosing && !stopped && !checking && !again1 && <button type="button" className={ready ? PILL_MAIN : PILL_MAIN_HELD} disabled={saving || busy} aria-disabled={!ready} title={ready ? undefined : `Not ready yet: ${todo.join("; ")}.`} data-action="add-design" onClick={() => void add()}>{ready ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}{saving ? "Adding…" : replaces ? "Replace the 2020 lines" : "Add to estimate"}</button>}
       </>
     }>
       <input ref={input} type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="The CSV 2020 exported" tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void choose(f); }} />
-      <div ref={top} className="flex flex-col gap-3.5" data-import={stopped ? "stopped" : view ? "preview" : "choose"}>
+      <div ref={top} className="flex flex-col gap-3.5" data-import={choosing ? "catalogs" : stopped ? "stopped" : view ? "preview" : "choose"}>
         {error && <p className="rounded-lg px-3 py-2 text-[13.5px] bg-black/20" role="alert" style={{ color: RED }} data-import-error>{error}</p>}
         {!view && (
           <div className="rounded-xl border border-dashed border-white/25 px-5 py-9 flex flex-col items-center gap-3 text-center" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void choose(e.dataTransfer.files?.[0]); }}>
@@ -178,8 +219,9 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
             <p className="text-[12.5px] text-cream/65 max-w-md">{HOW}</p>
           </div>
         )}
+        {view && choosing && <Catalogs again={!replaces && !checking && !!view.same_design && leftOut({ ...view, sections: all }, true).length > 0} list={all} ticks={ticks} report={view.report} checking={checking} replacing={!!replaces} onTick={(i, on) => setTicks((t) => { const n = new Set(t); if (on) n.add(i); else n.delete(i); return n; })} />}
         {view && stopped && <Stops view={view} />}
-        {view && !stopped && (
+        {view && !choosing && !stopped && (
           <>
             {view.report === "cabinet_list" && <p className="rounded-lg px-3 py-2 text-[13.5px] text-cream/90 bg-black/20 flex items-start gap-2" data-list-warning><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" style={{ color: AMBER }} /><span>This is a Cabinet List: it has only what was drawn. Items added by hand in 2020, such as touch-up kits, scribe molding and all plywood, may be missing. The Quote has everything.</span></p>}
             {again1 && <Same view={view} onPick={sameAs} />}
@@ -190,7 +232,7 @@ export function ImportDesign({ path, refText, version, replaces: from, check, ca
             {view.notes.map((n) => <p key={n} className="rounded-lg px-3 py-2 text-[13px] text-cream/85 bg-black/15 flex items-start gap-2" data-import-note><Info className="w-4 h-4 mt-0.5 shrink-0" style={{ color: AMBER }} />{n}</p>)}
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_270px] gap-3.5 items-start">
               <div className="flex flex-col gap-3.5 min-w-0">
-                {[...view.sections].sort((x, y) => Number(x.product) - Number(y.product)).map((s) => <SectionCard key={s.index} s={s} p={places?.[s.index] ?? view.places[s.index]} rooms={rooms} set={(p) => place(s.index, p)} checking={checking} held={held} need={needs.filter((n) => n.section === s.index).map((n) => n.field)} manager={view.manager} several={view.sections.length > 1} />)}
+                {[...shown].sort((x, y) => Number(x.product) - Number(y.product)).map((s) => <SectionCard key={s.index} s={s} p={places?.[s.index] ?? view.places[s.index]} rooms={rooms} set={(p) => place(s.index, p)} checking={checking} held={held} need={needs.filter((n) => n.section === s.index).map((n) => n.field)} manager={view.manager} several={shown.length > 1} />)}
               </div>
               <div className="flex flex-col gap-3.5 lg:sticky lg:top-0"><Totals view={view} checking={checking} /><ReadCard view={view} /></div>
             </div>
@@ -208,6 +250,39 @@ const Box = ({ title, right, children, testid }: { title: React.ReactNode; right
   </section>
 );
 
+/** ⚠ THE FILE'S CATALOGS, AND WHICH OF THEM ARE WANTED (§6.48): asked before anything else, all ticked. */
+function Catalogs({ list, ticks, report, checking, replacing, again, onTick }: { again: boolean; list: PreviewSection[]; ticks: ReadonlySet<number>; report: Preview["report"]; checking: boolean; replacing: boolean; onTick: (i: number, on: boolean) => void }) {
+  return (
+    <div className="flex flex-col gap-2.5" data-catalogs>
+      <p className="text-[14px] text-cream/90">This {report === "quote" ? "Quote" : "Cabinet List"} has {list.length} catalogs. {again ? "Those already on this estimate are unticked, so nothing is added twice. If the design has changed, tick them to replace them." : `Untick any you do not want ${checking ? "checked" : "on this estimate"}.`}{replacing && !checking ? " Lines on the estimate from a catalog you untick stay as they are." : ""}</p>
+      {[...list].sort((x, y) => Number(x.product) - Number(y.product)).map((s) => {
+        const on = ticks.has(s.index), door = [s.door, s.finish].filter(Boolean).join(" "), what = s.product && s.items.length > 0 && s.items.length <= 3 ? s.items.map((i) => i.words || i.code).join("; ") : [countsText(s.counts) || count(s.items.length, "item"), s.parts ? count(s.parts, "add-on") : ""].filter(Boolean).join(" · ");
+        return (
+          <label key={s.index} className={`flex items-start gap-3.5 rounded-xl border px-4 py-3 cursor-pointer ${on ? "border-[#86c873]/55 bg-[#86c873]/8" : "border-white/14 bg-black/15"}`} data-catalog={s.catalog} data-on={on || undefined}>
+            <input type="checkbox" className="w-5 h-5 mt-0.5 shrink-0 accent-[#86c873]" checked={on} aria-label={`${checking ? "Check" : "Import"} ${s.catalog}`} onChange={(e) => onTick(s.index, e.target.checked)} />
+            <span className="flex-1 min-w-0">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <span className={`font-display text-[19px] leading-tight ${on ? "text-cream" : "text-cream/75"}`}>{s.maker}{door ? `, ${door}` : ""}</span>
+                <span className={`text-[14px] tabular-nums ${on ? "text-cream" : "text-cream/65"}`}>{money(s.exported)} <span className="text-cream/65">{s.product ? "in 2020" : "list"}</span></span>
+              </span>
+              <span className="block text-[13.5px] text-cream/85 mt-0.5">{what}</span>
+              <span className="block text-[12.5px] text-cream/65">Catalog {s.catalog}{s.group ? `, price group ${s.group}` : ""}{s.product ? `. Not a cabinet catalog: ${s.name ? "priced by its own rule" : "its price is typed"}` : ""}{s.on ? ". On the estimate now" : ""}</span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+type StopRow = NonNullable<Preview["stops"][number]["rows"]>[number];
+/** The lines to hold against 2020: of a total and a wider one over the same lines (a subtotal, its catalog's net), the narrower. */
+function toLookAt(rows: StopRow[] = []): StopRow[] {
+  const has = rows.filter((r) => r.of && r.of.length > 0), key = (l: NonNullable<StopRow["of"]>[number]) => `${l.no} ${l.code}`;
+  const catalogOf = (r: StopRow) => r.where.split(",")[0];
+  return has.filter((r) => !has.some((x) => x !== r && catalogOf(x) === catalogOf(r) && x.of!.length < r.of!.length && x.of!.every((l) => r.of!.some((y) => key(y) === key(l)))));
+}
+
 function Stops({ view }: { view: Preview }) {
   return (
     <div className="flex flex-col gap-3" data-stops>
@@ -221,6 +296,15 @@ function Stops({ view }: { view: Preview }) {
               <tbody>{s.rows.map((r) => <tr key={r.where} className="border-b border-white/8 last:border-b-0 text-cream/90" data-mismatch={r.where}><td className="py-1.5 pr-2 text-cream">{r.where}</td><td className="py-1.5 px-2 text-right">{money(r.expected)}</td><td className="py-1.5 px-2 text-right">{money(r.imported)}</td><td className="py-1.5 pl-2 text-right font-semibold" style={{ color: AMBER }}>{signed(r.imported - r.expected)}</td></tr>)}</tbody>
             </table></div>
           )}
+          {toLookAt(s.rows).map((r, _, all) => (r.of ? (
+            <details key={`of ${r.where}`} open={all.length === 1} className="mt-3" data-stop-of={r.where}>
+              <summary className="text-[13.5px] text-cream/90 cursor-pointer">The {count(r.of.length, "line")} read for {r.where.replace(/, lines? [\d.]+( to [\d.]+)?$/, "")}</summary>
+              <div className="overflow-auto max-h-[330px] mt-1.5 rounded-lg border border-white/12"><table className="w-full min-w-[520px] text-[13px] tabular-nums">
+                <thead><tr className="text-[11.5px] text-cream/60 border-b border-white/12"><th className="text-left font-medium py-1.5 pl-3 w-[60px]">#</th><th className="text-left font-medium py-1.5">Item</th><th className="text-right font-medium py-1.5 px-2">Qty</th><th className="text-right font-medium py-1.5 pr-3">Price read</th></tr></thead>
+                <tbody>{r.of.map((l, n) => <tr key={n} className="border-b border-white/6 align-top text-cream/85" data-stop-row={l.no}><td className="py-1 pl-3 text-cream/65">{l.no}</td><td className="py-1 pr-2"><span className="font-medium text-cream break-all">{l.code}</span> {l.words}</td><td className="py-1 px-2 text-right">{l.qty}</td><td className="py-1 pr-3 text-right">{l.cents < 0 ? `−${money(-l.cents)}` : money(l.cents)}</td></tr>)}</tbody>
+              </table></div>
+            </details>
+          ) : null))}
           {s.lines && s.lines.length > 0 && <div className="mt-2.5"><p className="text-[12.5px] text-cream/70">{s.kind === "discount" ? "2020 printed:" : "Could not be read:"}</p>{s.lines.map((l) => <p key={l} className="text-[13px] text-cream break-all" data-stop-line>{l}</p>)}</div>}
         </section>
       ))}
@@ -229,6 +313,8 @@ function Stops({ view }: { view: Preview }) {
   );
 }
 
+/** "A", "A and B", "A, B and C". */
+const listed = (a: string[]) => (a.length < 3 ? a.join(" and ") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 const signed = (c: number) => (c === 0 ? money(0) : `${c > 0 ? "+" : "−"}${money(Math.abs(c))}`);
 const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
 
@@ -318,7 +404,7 @@ function Compare({ view, checking, overrides, onPrice }: { view: Preview; checki
 const ABOUT: Record<Question["kind"], { title: string; text: (maker: string) => string }> = {
   zero: { title: "These lines are $0.00 in the file", text: (m) => `${m || "A manufacturer"} includes some items at no charge. Answer each code once. “Remember” gives the same answer in later imports from this catalog while the price is $0.00.` },
   unavailable: { title: "Not offered in this price group", text: () => "2020 prints $99,999.00 for an item its manufacturer does not offer this way. Confirm it is available, and its list price, or leave it out." },
-  unread: { title: "These lines could not be read", text: () => "Shown as 2020 printed them. Type each one again, or leave it out." },
+  unread: { title: "These lines could not be read", text: () => "Each is shown as 2020 printed it, with where it is. If it is an item, type it again. If it is not, leave it out." },
   quantity: { title: "These lines have no quantity", text: () => "Correct each one, or leave it out." },
   credit: { title: "A credit on its own", text: () => "This line is below $0.00 and is under no cabinet. Type its list price, or leave it out." },
   orphan: { title: "A part without its cabinet", text: () => "The item it is numbered under is not in the file. Keep it as an item of its own, or leave it out." },
@@ -333,7 +419,7 @@ function Questions({ view, held, answers, remember, setRemember, onAnswer, onTyp
   const auto = view.questions.filter((q) => (q.remembered || q.prior || q.answered?.kind === "rule") && !q.lines.some((l) => answers[String(l)])), mine = view.questions.filter((q) => !auto.includes(q));
   const kinds = [...new Set(mine.map((q) => q.kind))];
   const tick = (id: string, on: boolean) => { const n = new Set(remember); if (on) n.add(id); else n.delete(id); setRemember(n); };
-  const row = (q: Question) => <QuestionRow key={q.id} q={q} hold={q.lines.map((l) => held.get(l)).find((h) => !!h) ?? null} given={answers[String(q.lines[0])] ?? null} remembered={remember.has(q.id)} onRemember={(on) => tick(q.id, on)} onAnswer={(a) => onAnswer(q, a)} onType={(t) => onType(q, t)} />;
+  const row = (q: Question) => <QuestionRow key={q.id} q={q} at={view.sections.filter((s) => !s.skipped).length > 1 ? view.sections[q.section].catalog : ""} hold={q.lines.map((l) => held.get(l)).find((h) => !!h) ?? null} given={answers[String(q.lines[0])] ?? null} remembered={remember.has(q.id)} onRemember={(on) => tick(q.id, on)} onAnswer={(a) => onAnswer(q, a)} onType={(t) => onType(q, t)} />;
   return (
     <>
       {kinds.map((k) => (
@@ -354,7 +440,7 @@ function Questions({ view, held, answers, remember, setRemember, onAnswer, onTyp
 }
 
 /** `hold`: ⚠ this answer makes a percentage of 2020's wrong, so the line is marked as the problem it is, never as answered. */
-function QuestionRow({ q, hold, given, remembered, onRemember, onAnswer, onType }: { q: Question; hold: Hold | null; given: Answer | null; remembered: boolean; onRemember: (on: boolean) => void; onAnswer: (a: Answer | null) => void; onType: (t: TypeAnswers[string]) => void }) {
+function QuestionRow({ q, at, hold, given, remembered, onRemember, onAnswer, onType }: { q: Question; at: string; hold: Hold | null; given: Answer | null; remembered: boolean; onRemember: (on: boolean) => void; onAnswer: (a: Answer | null) => void; onType: (t: TypeAnswers[string]) => void }) {
   const [open, setOpen] = useState<"price" | "correct" | "selling" | null>(null);
   const kind = q.answered?.kind ?? null, choices: [Answer["kind"], string][] = q.kind === "product" ? [...(q.rule ? [["rule", `Use ${q.rule}`] as [Answer["kind"], string]] : []), ["selling", "Type the customer’s price"], ["leave_out", "Leave out"]] : q.kind === "zero" ? [["no_charge", "No charge"], ["price", "Type a price"], ["leave_out", "Leave out"]]
     : q.kind === "unavailable" || q.kind === "credit" ? [["price", "Type a price"], ["leave_out", "Leave out"]] : q.kind === "orphan" ? [["own", "Keep it"], ["leave_out", "Leave out"]] : [["correct", "Correct it"], ["leave_out", "Leave out"]];
@@ -363,16 +449,17 @@ function QuestionRow({ q, hold, given, remembered, onRemember, onAnswer, onType 
     setOpen(null);
     onAnswer(kind === k && given ? null : { kind: k } as Answer);
   };
-  const where = [q.nos.length > 6 ? `${q.nos.length} lines: ${q.nos.slice(0, 5).join(", ")}…` : `Line${q.nos.length === 1 ? "" : "s"} ${q.nos.join(", ")}`, q.under.length ? `under ${q.under.slice(0, 3).join(", ")}${q.under.length > 3 ? ` and ${q.under.length - 3} more` : ""}` : ""].filter(Boolean).join(", ");
+  // ⚠ Never "Line ?": a line with no number is said by what is over it.
+  const raw = q.kind === "unread", where = [q.nos[0] === "?" ? (q.near ? `In the file ${q.near}` : "At the end of the file") : q.nos.length > 6 ? `${q.nos.length} lines: ${q.nos.slice(0, 5).join(", ")}…` : `Line${q.nos.length === 1 ? "" : "s"} ${q.nos.join(", ")}`, q.under.length ? `under ${q.under.slice(0, 3).join(", ")}${q.under.length > 3 ? ` and ${q.under.length - 3} more` : ""}` : "", at].filter(Boolean).join(", ");
   const canKeep = q.kind === "zero" && !q.remembered && (kind === "no_charge" || kind === "leave_out");
   return (
     <div className={`border-t py-2.5 ${hold ? "border-transparent rounded-lg px-2.5 -mx-2.5 outline outline-1" : "border-white/10"}`} style={hold ? { outlineColor: `${RED}99`, background: "rgba(232,144,144,0.07)" } : undefined} data-question={q.kind} data-code={q.code} data-answered={kind ?? "no"} data-held={hold ? "" : undefined} data-todo={!kind || hold ? "" : undefined}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {hold ? <XCircle className="w-4 h-4 shrink-0" style={{ color: RED }} aria-label="This cannot be imported" /> : kind ? <Check className="w-4 h-4 shrink-0" style={{ color: GREEN }} aria-label="Answered" /> : <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: AMBER }} aria-label="Not answered" />}
         <div className="flex-1 min-w-[210px]">
-          <p className="text-[14px]"><span className="font-semibold text-cream break-all">{q.code === "?" ? "This line" : q.code}</span> <span className="text-cream/75">{q.words}</span></p>
+          <p className="text-[14px]"><span className="font-semibold text-cream break-words">{raw ? q.printed || "An empty line" : q.code}</span> <span className="text-cream/75">{raw ? "" : q.words}</span></p>
           <p className="text-[12.5px] text-cream/65">{where}</p>
-          {q.printed && <p className={`text-[12.5px] text-cream/80 ${q.kind === "unread" ? "break-all" : "break-words"}`}>{q.kind === "unread" ? q.printed : `2020 note: ${q.printed}`}</p>}
+          {q.printed && !raw && <p className="text-[12.5px] text-cream/80 break-words">2020 note: {q.printed}</p>}
           {q.kind === "product" && q.exported !== null && <p className="text-[12.5px] text-cream/65">In the Quote: {money(q.exported)}{q.qty > 1 ? ` for all ${q.qty}` : ""}{kind === "selling" && q.answered?.kind === "selling" ? <span style={{ color: GREEN }}> · The customer pays {money(q.answered.price_cents)}{q.qty > 1 ? " for all of them" : ""}</span> : ""}</p>}
           {kind === "price" && given?.kind === "price" && <p className="text-[12.5px]" style={{ color: GREEN }}>List price {money(given.list_cents)}{q.qty > 1 ? ` for all ${q.qty}` : ""}</p>}
           {hold && <p className="text-[13px] mt-1" role="alert" style={{ color: RED }} data-hold={hold.no}>{hold.text}</p>}
@@ -501,22 +588,24 @@ function Totals({ view, checking }: { view: Preview; checking: boolean }) {
   );
 }
 function ReadCard({ view }: { view: Preview }) {
-  const read = view.sections.reduce((t, s) => t + s.read, 0), counted = view.sections.reduce((t, s) => t + (s.count ?? 0), 0), parts = view.sections.reduce((t, s) => t + s.parts, 0), out = view.sections.reduce((t, s) => t + s.left_out, 0);
-  const counts = view.sections.reduce<PreviewSection["counts"]>((c, s) => { for (const [k, n] of Object.entries(s.counts) as [keyof PreviewSection["counts"], number][]) c[k] = (c[k] ?? 0) + n; return c; }, {});
+  const used = view.sections.filter((s) => !s.skipped), not = view.sections.filter((s) => s.skipped);
+  const read = used.reduce((t, s) => t + s.read, 0), counted = used.reduce((t, s) => t + (s.count ?? 0), 0), parts = used.reduce((t, s) => t + s.parts, 0), out = used.reduce((t, s) => t + s.left_out, 0);
+  const counts = used.reduce<PreviewSection["counts"]>((c, s) => { for (const [k, n] of Object.entries(s.counts) as [keyof PreviewSection["counts"], number][]) c[k] = (c[k] ?? 0) + n; return c; }, {});
   const ok = (t: string) => <li key={t} className="flex items-start gap-2 py-0.5 text-[13.5px] text-cream/90"><Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: GREEN }} />{t}</li>;
   return (
     <Box title="What was read" testid="read">
       <ul>
-        {ok(`${read}${counted ? ` of ${counted}` : ""} lines${view.sections.length > 1 ? `, from ${view.sections.length} catalogs` : ""}`)}
+        {ok(`${read}${counted ? ` of ${counted}` : ""} lines${not.length ? `, from ${used.length} of ${view.sections.length} catalogs` : used.length > 1 ? `, from ${used.length} catalogs` : ""}`)}
         {countsText(counts).split(", ").filter(Boolean).map((t) => ok(t))}
         {parts > 0 && ok(`${count(parts, "add-on")}, each in its item’s price`)}
-        {view.report === "quote" && ok("Every subtotal and total matches")}
+        {view.report === "quote" && ok(view.rounded ? "Every total matches" : "Every subtotal and total matches")}
         {out > 0 && <li className="flex items-start gap-2 py-0.5 text-[13.5px] text-cream/90"><X className="w-4 h-4 mt-0.5 shrink-0 text-cream/60" />{count(out, "line")} left out</li>}
+        {not.map((s) => <li key={s.index} className="flex items-start gap-2 py-0.5 text-[13.5px] text-cream/90" data-not-chosen={s.catalog}><X className="w-4 h-4 mt-0.5 shrink-0 text-cream/60" />{s.catalog} not chosen</li>)}
       </ul>
-      {view.accounts && (view.accounts.selling + view.accounts.mine + view.accounts.out + view.accounts.open > 0) && (
+      {view.accounts && (view.accounts.selling + view.accounts.mine + view.accounts.out + view.accounts.open + view.accounts.skipped > 0) && (
         <div className="mt-2 pt-2 border-t border-white/10 text-[13px] text-cream/85" data-accounts>
           <p className="text-[12px] text-cream/60 mb-0.5">The Quote’s own total, all of it</p>
-          {([["Priced from the list", view.accounts.priced], ["At a typed price", view.accounts.selling], ["On the estimate already", view.accounts.mine], ["Left out", view.accounts.out], ["To answer", view.accounts.open]] as const).filter(([, v]) => v !== 0).map(([k, v]) => <div key={k} className="flex justify-between gap-3" data-account={k}><span>{k}</span><span className="tabular-nums">{money(v)}</span></div>)}
+          {([["Priced from the list", view.accounts.priced], ["At a typed price", view.accounts.selling], ["On the estimate already", view.accounts.mine], ["Left out", view.accounts.out], ["Catalogs not chosen", view.accounts.skipped], ["To answer", view.accounts.open]] as const).filter(([, v]) => v !== 0).map(([k, v]) => <div key={k} className="flex justify-between gap-3" data-account={k}><span>{k}</span><span className="tabular-nums">{money(v)}</span></div>)}
           <div className="flex justify-between gap-3 text-cream font-semibold" data-account="Total"><span>Quote total</span><span className="tabular-nums">{money(view.accounts.total)}</span></div>
         </div>
       )}

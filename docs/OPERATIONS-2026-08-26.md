@@ -2,6 +2,9 @@
 
 **As of 2026-09-15, amended through 2026-12-28 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
 
+⚠ **AMENDED 2026-12-28 (item 22, the catalogs chosen).** §1: choosing a Quote's
+catalogs, and adding one later.
+
 ⚠ **AMENDED 2026-12-28 (item 22, the 2020 Quote).** §1: the Quote is the report to
 export; sinks and other products; prices a Manager reviews; dealer costs.
 
@@ -443,7 +446,9 @@ cabinet line**, then **Add a manufacturer** in its list.
 
 **An estimate from a 2020 design:** in 2020, choose the price group, then Presentation,
 Reports, **Quote**, View, Export, CSV. In a draft estimate, **Import 2020 design**,
-choose the file. It shows every line by 2020's numbers, and asks about any it cannot price:
+choose the file. **Tick the catalogs you want** (all are ticked), then **Continue**. One left
+out can be added later: import the same file again, and only that one is ticked. It then
+shows every line by 2020's numbers, and asks about any it cannot price:
 **No charge**, **Type a price** (the LIST price) or **Leave out**. **Remember** gives the
 same answer next time that code is $0.00. A sink or another product: **Type the customer's
 price**. Something typed on the estimate already: **Use the Quote's**, **Keep mine** or

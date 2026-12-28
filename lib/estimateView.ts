@@ -191,6 +191,8 @@ function modsOf(l: EstimateLine): ViewMod[] {
   const of = l.source.kind === "design" ? l.source.qty : 1;
   return l.mods.map((m) => ({ no: m.no, sku: m.code, description: m.words, qty: m.qty === of ? "" : qtyText(Math.round((m.qty * l.qty_h) / of)) }));
 }
+/** ⚠ A maker's own "PROMO" on a code that adds to the price is not a promotion to the customer (§6.48): "WALBLK_PROMO" reads "WALBLK". */
+const skuOf = (l: EstimateLine): string => (l.source.kind === "design" ? l.item.replace(/[_-]PROMO$/, "") : l.item);
 const numberOf = (l: EstimateLine): string => (l.source.kind === "design" ? l.source.no : "");
 function groupItems(r: EstimateRoom, c: EstimateCategory, legacy: boolean): ViewItem[] {
   if (c.method === "amount") {
@@ -198,9 +200,9 @@ function groupItems(r: EstimateRoom, c: EstimateCategory, legacy: boolean): View
     // ⚠ ITS ONE AMOUNT IS ITS ONLY FIGURE (Garrett, 2026-12-18): its items print with their quantities, never a price.
     // ⚠ No quantity on it: "1" beside the room's "4 cabinets" read as one cabinet (1d). One sent before keeps the row it was sent with.
     if (items.length === 0) return [{ sku: "—", description: `${categoryName(c)}, one amount`, note: "", ...(legacy ? { qty: "1", unit: money(c.amount_cents) } : { qty: "", unit: null }), amount: money(c.amount_cents), no: "", mods: [] }];
-    return items.map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h), unit: null, amount: null, no: numberOf(l), mods: modsOf(l) }));
+    return items.map((l) => ({ sku: skuOf(l), description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h), unit: null, amount: null, no: numberOf(l), mods: modsOf(l) }));
   }
-  return c.lines.filter((l) => lineCents(l) !== 0 || noCharge(l)).map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h),
+  return c.lines.filter((l) => lineCents(l) !== 0 || noCharge(l)).map((l) => ({ sku: skuOf(l), description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h),
     unit: unitText(l), amount: money(lineCents(l)), no: numberOf(l), mods: modsOf(l) }));
 }
 
