@@ -27,7 +27,7 @@ import { shopifyGraphql } from "@/lib/shopify";
 import { activityDate, readCustomSpecs, type SkuItem } from "@/lib/data";
 import { readQuoteSubmission } from "@/lib/quoteSubmission";
 import {
-  readDoc, settle, managerChanges, newCatalogueSources, newDesignLines, newlyAppliesCredit, priceFromCatalogue, docVersion, estimatePath, estimateRef, filledLines, storedDoc, importFromJob,
+  readDoc, settle, managerChanges, newCatalogueSources, newDesignLines, keptReviews, newlyAppliesCredit, priceFromCatalogue, docVersion, estimatePath, estimateRef, filledLines, storedDoc, importFromJob,
   type BookingSnapshot, type CategoryKind, type EstimateContext, type EstimateDoc, type EstimateRoom, type EstimateSettings,
   type Maker, type Promotion, type TaxRate,
 } from "@/lib/estimateDoc";
@@ -444,7 +444,9 @@ export async function prepareDoc(raw: unknown, prev: EstimateDoc | null, me: Est
     kind = !recheck && pk && pk.source !== "manager" && kindIsCurrent(pk, got.customer.email, got.customer.phone)
       ? pk : await kindLookup(got.customer.email, got.customer.phone);
   }
-  const doc = settle({ ...got, customer: { ...got.customer, kind } }, ctx);
+  // ⚠ The prices a Manager is to look at are the server's list (§6.47); an import brings its own.
+  const { reviews: sent, ...rest } = got, reviews = designs ? sent ?? [] : keptReviews(prev, got, me.access === "manager");
+  const doc = settle({ ...rest, ...(reviews.length ? { reviews } : {}), customer: { ...got.customer, kind } }, ctx);
   if (me.access !== "manager") {
     const m = managerChanges(prev, doc);
     if (m.length) return fail(403, "manager_only", `Only an Estimates Manager can make ${m[0]}.`, { changes: m });

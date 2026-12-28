@@ -1,6 +1,9 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-23 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-28 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-28 (item 22, the 2020 Quote).** §1: the Quote is the report to
+export; sinks and other products; prices a Manager reviews; dealer costs.
 
 ⚠ **AMENDED 2026-12-23 (item 22, Cabinet Pricing).** §1: each cabinet line's multiplier
 and markup; an estimate filled in from a 2020 design; a revised design; prices
@@ -439,16 +442,27 @@ the next import; estimates already made keep their prices. A new manufacturer: *
 cabinet line**, then **Add a manufacturer** in its list.
 
 **An estimate from a 2020 design:** in 2020, choose the price group, then Presentation,
-Reports, Cabinet List, View, Export, CSV. In a draft estimate, **Import 2020 design**,
+Reports, **Quote**, View, Export, CSV. In a draft estimate, **Import 2020 design**,
 choose the file. It shows every line by 2020's numbers, and asks about any it cannot price:
 **No charge**, **Type a price** (the LIST price) or **Leave out**. **Remember** gives the
-same answer next time that code is $0.00. Check the room, door style and finish, then **Add
-to estimate**. A file with no real price group is not taken: choose it in 2020 and export
-again. In the estimate, press a line's number to see its modifications; **Expand all** and
-**Collapse all** do the whole group.
+same answer next time that code is $0.00. A sink or another product: **Type the customer's
+price**. Something typed on the estimate already: **Use the Quote's**, **Keep mine** or
+**Keep both**. Check the room, what it applies to, door style and finish, then **Add to
+estimate**; what is still needed is said beside it. A Quote that does not add up, or with no
+real price group, is not taken: correct it in 2020 and export again. In the estimate, press
+a line's number to see its modifications; **Expand all** and **Collapse all** do the whole
+group. A **Cabinet List** is still taken, with a warning: it leaves out charges for the whole
+kitchen and anything added by hand in 2020. For an estimate made from one, **Check against a
+Quote** shows what is missing and changes nothing.
+
+**A dealer cost** (Estimates Managers): the estimate's **Cost and profit** card lists what
+has no cost yet. Until it is typed, that sale is left out of the profit and the margin.
 
 **The design changed:** in the estimate's **2020 design** card, **Import a revised design**.
-It shows what is added, removed and changed first. Lines you added by hand stay. **The
+It shows what is added, removed and changed first. Lines you added by hand stay. If a
+Manager had approved a price, it asks whether the cabinet is the same size; **No or unsure**
+sends that price to a Manager, and the estimate cannot be sent until it is settled under
+**Prices to review**. **The
 pricing changed:** **Recalculate prices**, on a draft; for one already sent, revise it
 first. **Import history** shows each file, what was left out and who answered.
 

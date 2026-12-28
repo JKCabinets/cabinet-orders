@@ -6,17 +6,21 @@ import { databaseRefusal, loadEstimate, prepareDoc } from "@/lib/estimateServer"
 import { designsOf, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 import { lineCents } from "@/lib/estimateMath";
 import { layDesign, linesOf, repriceDesign } from "@/lib/design2020/lay";
-import { costOf, type Rates } from "@/lib/design2020/price";
+import { costOf, costTogether, type Rates } from "@/lib/design2020/price";
 import { forBrowser, keepOf, planFor, pricedLines, readAsked, recordOf } from "@/lib/design2020/server";
 import { designsFor, importsOf, type ImportRow } from "@/lib/design2020/record";
 
 /**
  * /api/estimates/JK-EST-1042[-R1]/import (2026-12-23, item 22; SESSION-HANDOFF-2026-11-06.md
- * §6.46): 2020 Design's Cabinet List into a DRAFT.
+ * §6.46 and §6.47): 2020 Design's Quote (or its Cabinet List) into a DRAFT.
  *
- * POST { action: "preview", file_name, text, answers?, types?, places?, replaces? }
+ * POST { action: "preview", file_name, text, answers?, types?, places?, doubles?, overrides?, replaces?, second? }
  *        what the file would put in, what stops it and what is to be answered. Writes nothing.
- *      { action: "apply", ...the same, remember?, keep_prices?, base_version }
+ *      { action: "check", file_name, text, replaces }
+ *        ⚠ a design already on the estimate held against a Quote of it: what is missing, what
+ *        is priced otherwise, and the totals. Any estimate, sent or accepted too: NOTHING is
+ *        ever written.
+ *      { action: "apply", ...as preview, remember?, base_version }
  *        ⚠ all of it worked out again here, then the draft and the import's record saved
  *        together (estimate_design_save). Refused while anything stops it or is unanswered.
  *      { action: "reprice", import_id, base_version, confirm? }
@@ -41,13 +45,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return say(400, "bad_json", "That could not be read. Try again."); }
   const action = body.action, manager = auth.me.access === "manager";
-  if (action !== "preview" && action !== "apply" && action !== "reprice") return say(422, "action", "That is not something an import does.");
+  if (action !== "preview" && action !== "check" && action !== "apply" && action !== "reprice") return say(422, "action", "That is not something an import does.");
 
   const got = await loadEstimate(ref.number, ref.revision ?? "newest");
   if (got && "error" in got) return say(500, "unavailable", "The estimate could not be read, so nothing was imported. Try again.");
   if (!got || !got.rev || got.estimate.deleted_at) return notFound();
   const rev = got.rev;
-  if (rev.status !== "draft") return databaseRefusal("not_draft", { status: rev.status });
+  if (rev.status !== "draft" && action !== "check") return databaseRefusal("not_draft", { status: rev.status });
   const writes = action === "apply" || body.confirm === true;
   if (writes) {
     if (typeof body.base_version !== "number" || !Number.isInteger(body.base_version) || body.base_version < 1) return say(422, "base_version", "Reload the page and try again.");
@@ -69,17 +73,21 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   const asked = readAsked(body);
   if (asked instanceof NextResponse) return asked;
-  const x = await planFor(asked, rev.doc);
+  if (action === "check" && !asked.replaces) return say(422, "replaces", "Reload the page and try again.");
+  const x = await planFor(asked, rev.doc, manager);
   if (x instanceof NextResponse) return x;
   const shown = forBrowser(asked, x, manager);
-  if (action === "preview") return NextResponse.json(shown, { headers: { "Cache-Control": "private, no-store" } });
+  if (action === "preview" || action === "check") return NextResponse.json(shown, { headers: { "Cache-Control": "private, no-store" } });
   if (!x.plan.ready) {
     return say(422, x.plan.stops.length ? "stopped" : "unanswered", x.plan.stops.length ? x.plan.stops[0].text : `${x.plan.open} question${x.plan.open === 1 ? " is" : "s are"} still to be answered.`, { preview: shown });
   }
+  // ⚠ Nothing twice by accident (§6.47): the same design again is replaced, or added a second time on purpose.
+  if (shown.same_design) return say(409, "same_design", `This design is on the estimate already, from ${shown.same_design.file_name}. Replace it, or add it as a second design.`, { preview: shown });
+  if (x.compare?.open) return say(422, "unanswered", "Say whether each cabinet with a Manager’s price is still the same size.", { preview: shown });
   if (shown.needs.length) return say(422, "place", shown.needs[0].text, { preview: shown });
   if (x.plan.sections.every((s) => s.items.every((i) => i.left_out))) return say(422, "empty", "Every line is left out, so there is nothing to add.", { preview: shown });
   const id = crypto.randomUUID();
-  const laid = layDesign(rev.doc, x.plan, x.places, id, asked.replaces ? { replaces: asked.replaces, keep_prices: asked.keep_prices } : null);
+  const laid = layDesign(rev.doc, x.plan, x.places, id, { ...x.choosing, old: x.old });
   if ("problem" in laid) return say(422, "does_not_fit", laid.problem, { preview: shown });
   const { record, lines } = recordOf(x.plan, x.places, asked, id, laid.ids, auth.me.name, { kind: asked.replaces ? "revised" : "imported", replaces: asked.replaces, was_cents: x.compare?.was ?? null });
   // (`now_cents`: what the lines come to in the estimate, a Manager's kept prices counted. The record's own price is the design's.)
@@ -96,29 +104,32 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if ("error" in lines) return say(500, "pricing_unavailable", "Cabinet Pricing could not be read, so nothing was changed. Try again.");
     const rates = new Map<number, Rates>(), sections = [];
     for (const s of old.sections) {
+      // Another product at typed prices: no rule is behind it, so there is nothing to work out again.
+      if (s.line_id === null) { sections.push(s); continue; }
       const l = lines.find((x) => x.id === s.line_id);
       if (!l || !l.active || l.multiplier_e4 === null || l.markup_bp === null) return say(409, "inactive", `${s.manufacturer_label}, ${s.line_name}, is not in use on Cabinet Pricing, so these prices stay as they are.`);
       rates.set(s.index, { multiplier_e4: l.multiplier_e4, markup_bp: l.markup_bp });
       sections.push({ ...s, line_version: l.version, multiplier_e4: l.multiplier_e4, markup_bp: l.markup_bp });
     }
-    const same = old.sections.every((s) => { const r = rates.get(s.index)!; return r.multiplier_e4 === s.multiplier_e4 && r.markup_bp === s.markup_bp; });
+    const same = old.sections.every((s) => { const r = rates.get(s.index); return !r || r.multiplier_e4 === s.multiplier_e4 && r.markup_bp === s.markup_bp; });
     const id2 = crypto.randomUUID(), done = repriceDesign(rev.doc, from, { id: id2, rates });
     if (body.confirm !== true || same) {
       // (`same`: asked again after someone else's change was undone -- said, not saved.)
       return NextResponse.json({ same, file_name: old.file_name, was: done.was, now: done.now, kept: done.kept,
-        ...(manager ? { sections: old.sections.map((s) => ({ index: s.index, catalog: s.catalog, name: `${s.manufacturer_label}, ${s.line_name}`, was: { multiplier_e4: s.multiplier_e4, markup_bp: s.markup_bp }, now: rates.get(s.index)! })) } : {}) }, { headers: { "Cache-Control": "private, no-store" } });
+        ...(manager ? { sections: old.sections.filter((s) => rates.has(s.index)).map((s) => ({ index: s.index, catalog: s.catalog, name: `${s.manufacturer_label}, ${s.line_name}`, was: { multiplier_e4: s.multiplier_e4, markup_bp: s.markup_bp }, now: rates.get(s.index)! })) } : {}) }, { headers: { "Cache-Control": "private, no-store" } });
     }
-    const kept = await supabase.from("estimate_import_lines").select("seq, section, no, parent_no, code, description, counts_as, qty, width, height, depth, hinge, note, exported_cents, as_printed, list_cents, price_cents, answer, answered_by_name, remembered, estimate_line").eq("import_id", from).order("seq").limit(2000);
+    const kept = await supabase.from("estimate_import_lines").select("seq, section, no, parent_no, code, description, counts_as, qty, width, height, depth, hinge, note, exported_cents, as_printed, list_cents, price_cents, amount_cents, answer, answered_by_name, remembered, estimate_line").eq("import_id", from).order("seq").limit(2000);
     const text = await supabase.from("estimate_imports").select("file_text, file_sha256").eq("id", from).maybeSingle();
     if (kept.error || text.error || !text.data) return say(500, "unavailable", "The design’s record could not be read, so nothing was changed. Try again.");
-    type Kept = { section: number; no: string; parent_no: string | null; list_cents: number | null; price_cents: number | null; estimate_line: string | null };
+    type Kept = { section: number; no: string; parent_no: string | null; list_cents: number | null; price_cents: number | null; amount_cents: number | null; answer: string; estimate_line: string | null };
     const there = new Set(linesOf(done.doc, id2).map((l) => l.line.id));
-    const again = (kept.data as Kept[]).map((l) => ({ ...l, price_cents: l.price_cents === null ? null : done.prices.get(l.parent_no ?? l.no)?.each.get(l.no) ?? l.price_cents, estimate_line: l.estimate_line && there.has(l.estimate_line) ? l.estimate_line : null }));
-    const priced = sections.map((s) => { const list = (kept.data as Kept[]).filter((l) => l.section === s.index && l.estimate_line && there.has(l.estimate_line)).reduce((t, l) => t + Number(l.list_cents ?? 0), 0);
-      return { ...s, list_cents: list, cost_cents: costOf(list, rates.get(s.index)!), price_cents: linesOf(done.doc, id2).filter((l) => l.line.source.section === s.index).reduce((t, l) => t + lineCents(l.line), 0) }; });
-    const sum = (k: "list_cents" | "cost_cents" | "price_cents") => priced.reduce((t, s) => t + s[k], 0);
-    return save(done.doc, { id: id2, kind: "recalculated", replaces: from, was_cents: done.was, file_name: old.file_name, file_sha256: text.data.file_sha256, file_text: text.data.file_text, design: old.design,
-      sections: priced, list_cents: sum("list_cents"), cost_cents: sum("cost_cents"), price_cents: sum("price_cents") }, again, []);
+    const again = (kept.data as Kept[]).map((l) => { const p = done.prices.get(l.parent_no ?? l.no);
+      return { ...l, price_cents: l.price_cents === null ? null : p?.each.get(l.no) ?? l.price_cents, amount_cents: l.parent_no === null && p ? p.amount : l.amount_cents, estimate_line: l.answer === "kept_own" || (l.estimate_line && there.has(l.estimate_line)) ? l.estimate_line : null }; });
+    const priced = sections.map((s) => { const list = (kept.data as Kept[]).filter((l) => l.section === s.index && l.estimate_line && there.has(l.estimate_line) && rates.has(s.index) && l.answer !== "selling").reduce((t, l) => t + Number(l.list_cents ?? 0), 0);
+      return { ...s, list_cents: list, cost_cents: rates.has(s.index) ? costOf(list, rates.get(s.index)!) : 0, price_cents: linesOf(done.doc, id2).filter((l) => l.line.source.section === s.index).reduce((t, l) => t + lineCents(l.line), 0) }; });
+    const sum = (k: "list_cents" | "price_cents") => priced.reduce((t, s) => t + s[k], 0);
+    return save(done.doc, { id: id2, kind: "recalculated", report: old.report, replaces: from, was_cents: done.was, file_name: old.file_name, file_sha256: text.data.file_sha256, file_text: text.data.file_text, design: old.design,
+      sections: priced, list_cents: sum("list_cents"), cost_cents: costTogether(priced.flatMap((s) => { const r = rates.get(s.index); return r ? [{ list: s.list_cents, multiplier_e4: r.multiplier_e4 }] : []; })), price_cents: sum("price_cents") }, again, []);
   }
 }
 
@@ -140,9 +151,11 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   rows.sort((a, b) => (a.at < b.at ? 1 : -1));
   const told = [];
   for (const d of designsFor(rows, auth.me.access === "manager")) {
-    const l = await supabase.from("estimate_import_lines").select("seq, no, parent_no, code, description, qty, exported_cents, as_printed, list_cents, answer, answered_by_name, remembered, note").eq("import_id", d.id).neq("answer", "as_exported").order("seq").limit(500);
+    const l = await supabase.from("estimate_import_lines").select("seq, no, parent_no, code, description, qty, exported_cents, as_printed, list_cents, amount_cents, answer, answered_by_name, remembered, note").eq("import_id", d.id).neq("answer", "as_exported").neq("answer", "history").order("seq").limit(500);
     if (l.error) return say(500, "unavailable", "The imports could not be read. Try again.");
-    told.push({ ...d, in_use: now.includes(d.id), answered: l.data ?? [] });
+    const h = await supabase.from("estimate_import_lines").select("seq, no, code, description, qty").eq("import_id", d.id).eq("answer", "history").order("seq").limit(200);
+    if (h.error) return say(500, "unavailable", "The imports could not be read. Try again.");
+    told.push({ ...d, in_use: now.includes(d.id), answered: l.data ?? [], history: h.data ?? [] });
   }
   return NextResponse.json({ imports: told }, { headers: { "Cache-Control": "private, no-store" } });
 }

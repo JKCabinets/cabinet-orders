@@ -230,7 +230,7 @@ function ItemRow({ i, numbered }: { i: ViewItem; numbered: boolean }) {
   const row = (
     <View style={[s.tRow, { paddingVertical: 4.4 }, ...(under ? [{ borderBottomWidth: 0, paddingBottom: 2 }] : [])]} wrap={false} {...(under ? { minPresenceAhead: 16 } : {})}>
       {numbered ? <Text style={[s.td, { width: NO_W, color: C.moss }]}>{i.no}</Text> : null}
-      <Text style={[s.td, { width: w.sku, color: C.moss }]}>{i.sku}</Text>
+      <Text style={[s.td, { width: w.sku, color: C.moss, ...(i.sku.length > 17 ? { paddingRight: 6 } : {}) }]}>{i.sku}</Text>
       <View style={{ width: w.desc }}>
         <Text style={s.td}>{i.description}</Text>
         {i.note ? <Text style={[s.sel, { marginTop: 1 }]}>{i.note}</Text> : null}

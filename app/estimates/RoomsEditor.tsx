@@ -37,14 +37,14 @@
  * (Garrett: "collapse all modifications for a clean overview, then expand individual
  * cabinets when checking details against 2020").
  */
-import { useState } from "react";
-import { ChevronDown, FileUp, Home, Pencil, Plus, Trash2, X } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { AlertTriangle, ChevronDown, FileUp, Home, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   CATEGORY_KINDS, CATEGORY_LABELS, categoryName, filledLines, newCategory, newFinish, newLine, newRoom,
-  type CategoryKind, type DesignSource, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom,
+  type CategoryKind, type DesignSource, type EstimateCategory, type EstimateDoc, type EstimateFinish, type EstimateLine, type EstimateRoom, type PriceReview,
 } from "@/lib/estimateDoc";
 import { APPLIES_TO, MAKERS, makerName, type AddedMaker, type Maker } from "@/lib/estimateMakers";
-import { categoryCents, categoryCentsBy, lineCents, longDate, money, qtyText, roomCents } from "@/lib/estimateMath";
+import { categoryCents, categoryCentsBy, lineCents, longDate, money, qtyText, roomCents, unitText, unitUneven } from "@/lib/estimateMath";
 import { PILL, PILL_ICON, PILL_MAIN, PILL_SMALL, pillToggle } from "@/components/pill";
 import { GroupDiscounts } from "./GroupDiscounts";
 import { MoneyInput, QtyInput } from "./inputs";
@@ -72,9 +72,16 @@ const finishLabel = (f: EstimateFinish, i: number) => f.applies_to.trim() || mak
 export interface Reveal { room: string; category: string | null; n: number }
 const withOne = (s: Set<string>, id: string): Set<string> => (s.has(id) ? s : new Set(s).add(id));
 
-export function RoomsEditor({ doc, edit, readOnly, manager, options, onNotes, onImport, reveal }: {
-  doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void; onImport: () => void; reveal: Reveal | null;
-}) {
+/** ⚠ What is said on a line beside its price (§6.47): that it has no cost yet, and that a Manager is to look at it. */
+const LineNotes = createContext<{ costs: Readonly<Record<string, number | null>>; reviewed: ReadonlyMap<string, PriceReview>; onReviewed: (id: string) => void }>({ costs: {}, reviewed: new Map(), onReviewed: () => {} });
+
+export function RoomsEditor({ costs, ...props }: RoomsProps & { costs: Readonly<Record<string, number | null>> }) {
+  const { doc, edit } = props;
+  const onReviewed = (id: string) => edit((d) => { d.reviews = (d.reviews ?? []).filter((r) => r.id !== id); if (d.reviews.length === 0) delete d.reviews; });
+  return <LineNotes.Provider value={{ costs, reviewed: new Map((doc.reviews ?? []).map((r) => [r.id, r])), onReviewed }}><Rooms {...props} /></LineNotes.Provider>;
+}
+type RoomsProps = { doc: EstimateDoc; edit: Edit; readOnly: boolean; manager: boolean; options: MakerOptions | null; onNotes: () => void; onImport: () => void; reveal: Reveal | null };
+function Rooms({ doc, edit, readOnly, manager, options, onNotes, onImport, reveal }: RoomsProps) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(doc.rooms.length === 1 ? [doc.rooms[0].id] : []));
   // A new ask opens its room (and, below, its category): a field inside a folded one is not on the page to go to.
   const [asked, setAsked] = useState(0);
@@ -257,19 +264,20 @@ function FinishRow({ room, f, R, readOnly, manager, options }: { room: EstimateR
  * one price; none is charged beside it. Dealer cost is the Managers' card, not here.
  */
 function DesignParts({ line: l, source: s }: { line: EstimateLine; source: DesignSource }) {
-  const own = s.unit_cents - l.mods.reduce((t, m) => t + m.cents, 0);
+  // (Its own row is the line's price less what is under it: the rows add up to it, to the cent.)
+  const under = l.mods.reduce((t, m) => t + m.cents * s.qty, 0), own = (s.amount_cents ?? s.unit_cents * s.qty) - under;
   const row = (no: string, code: string, words: string, qty: number, list: number, cents: number, under: boolean) => (
     <tr key={no} className="border-t border-white/8 align-top text-cream/80" data-part={no}>
       <td className="py-1 pr-2 text-cream/60 whitespace-nowrap">{no}</td>
       <td className="py-1 pr-2"><div className={`flex gap-1 ${under ? "pl-2" : ""}`}>{under && <span className="text-cream/50" aria-hidden="true">↳</span>}<span><span className="text-cream font-medium break-all">{code}</span> {words}</span></div></td>
-      <td className="py-1 px-2 text-right">{qty}</td><td className="py-1 px-2 text-right whitespace-nowrap">{money(list)}</td><td className="py-1 pl-2 text-right whitespace-nowrap text-cream">{money(cents * s.qty)}</td>
+      <td className="py-1 px-2 text-right">{qty}</td><td className="py-1 px-2 text-right whitespace-nowrap">{money(list)}</td><td className="py-1 pl-2 text-right whitespace-nowrap text-cream">{money(cents)}</td>
     </tr>
   );
   return (
     <div className="mt-1.5 mb-1 rounded-lg border border-white/10 bg-black/15 px-3 py-1.5 overflow-x-auto" data-parts={s.no}>
       <table className="w-full min-w-[420px] text-[12.5px] tabular-nums">
         <thead><tr className="text-[11px] text-cream/55"><th className="text-left font-medium py-1 w-[44px]">#</th><th className="text-left font-medium py-1">In 2020</th><th className="text-right font-medium py-1 px-2">Qty</th><th className="text-right font-medium py-1 px-2">List</th><th className="text-right font-medium py-1 pl-2">Price</th></tr></thead>
-        <tbody>{row(s.no, l.item, [l.description, s.size].filter(Boolean).join(", "), s.qty, s.list_cents, own, false)}{l.mods.map((m) => row(m.no, m.code, m.words, m.qty, m.list_cents, m.cents, true))}</tbody>
+        <tbody>{row(s.no, l.item, [l.description, s.size].filter(Boolean).join(", "), s.qty, s.list_cents, own, false)}{l.mods.map((m) => row(m.no, m.code, m.words, m.qty, m.list_cents, m.cents * s.qty, true))}</tbody>
       </table>
       {l.qty_h !== s.qty * 100 && <p className="text-[12px] text-cream/65 py-1 border-t border-white/8">2020 has {s.qty}: the quantity was changed here to {qtyText(l.qty_h)}.</p>}
       {s.note && <p className="text-[12px] text-cream/65 py-1 border-t border-white/8">2020 note: {s.note} (never printed)</p>}
@@ -305,15 +313,17 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
 }) {
   const C = (fn: (c: EstimateCategory) => void) => R((r) => { const c = r.categories.find((x) => x.id === cat.id); if (c) fn(c); });
   const L = (id: string, fn: (l: EstimateLine) => void) => C((c) => { const l = c.lines.find((x) => x.id === id); if (l) fn(l); });
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(false), { costs, reviewed, onReviewed } = useContext(LineNotes);
   // The 2020 lines of the group, and those open to what is under them.
   const drawn = cat.lines.filter((l) => l.source.kind === "design"), numbered = drawn.length > 0, holders = drawn.filter((l) => l.mods.length > 0);
   const [shown, setShown] = useState<Set<string>>(new Set());
   const flip = (id: string) => setShown((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // ⚠ One amount in place of 2020 lines changes every price in the group: a Manager's (§6.47).
+  const locked = numbered && !manager;
   const allShown = holders.length > 0 && holders.every((l) => shown.has(l.id));
   const total = categoryCents(cat);
   const switchTo = (method: EstimateCategory["method"]) => {
-    if (method === cat.method) return;
+    if (method === cat.method || locked) return;
     const lines = categoryCentsBy(cat, "lines"), amount = categoryCentsBy(cat, "amount");
     if ((lines > 0 || amount > 0) && lines !== amount && !window.confirm(method === "amount"
       ? `Count the one amount (${money(amount)}) instead of the lines (${money(lines)})? The lines stay as its items — quantities printed, their prices kept but not shown.`
@@ -347,7 +357,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
         ) : <span className="text-[14.5px] font-medium text-cream">{CATEGORY_LABELS[cat.kind]}</span>}
         <div className="flex gap-1 ml-1 rounded-full border border-white/12 p-0.5" role="group" aria-label="One amount or lines">
           {(["amount", "lines"] as const).map((m) => (
-            <button key={m} type="button" disabled={readOnly} onClick={() => switchTo(m)} aria-pressed={cat.method === m} className={pillToggle(cat.method === m)}>
+            <button key={m} type="button" disabled={readOnly || (locked && cat.method !== m)} title={locked && cat.method !== m ? "These lines are from 2020: only a Manager makes them one amount." : undefined} onClick={() => switchTo(m)} aria-pressed={cat.method === m} className={pillToggle(cat.method === m)}>
               {m === "amount" ? "One amount" : "Lines"}
             </button>
           ))}
@@ -368,7 +378,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex-[1_1_120px] min-w-[110px]"><span className={LABEL}>Amount</span>
-              <MoneyInput value={cat.amount_cents} disabled={readOnly} aria-label="Amount" className="w-full" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
+              <MoneyInput value={cat.amount_cents} disabled={readOnly || locked} aria-label="Amount" className="w-full" onChange={(v) => C((c) => { c.amount_cents = v ?? 0; })} /></label>
             {room.finishes.length > 0 && (
               <label className="flex-[2_1_170px] min-w-0"><span className={LABEL}>Finish</span>
                 <select className={`${FIELD} w-full`} value={cat.finish_id ?? ""} disabled={readOnly} aria-label="Category finish"
@@ -438,7 +448,7 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
                   <QtyInput className="c-qty" value={l.qty_h} disabled={readOnly} aria-label="Quantity" onChange={(v) => L(l.id, (x) => { x.qty_h = v; })} />
                   <MoneyInput className="c-unit" value={l.unit_cents} disabled={readOnly || ((!!fromCatalogue || !!fromDesign) && !manager)} aria-label="Unit price"
                     title={!manager && fromCatalogue ? "The catalogue's price: only a Manager changes it." : !manager && fromDesign ? "Priced from the 2020 design: only a Manager changes it." : undefined}
-                    onChange={(v) => L(l.id, (x) => { x.unit_cents = v ?? 0; })} />
+                    onChange={(v) => { L(l.id, (x) => { x.unit_cents = v ?? 0; }); if (reviewed.has(l.id)) onReviewed(l.id); }} />
                   <span className="c-amt text-right tabular-nums text-[13.5px] font-medium text-cream">{money(lineCents(l))}</span>
                   {!readOnly ? <button type="button" className={`${PILL_ICON} c-del`} aria-label="Remove line" onClick={() => C((c) => { c.lines = c.lines.filter((x) => x.id !== l.id); })}><Trash2 className="w-3.5 h-3.5" /></button> : <span />}
                 </div>
@@ -446,6 +456,9 @@ function CategoryBlock({ room, cat, R, open, onToggle, readOnly, manager, two }:
                   <span className="text-[11px] text-cream/50 mt-0.5">Catalogue {money(fromCatalogue.price_cents)} on {longDate(fromCatalogue.taken_on)}{changed ? " — price changed by a Manager" : ""}</span>
                 )}
                 {theirs && <span className="text-[11.5px] text-cream/65 mt-0.5" data-changed-price>The design came to {money(fromDesign!.unit_cents)}: price changed by a Manager</span>}
+                {fromDesign && unitUneven(l) && <span className="text-[11.5px] text-cream/65 mt-0.5" data-uneven>Prints as {unitText(l)}: one alone is not a whole cent.</span>}
+                {fromDesign?.selling && !(l.id in costs) && <span className="text-[11.5px] mt-0.5 flex items-center gap-1" style={{ color: "#e8b56a" }} data-no-cost><AlertTriangle className="w-3 h-3" />No cost yet: {manager ? "type it under Cost and profit" : "a Manager adds it"}</span>}
+                {reviewed.has(l.id) && <span className="text-[11.5px] mt-0.5 flex items-center gap-1" style={{ color: "#e8b56a" }} data-in-review><AlertTriangle className="w-3 h-3" />Provisional: a Manager approved {money(reviewed.get(l.id)!.unit_cents)} before the design changed, and reviews it before sending</span>}
                 {fromDesign && isShown && <DesignParts line={l} source={fromDesign} />}
               </div>
             );

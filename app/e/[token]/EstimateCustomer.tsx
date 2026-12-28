@@ -172,7 +172,7 @@ function RoomCard({ r, e }: { r: ViewRoom; e: EstimateView }) {
                 </div>
                 <div className="text-[13px] flex flex-wrap gap-x-3" style={{ color: MUTED }}>
                   {i.description && i.sku && i.sku !== "—" && <span className="break-all">{i.sku}</span>}
-                  {i.qty && <span>Qty {i.qty}{i.unit ? ` × ${i.unit}` : ""}</span>}
+                  {i.qty && <span>{i.unit?.includes(" for ") ? i.unit : `Qty ${i.qty}${i.unit ? ` × ${i.unit}` : ""}`}</span>}
                   {i.note && <span>{i.note}</span>}
                 </div>
                 {/* What it was priced with, by 2020's own numbers: its one price holds them. */}

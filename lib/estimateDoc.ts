@@ -86,7 +86,11 @@ export type LineSource =
    * was priced -- a line whose price differs was changed by a Manager. ⚠ Never the cost, the
    * multiplier or the markup: those are the import's record (estimate_imports), Managers only.
    */
-  | { kind: "design"; import_id: string; section: number; no: string; qty: number; list_cents: number; unit_cents: number; size: string; note: string };
+  | { kind: "design"; import_id: string; section: number; no: string; qty: number; list_cents: number; unit_cents: number; size: string; note: string;
+      /** ⚠ What all `qty` of it come to, with its parts, rounded once (§6.47); `unit_cents` is that over `qty`, for reading. Not there: imported before, its unit price × its quantity. */
+      amount_cents?: number;
+      /** ⚠ Another product (a sink) at a price someone typed: no multiplier is behind it, so its cost is typed too (estimate_line_costs). */
+      selling?: true };
 export type DesignSource = Extract<LineSource, { kind: "design" }>;
 /**
  * One of a cabinet's modifications or parts, numbered under it in 2020 ("2.1"). ⚠ `cents`, for
@@ -253,8 +257,23 @@ export interface Measuring {
   /** Set by the server: the credit's last day, or null. */
   credit_until: string | null;
 }
+/**
+ * ⚠ A PRICE A MANAGER SET, TO BE LOOKED AT AGAIN (§6.47): the design changed under it, or its
+ * line went. It holds Send until a Manager uses that price, accepts the design's, or types
+ * another. The server keeps the list; only a Manager takes one off it.
+ */
+export interface PriceReview {
+  /** The line's id; the line itself may be gone. */
+  id: string; no: string; item: string;
+  /** Changed in a revised design; its size could not be told; taken out by a person; not in a revised design. */
+  why: "changed" | "size" | "deleted" | "gone";
+  /** The unit price the Manager had set, and for how many. */
+  unit_cents: number; qty_h: number;
+}
 export interface EstimateDoc {
   v: 4;
+  /** Prices for a Manager to look at. Not there: none. */
+  reviews?: PriceReview[];
   /** Arizona's date the estimate was made (YYYY-MM-DD). */
   date: string;
   /** Kept as a date; held to an offer's or the credit's end. */
@@ -862,6 +881,8 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
 
   const rr = readRooms(raw.rooms, v);
   if ("problem" in rr) return rr;
+  const reviews = v < 4 || raw.reviews === undefined ? [] : readReviews(raw.reviews);
+  if (!reviews) return bad("The prices for a Manager to review could not be read.");
 
   const common = {
     date: raw.date, valid_until: raw.valid_until, valid_days: raw.valid_days, valid_note: raw.valid_note,
@@ -882,11 +903,20 @@ export function readDoc(raw: unknown): { doc: EstimateDoc } | Problem {
     return { doc: upgradeDoc(d1) };
   }
   // Versions 2, 3 and 4 alike: the offers already read as manufacturers, the rooms in version 4's shape.
-  return { doc: { v: 4, ...common,
+  return { doc: { v: 4, ...common, ...(reviews.length ? { reviews } : {}),
     customer: { name: cu.name as string, phone: cu.phone as string, email: cu.email as string, address: cu.address as string, kind },
     rooms: rr.rooms as EstimateRoom[], discounts, included: raw.included as string, not_included: raw.not_included as string } };
 }
 
+function readReviews(raw: unknown): PriceReview[] | null {
+  if (!Array.isArray(raw) || raw.length > LIMITS.lines) return null;
+  const out: PriceReview[] = [];
+  for (const r of raw) {
+    if (!isObj(r) || !str(r.id, 40) || !str(r.no, 20) || !str(r.item, LIMITS.name) || !oneOf(r.why, ["changed", "size", "deleted", "gone"] as const) || !whole(r.unit_cents, 0, LIMITS.unitCents) || !whole(r.qty_h, 0, LIMITS.qtyH)) return null;
+    out.push({ id: r.id, no: r.no, item: r.item, why: r.why, unit_cents: r.unit_cents, qty_h: r.qty_h });
+  }
+  return out;
+}
 function readSource(v: unknown): LineSource | null {
   if (!isObj(v)) return null;
   if (v.kind === "typed") return { kind: "typed" };
@@ -898,14 +928,23 @@ function readSource(v: unknown): LineSource | null {
   }
   if (v.kind === "design" && typeof v.import_id === "string" && /^[0-9a-f-]{36}$/.test(v.import_id) && whole(v.section, 0, 99) && str(v.no, 20) && v.no.trim()
       && whole(v.qty, 1, LIMITS.designQty) && whole(v.list_cents, -LIMITS.amountCents, LIMITS.amountCents) && whole(v.unit_cents, 0, LIMITS.unitCents) && str(v.size, LIMITS.name) && str(v.note, LIMITS.text)) {
-    return { kind: "design", import_id: v.import_id, section: v.section, no: v.no, qty: v.qty, list_cents: v.list_cents, unit_cents: v.unit_cents, size: v.size, note: v.note };
+    if (!(v.amount_cents === undefined || whole(v.amount_cents, 0, LIMITS.amountCents)) || !(v.selling === undefined || v.selling === true)) return null;
+    return { kind: "design", import_id: v.import_id, section: v.section, no: v.no, qty: v.qty, list_cents: v.list_cents, unit_cents: v.unit_cents, size: v.size, note: v.note,
+      ...(v.amount_cents === undefined ? {} : { amount_cents: v.amount_cents }), ...(v.selling ? { selling: true as const } : {}) };
   }
   return null;
 }
 
 // ── What only a Manager may change ─────────────────────────────────────────
 const allLines = (d: EstimateDoc): EstimateLine[] => d.rooms.flatMap((r) => r.categories.flatMap((c) => c.lines));
-const sameSource = (a: LineSource, b: LineSource) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * ⚠ THE SAME, WHATEVER ORDER THEIR FIELDS ARE IN (2026-12-24): the database keeps a document's
+ * fields in an order of its own, so a line read back from it and the same line sent by a browser
+ * were never alike as text. An estimate with a catalogue line could not be saved on a later day
+ * ("the price is not … today"), and a designer could not save one whose price a Manager had changed.
+ */
+const sameSource = (a: LineSource, b: LineSource) => JSON.stringify(readSource(a) ?? a) === JSON.stringify(readSource(b) ?? b);
+const modsKey = (mods: readonly LineMod[]) => JSON.stringify(mods.map((m) => [m.no, m.code, m.words, m.qty, m.list_cents, m.cents]));
 const sameManagerKind = (a: CustomerKind | undefined, b: CustomerKind) =>
   !!a && a.source === "manager" && a.trade === b.trade && a.tier_bp === b.tier_bp && a.reason === b.reason;
 
@@ -941,10 +980,37 @@ export function managerChanges(prev: EstimateDoc | null, next: EstimateDoc): str
     // A Manager's price already on the line, carried to a revised design's: theirs, not a new one.
     const theirs = !!p && p.source.kind === "design" && p.unit_cents === l.unit_cents && p.unit_cents !== p.source.unit_cents;
     if (l.source.kind === "design" && l.unit_cents !== l.source.unit_cents && !was && !theirs) out.push(`a changed price on a 2020 line (${l.source.no}, ${l.item})`);
+    // ⚠ Nor back to the design's (§6.47): what a Manager set, a Manager takes off. (A revised design's own change is the import's, held for review.)
+    if (p && priceChanged(p) && l.source.kind === "design" && sameSource(p.source, l.source) && l.unit_cents === l.source.unit_cents) out.push(`a change to a Manager's price (${l.source.no}, ${l.item})`);
+  }
+  // ⚠ A group of 2020 lines turned into one amount: every price in it at once.
+  const groups = new Map((prev ? prev.rooms.flatMap((r) => r.categories) : []).map((c) => [c.id, c]));
+  for (const c of next.rooms.flatMap((r) => r.categories)) {
+    const p = groups.get(c.id);
+    if (p?.method === "lines" && p.lines.some((l) => l.source.kind === "design") && (c.method === "amount")) out.push(`one amount in place of the 2020 lines of ${categoryName(c)}`);
+    else if (p?.method === "amount" && c.method === "amount" && p.amount_cents !== c.amount_cents && p.lines.some((l) => l.source.kind === "design")) out.push(`a change to the one amount over the 2020 lines of ${categoryName(c)}`);
   }
   const pk = prev?.customer.kind, nk = next.customer.kind;
   if ((nk.source === "manager" && !sameManagerKind(pk, nk)) || (pk?.source === "manager" && nk.source !== "manager")) {
     out.push("a change to whether the customer is a trade account");
+  }
+  return out;
+}
+
+/** ⚠ A Manager's price stands on a 2020 line: not what the design came to. */
+export const priceChanged = (l: Pick<EstimateLine, "unit_cents" | "source">): boolean => l.source.kind === "design" && l.unit_cents !== l.source.unit_cents;
+/**
+ * ⚠ THE PRICES A MANAGER IS TO LOOK AT, as the server keeps them (§6.47): a Manager may take one
+ * off; for anyone else they all stay, and a line they took out that had a Manager's price is
+ * added. (An import adds its own: lib/design2020/lay.)
+ */
+export function keptReviews(prev: EstimateDoc | null, next: EstimateDoc, manager: boolean): PriceReview[] {
+  const was = prev?.reviews ?? [], sent = next.reviews ?? [];
+  if (manager) return prev ? was.filter((w) => sent.some((s) => s.id === w.id)) : sent;
+  const there = new Set(allLines(next).map((l) => l.id)), out = prev ? [...was] : [...sent];
+  for (const l of prev ? allLines(prev) : []) {
+    if (!priceChanged(l) || there.has(l.id) || l.source.kind !== "design" || out.some((r) => r.id === l.id)) continue;
+    out.push({ id: l.id, no: l.source.no, item: l.item, why: "deleted", unit_cents: l.unit_cents, qty_h: l.qty_h });
   }
   return out;
 }
@@ -971,7 +1037,7 @@ export function newDesignLines(prev: EstimateDoc | null, next: EstimateDoc): Est
   return allLines(next).filter((l) => {
     if (l.source.kind !== "design") return l.mods.length > 0;
     const p = before.get(l.id);
-    return !p || !sameSource(p.source, l.source) || JSON.stringify(p.mods) !== JSON.stringify(l.mods) || p.item !== l.item;
+    return !p || !sameSource(p.source, l.source) || modsKey(p.mods) !== modsKey(l.mods) || p.item !== l.item;
   });
 }
 /** The designs a document's lines came from, in the order met. */

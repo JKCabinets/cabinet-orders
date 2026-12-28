@@ -12,7 +12,7 @@ import { Check, History, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { PILL, PILL_ICON, PILL_MAIN, PILL_STOP } from "@/components/pill";
 import { lineChange, multiplierText, percentOf, rateDoubts, readGroups, readMultiplier, readPercent, readStarts, RATE_LIMITS, type CabinetLine, type LineVersion } from "@/lib/design2020/pricing";
-import { costOf, eachPrice, marginText } from "@/lib/design2020/price";
+import { costOf, lineAmount, marginText } from "@/lib/design2020/price";
 import { money } from "@/lib/estimateMath";
 import { MoneyInput } from "../inputs";
 import { Card, FIELD, LABEL, Modal } from "../ui";
@@ -79,7 +79,7 @@ export function CabinetPricing() {
     if (!r.ok) { setError(String(r.body.message ?? "Not saved. Try again.")); return; }
     await load(Number(r.body.id)); setDone(true);
   };
-  const calc = (r: { multiplier_e4: number; markup_bp: number } | null) => { if (!r) return null; const cost = costOf(list, r), price = eachPrice(list, 1, r); return { cost, price, profit: price - cost, margin: marginText(price, cost) }; };
+  const calc = (r: { multiplier_e4: number; markup_bp: number } | null) => { if (!r) return null; const cost = costOf(list, r), price = lineAmount(list, r); return { cost, price, profit: price - cost, margin: marginText(price, cost) }; };
   const a = calc(was), b = calc(typed), both = !!was && changed && !!typed;
   const history = draft?.id ? all.versions.filter((v) => Number(v.line_id) === draft.id) : [];
 
@@ -129,7 +129,7 @@ export function CabinetPricing() {
                   </select></label>
                 <label><span className={LABEL}>Cabinet line</span><input className={`${FIELD} w-full`} value={draft.name} maxLength={80} placeholder="All series" aria-label="Cabinet line" onChange={(e) => set({ name: e.target.value })} /></label>
                 <label className="sm:col-span-2"><span className={LABEL}>2020 catalogs that start with</span><input className={`${FIELD} w-full`} value={draft.catalogs} placeholder="WPT" aria-label="2020 catalogs that start with" onChange={(e) => set({ catalogs: e.target.value })} />
-                  <span className="text-[12px] text-cream/60">WPT matches WPT1025A, WPT926B and later releases. Separate several with commas.</span></label>
+                  <span className="text-[12px] text-cream/60">WPT matches WPT1025A, WPT926B and later releases. Separate several with commas. For a sink or hardware brand, use how its catalog starts, such as BLANCO.</span></label>
                 <label className="sm:col-span-2"><span className={LABEL}>Only these door styles or price groups (optional)</span><input className={`${FIELD} w-full`} value={draft.groups} placeholder="All of them" aria-label="Only these door styles or price groups" onChange={(e) => set({ groups: e.target.value })} />
                   <span className="text-[12px] text-cream/60">For a line with its own multiplier in the same catalog, as 2020 writes them: 650F, G14.</span></label>
               </div>
@@ -154,7 +154,7 @@ export function CabinetPricing() {
                   ))}
                 </tbody>
               </table>
-              <p className="text-[12.5px] text-cream/65 mt-2.5">Each price rounds up to the next cent, so printed amounts always add up.</p>
+              <p className="text-[12.5px] text-cream/65 mt-2.5">A complete line, with its modifications, rounds once to the nearest cent. The total is the sum of the printed lines.</p>
             </Card>
           </div>
         )}

@@ -39,7 +39,8 @@ const AMBER = "#e8b56a", GREEN = "#a0cc7a";
 const WHO: Record<Promotion["customers"], string> = { all: "Retail and trade", retail: "Retail only", trade: "Trade accounts only" };
 
 // ── The summary ────────────────────────────────────────────────────────────
-export function SummaryCard({ doc, totals }: { doc: EstimateDoc; totals: EstimateTotals }) {
+/** `held`: a draft that cannot be sent yet -- a Manager's reviews, how many; or something else still missing. */
+export function SummaryCard({ doc, totals, held }: { doc: EstimateDoc; totals: EstimateTotals; held: { reviews: number; missing: boolean } }) {
   const row = (label: ReactNode, value: ReactNode, key: string, tone?: "credit" | "pending") => (
     <div key={key} className="flex justify-between gap-3 text-[13.5px] text-cream/85" data-total={key}>
       <span>{label}</span>
@@ -60,7 +61,8 @@ export function SummaryCard({ doc, totals }: { doc: EstimateDoc; totals: Estimat
       <div className="border-t border-white/12 mt-3 pt-3" data-total="total">
         <p className="text-[13px] font-medium text-cream/85">{pending ? "Total before delivery" : "Estimate total"}</p>
         <p className="text-[30px] font-semibold tabular-nums text-cream leading-tight">{money(totals.total)}</p>
-        {pending && <p className="text-[12px] text-cream/60 mt-0.5">Delivery will be priced separately. You can send this estimate now.</p>}
+        {held.reviews > 0 && <p className="text-[12.5px] mt-0.5" style={{ color: AMBER }} data-held>Provisional. This estimate cannot be sent until a Manager reviews {held.reviews === 1 ? "1 price" : `${held.reviews} prices`}.</p>}
+        {pending && <p className="text-[12px] text-cream/60 mt-0.5">Delivery will be priced separately.{held.reviews > 0 ? "" : held.missing ? " What is needed before sending is listed below." : " You can send this estimate now."}</p>}
         {totals.problems.map((p) => <p key={p} className="text-[12px] mt-1" style={{ color: "#e89090" }}>{p}</p>)}
       </div>
     </section>

@@ -71,20 +71,20 @@
  * makes this draft that estimate's next revision (CustomerCard asks). A draft with a
  * later revision was REPLACED: kept, read only, never sent.
  *
- * ⚠ IMPORT 2020 DESIGN (2026-12-23, §6.46): 2020's Cabinet List into a draft (ImportDesign),
+ * ⚠ IMPORT 2020 DESIGN (2026-12-23, §6.46, §6.47): 2020's Quote into a draft (ImportDesign),
  * a revised export in place of the last, and a draft's prices recalculated when asked
  * (DesignCards). Each first saves what is typed, and brings back the saved document.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
+import { Lock,
   AlertTriangle, Archive, ArchiveRestore, Ban, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, FileText, History, MoreHorizontal, PencilLine, Printer, RotateCcw, Send, SplitSquareHorizontal,
   ThumbsDown, ThumbsUp, Trash2, Unlink,
 } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { EstimateStatus } from "@/components/EstimateStatus";
-import { PILL, PILL_MAIN, PILL_NEUTRAL, PILL_STOP, PILL_STOP_ASK, STOP_WORDS, pillToggle } from "@/components/pill";
+import { PILL, PILL_MAIN, PILL_MAIN_HELD, PILL_NEUTRAL, PILL_STOP, PILL_STOP_ASK, STOP_WORDS, pillToggle } from "@/components/pill";
 import { estimatePath, estimateRef, settle, unknownKind, type EstimateContext, type EstimateDoc } from "@/lib/estimateDoc";
 import { arizonaDateOf, estimateTotals, longDate, money } from "@/lib/estimateMath";
 import type { DesignInfo } from "@/lib/design2020/record";
@@ -99,7 +99,7 @@ import { CancelDialog } from "./CancelDialog";
 import type { EstimateEvent } from "@/lib/estimateTimeline";
 import { NotesScope } from "./NotesScope";
 import { PdfPages } from "./PdfPreview";
-import { DesignCard, MoneyCard, RepriceDialog } from "./DesignCards";
+import { DesignCard, MoneyCard, RepriceDialog, ReviewCard, type Costs } from "./DesignCards";
 import { ImportDesign, type Imported } from "./ImportDesign";
 import { RoomsEditor, type MakerOptions, type Reveal } from "./RoomsEditor";
 import { ChecklistCard, SummaryCard, TermsCard, type BuilderContext, type CustomerBooking, type Purchase } from "./SidePanels";
@@ -136,6 +136,12 @@ type Loaded = {
 type Holder = { name: string; since: string | null; lost: boolean };
 type Conflict = { doc: EstimateDoc; version: number; saved_by_name: string | null; saved_at: string | null };
 type Mode = "editor" | "split" | "preview";
+/** A Manager has looked at a price: it is off the list (lib/estimateDoc keptReviews). */
+function reviewed(d: EstimateDoc, id: string): void {
+  d.reviews = (d.reviews ?? []).filter((r) => r.id !== id);
+  if (d.reviews.length === 0) delete d.reviews;
+}
+
 /** Send, or Mark as sent, pressed before it can be: what is missing, or why it cannot. */
 type NotReady = { how: "send" | "mark"; why: string | null };
 
@@ -170,7 +176,9 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
   const [notReady, setNotReady] = useState<NotReady | null>(null);
   const [designs, setDesigns] = useState<DesignInfo[]>([]);
   /** The 2020 design being imported: a new one, or in place of `replaces`. */
-  const [importing, setImporting] = useState<{ replaces: DesignInfo | null } | null>(null);
+  const [importing, setImporting] = useState<{ replaces: DesignInfo | null; check?: boolean } | null>(null);
+  /** What items cost, typed by a Manager (§6.47): by the line. Null: there is one, and it is not this person's to see. */
+  const [costs, setCosts] = useState<Costs>({});
   const [repricing, setRepricing] = useState<DesignInfo | null>(null);
 
   const docRef = useRef<EstimateDoc | null>(null);
@@ -235,6 +243,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
       versionRef.current = body.rev.version;
       setSavedAt(body.rev.saved_at);
       setDesigns(body.designs ?? []);
+      setCosts(body.costs ?? {});
       setDoc(body.rev.doc);
       setDirty(false);
       setConflict(null);
@@ -705,6 +714,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     : conflict ? `${conflict.saved_by_name ?? "Someone"} saved this after you opened it. Choose whose to keep, at the top.`
     : holder ? `${holder.name} is editing this. Take over to send it, or ask them to.`
     : readOnly ? "It is read-only here. Reload the page to edit it." : null);
+  // ⚠ Prices a Manager is to look at hold both, and the buttons look it (Garrett, 2026-12-23, §6.47). Pressed, they still say why.
+  const reviews = issued ? 0 : doc.reviews?.length ?? 0, reviewWords = reviews === 1 ? "1 price to review" : `${reviews} prices to review`;
   const missing = issued ? (loaded.job ? [] : checklist.filter((i) => i.key === "job")) : checklist.filter((i) => i.level === "required");
   // ⚠ ACCEPTED IS FINAL: a team member's own mark goes back to sent; the customer's own acceptance never does (the database holds it).
   const mine = loaded.revisions.find((r) => r.revision === loaded.revision);
@@ -717,23 +728,28 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
     : `${loaded.ref} was sent${loaded.sentAt ? ` on ${longDay(loaded.sentAt)}` : ""} for ${money(mine?.total_cents ?? totals.total)}${sent === "declined" ? " and declined" : ", and is not accepted"}.`;
   const mySends = loaded.sends.filter((x) => x.revision === loaded.revision);
 
+  /** What a draft still waits for, said under its total. */
+  const unsent = { reviews: sent === "draft" ? reviews : 0, missing: sent === "draft" && missing.length > 0 };
+
   const editorMain = (
     <div className="flex flex-col gap-3 min-w-0">
       <CustomerCard doc={doc} edit={edit} readOnly={readOnly} team={loaded.team} me={loaded.me} job={loaded.job}
         issued={issued} ownRef={estimateRef(loaded.number)} onLink={link} onUnlink={() => void unlink()} onRecheck={() => void recheck()} rechecking={rechecking} onCreateJob={createJob}
         kept={loaded.revisions.some((r) => r.status === "approved") ? estimateRef(loaded.number, loaded.revisions.find((r) => r.status === "approved")!.revision) : null} />
-      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} reveal={reveal} onImport={() => void openDesign(() => setImporting({ replaces: null }))}
+      <RoomsEditor doc={doc} edit={edit} readOnly={readOnly} manager={manager} options={options} costs={costs} reveal={reveal} onImport={() => void openDesign(() => setImporting({ replaces: null }))}
         onNotes={() => document.getElementById("estimate-notes")?.scrollIntoView({ behavior: "smooth" })} />
       <NotesScope doc={doc} edit={edit} readOnly={readOnly} events={loaded.events} number={loaded.number} revision={loaded.revision} more={loaded.eventsMore} onMore={allHistory} />
     </div>
   );
   const sideColumn = (
     <div className="flex flex-col gap-3 xl:sticky xl:top-4 xl:self-start">
-      <SummaryCard doc={doc} totals={totals} />
+      <SummaryCard doc={doc} totals={totals} held={unsent} />
       <TermsCard doc={doc} edit={edit} readOnly={readOnly} manager={manager} ctx={loaded.ctx} totals={totals} bookings={bookings} purchases={purchases}
         ownRef={estimateRef(loaded.number)} job={loaded.job} open={fold} setOpen={setFold} />
-      {manager && <MoneyCard doc={doc} totals={totals} designs={designs} />}
-      <DesignCard designs={designs} path={loaded.path} readOnly={readOnly} onRevise={(d) => void openDesign(() => setImporting({ replaces: d }))} onReprice={(d) => void openDesign(() => setRepricing(d))} />
+      <ReviewCard doc={doc} manager={manager} readOnly={readOnly}
+        onUse={(r, cents) => edit((d) => { for (const l of d.rooms.flatMap((x) => x.categories.flatMap((c) => c.lines))) if (l.id === r.id) l.unit_cents = cents; reviewed(d, r.id); })} onDone={(r) => edit((d) => reviewed(d, r.id))} />
+      {manager && <MoneyCard doc={doc} totals={totals} designs={designs} costs={costs} path={loaded.path} onCosts={setCosts} beforeCost={flush} />}
+      <DesignCard designs={designs} path={loaded.path} readOnly={readOnly} onCheck={(d) => void openDesign(() => setImporting({ replaces: d, check: true }))} onRevise={(d) => void openDesign(() => setImporting({ replaces: d }))} onReprice={(d) => void openDesign(() => setRepricing(d))} />
       <ChecklistCard items={checklist} onJump={jump} />
     </div>
   );
@@ -756,8 +772,9 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               onChange={(e) => { const v = e.target.value as EstimateDoc["view"]; edit((d) => { d.view = v; }); }}>
               {VIEWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
-          <button type="button" className={PILL_MAIN} disabled={busy} data-action="send" onClick={() => void openSend(barred, missing.length > 0)}>
-            <Send className="w-3.5 h-3.5" />{issued ? "Send again" : "Send estimate"}
+          {reviews > 0 && <button type="button" className="inline-flex items-center gap-1.5 text-[12px] rounded-full border px-2.5 py-1 whitespace-nowrap" style={{ color: "#e8b56a", borderColor: "#e8b56a66" }} data-action="to-reviews" onClick={() => { setMode("editor"); setTimeout(() => jump("reviews"), 60); }}><AlertTriangle className="w-3.5 h-3.5" />{reviewWords}</button>}
+          <button type="button" className={reviews > 0 ? PILL_MAIN_HELD : PILL_MAIN} disabled={busy} aria-disabled={reviews > 0 || undefined} title={reviews > 0 ? "A Manager reviews the prices first." : undefined} data-action="send" onClick={() => void openSend(barred, missing.length > 0)}>
+            {reviews > 0 ? <Lock className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}{issued ? "Send again" : "Send estimate"}
           </button>
           <Menu label="More" button={<button type="button" className={PILL} aria-label="More"><MoreHorizontal className="w-3.5 h-3.5" /></button>}>
             {(close) => (
@@ -767,8 +784,8 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); void duplicate(); }}><Copy className="w-4 h-4" />Duplicate estimate</button>
                 <button type="button" className={MENU_ITEM} onClick={() => { close(); document.getElementById("estimate-history")?.scrollIntoView({ behavior: "smooth" }); setMode("editor"); }}><History className="w-4 h-4" />Activity history</button>
                 {sent === "draft" && latest && (
-                  <button type="button" className={MENU_ITEM} data-action="mark-sent" onClick={() => { close(); if (barred || missing.length) setNotReady({ how: "mark", why: barred }); else setConfirmSent(true); }}>
-                    <Check className="w-4 h-4" />Mark as sent</button>
+                  <button type="button" className={MENU_ITEM} aria-disabled={reviews > 0 || undefined} data-action="mark-sent" onClick={() => { close(); if (barred || missing.length) setNotReady({ how: "mark", why: barred }); else setConfirmSent(true); }}>
+                    {reviews > 0 ? <Lock className="w-4 h-4 text-cream/60" /> : <Check className="w-4 h-4" />}{reviews > 0 ? <span><span className="text-cream/60">Mark as sent</span><span className="block text-[11.5px]" style={{ color: "#e8b56a" }}>After the Manager review</span></span> : "Mark as sent"}</button>
                 )}
                 {isStanding && (
                   <>
@@ -892,7 +909,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
         )}
         {mode === "split" && (
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 items-start">
-            <div className="flex flex-col gap-3 min-w-0">{editorMain}<SummaryCard doc={doc} totals={totals} /></div>
+            <div className="flex flex-col gap-3 min-w-0">{editorMain}<SummaryCard doc={doc} totals={totals} held={unsent} /></div>
             <div className="xl:sticky xl:top-4 xl:self-start" data-split-preview>
               <PdfPages url={`${pdfUrl(doc.view)}&v=${pdfVersion}`} busy={pdfBusy} label={`${loaded.ref}, ${VIEWS.find(([v]) => v === doc.view)?.[1]}`} />
             </div>
@@ -919,7 +936,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
           </div>
         )}
       </div>
-      {importing && <ImportDesign path={loaded.path} refText={loaded.ref} version={() => versionRef.current} rooms={doc.rooms.map((r) => r.name)} replaces={importing.replaces ? { id: importing.replaces.id, file_name: importing.replaces.file_name } : null}
+      {importing && <ImportDesign path={loaded.path} refText={loaded.ref} version={() => versionRef.current} rooms={doc.rooms.map((r) => r.name)} check={!!importing.check} canImport={!readOnly} replaces={importing.replaces ? { id: importing.replaces.id, file_name: importing.replaces.file_name } : null}
         onClose={() => setImporting(null)} onDone={designDone} onRefused={designRefused} />}
       {repricing && <RepriceDialog design={repricing} path={loaded.path} version={() => versionRef.current} onClose={() => setRepricing(null)} onDone={designDone} onRefused={designRefused} />}
       {notReady && (
@@ -931,7 +948,7 @@ export function EstimateBuilder({ refParam }: { refParam: string }) {
               <ul className="flex flex-col" data-not-ready>
                 {missing.map((i) => (
                   <li key={i.key} className="border-b border-white/10">
-                    <button type="button" onClick={() => { setNotReady(null); setMode((m) => (m === "preview" ? "editor" : m)); setTimeout(() => jump(i.target), 60); }} className="w-full flex items-center gap-2.5 py-2 text-left text-[14px] text-cream hover:bg-white/5" data-missing={i.key}>
+                    <button type="button" onClick={() => { setNotReady(null); setMode((m) => (m === "preview" || i.target === "reviews" ? "editor" : m)); setTimeout(() => jump(i.target), 60); }} className="w-full flex items-center gap-2.5 py-2 text-left text-[14px] text-cream hover:bg-white/5" data-missing={i.key}>
                       <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: "#e8b56a" }} /><span className="flex-1">{i.text}</span><ChevronRight className="w-4 h-4 text-cream/55" /></button>
                   </li>
                 ))}

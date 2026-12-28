@@ -18,12 +18,16 @@
  * to save -- they keep their colour as a tint, with words that still read. ⚠ A main
  * action is never disabled for something MISSING: pressed, it says what. The small ones
  * are for a row.
+ *   PILL_MAIN_HELD  the main one while something HOLDS it (Garrett, 2026-12-23, §6.47: "visually
+ *                   disable Add to Estimate whenever a blocking issue remains"): the disabled
+ *                   look, with why said beside it. Pressed, it still goes to what holds it.
  */
 const LIT = "inline-flex items-center justify-center rounded-full uppercase tracking-wider font-semibold whitespace-nowrap border transition-all disabled:cursor-not-allowed";
 const GREEN = "bg-[#86c873] border-[#86c873] text-[#0f1a0d] hover:bg-[#9ad58a] hover:border-[#9ad58a] disabled:bg-[#86c873]/20 disabled:border-[#86c873]/50 disabled:text-[#cfeac6]";
 const TERRACOTTA = "bg-[#e08a62] border-[#e08a62] text-[#1d120c] hover:bg-[#ea9e7a] hover:border-[#ea9e7a] disabled:bg-[#e08a62]/25 disabled:border-[#e08a62]/50 disabled:text-[#f3cdb9]";
 const FULL = "gap-1.5 min-h-[34px] px-4 py-1.5 text-[11.5px]", SMALL = "gap-1 min-h-[28px] px-3 py-1 text-[10.5px]";
 export const PILL_MAIN = `${LIT} ${FULL} ${GREEN}`;
+export const PILL_MAIN_HELD = `${LIT} ${FULL} bg-[#86c873]/8 border-[#86c873]/35 border-dashed text-[#cfeac6]/80 cursor-not-allowed disabled:opacity-70`;
 export const PILL_MAIN_SMALL = `${LIT} ${SMALL} ${GREEN}`;
 export const PILL_STOP = `${LIT} ${FULL} ${TERRACOTTA}`;
 export const PILL_STOP_SMALL = `${LIT} ${SMALL} ${TERRACOTTA}`;

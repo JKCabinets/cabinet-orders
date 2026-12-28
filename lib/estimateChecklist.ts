@@ -75,6 +75,10 @@ export function beforeSending(doc: EstimateDoc, t: EstimateTotals, opts: { forSe
 
   if (t.total < 0) add("total", "required", "The total is below $0.00", "discount");
 
+  // ⚠ A Manager's price the design changed under, or whose line went (§6.47): a Manager looks at it first.
+  const looks = doc.reviews ?? [];
+  if (looks.length > 0) add("price-review", "required", looks.length === 1 ? `A Manager reviews the price of ${looks[0].no} ${looks[0].item}` : `A Manager reviews ${looks.length} prices`, "reviews");
+
   if (doc.delivery.mode === "pending") add("delivery", "info", "Delivery pending", "delivery");
   else add("delivery", "ok", doc.delivery.mode === "priced" ? "Delivery priced" : "Delivery included", "delivery");
 

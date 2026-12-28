@@ -7,7 +7,7 @@ import {
   replaceEstimate, withImport,
 } from "@/lib/estimateServer";
 import { designsOf, estimatePath, estimateRef, isBlankDoc, parseEstimateRef, type EstimateDoc } from "@/lib/estimateDoc";
-import { designsFor, importsOf } from "@/lib/design2020/record";
+import { costIds, costsOf, designsFor, importsOf } from "@/lib/design2020/record";
 import { arizonaToday, estimateTotals, type StoredTotals } from "@/lib/estimateMath";
 import { beforeSending } from "@/lib/estimateChecklist";
 import { shownStatusOf } from "@/lib/estimateStanding";
@@ -61,6 +61,8 @@ type Ctx = { params: Promise<{ ref: string }> };
 /** The trail's newest entries, with the estimate; the rest on request (/history). */
 const HISTORY_FIRST = 100;
 
+const isError = (v: Record<string, number> | { error: string }): v is { error: string } => typeof v.error === "string";
+
 async function resolve(ctx: Ctx) {
   const { ref } = await ctx.params;
   return parseEstimateRef(decodeURIComponent(ref));
@@ -95,7 +97,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const rev = got.rev;
   const context = await loadContext(rev.doc.measuring.booking_id);
   if ("error" in context) return NextResponse.json({ error: "settings_unavailable", message: "Could not read the estimate settings. Try again." }, { status: 500 });
-  const [events, team, job, sends, answers, signals, designs] = await Promise.all([
+  const [events, team, job, sends, answers, signals, designs, costs] = await Promise.all([
     supabase.from("estimate_events").select("revision, event, by_name, at, detail", { count: "exact" }).eq("number", ref.number).order("id", { ascending: false }).limit(HISTORY_FIRST),
     supabase.from("team_members").select("id, name, active").order("name"),
     got.estimate.job_id ? supabase.from("orders").select("id, name, type, stage").eq("id", got.estimate.job_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -103,11 +105,13 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     supabase.from("estimate_responses").select("id, revision, kind, name, message, at, hs_state, hs_last_error, amount_cents, valid_until, pdf_sha256, terms_version, terms_text, accepted_line, send_id, device, address").eq("number", ref.number).order("id", { ascending: false }).limit(50),
     customerSignals([ref.number]),
     importsOf(designsOf(rev.doc)),
+    costsOf(ref.number, costIds(rev.doc)),
   ]);
   const failed = events.error ?? team.error ?? job.error ?? sends.error ?? answers.error;
   if (failed) return NextResponse.json({ error: failed.message }, { status: 500 });
   if ("error" in signals) return NextResponse.json({ error: signals.error }, { status: 500 });
   if ("error" in designs) return NextResponse.json({ error: designs.error }, { status: 500 });
+  if (isError(costs)) return NextResponse.json({ error: costs.error }, { status: 500 });
   const today = arizonaToday();
   const now = new Date().toISOString();
   const totals = estimateTotals(rev.doc);
@@ -150,6 +154,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     viewed: Object.fromEntries(got.revisions.map((r) => [r.revision, signals.viewed.get(`${ref.number}:${r.revision}`) ?? null])),
     // §6.46: the 2020 designs its lines came from. ⚠ Their multiplier, markup and cost: an Estimates Manager's.
     designs: designsFor(designs, auth.me.access === "manager"),
+    // §6.47: what a Manager typed an item costs, by its line. ⚠ The amounts are a Manager's; anyone else learns only that there is one.
+    costs: Object.fromEntries(Object.entries(costs).map(([id, c]) => [id, auth.me.access === "manager" ? c : null])),
     context: { settings: context.settings, rates: context.rates, promotions: context.promotions, booking: context.booking, makers: context.makers },
     team: (team.data ?? []).map((t) => ({ id: t.id, name: t.name, active: t.active })),
     me: { id: auth.me.id, name: auth.me.name, access: auth.me.access },

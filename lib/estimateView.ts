@@ -29,7 +29,7 @@ import {
 } from "@/lib/estimateDoc";
 import { makerName } from "@/lib/estimateMakers";
 import {
-  categoryCents, discountRows, estimateTotals, groupDiscountStatus, lineCents, longDate, minus, money, percentText, qtyText, rateText, roomCents,
+  categoryCents, discountRows, estimateTotals, groupDiscountStatus, lineCents, longDate, minus, money, percentText, qtyText, rateText, unitText, roomCents,
 } from "@/lib/estimateMath";
 import { printedQuantities } from "@/lib/estimateQuantities";
 
@@ -62,7 +62,7 @@ export function shortName(name: string): string {
 export type EstimateFormat = EstimateDoc["view"];
 export const FORMAT_LABEL: Record<EstimateFormat, string> = { summary: "Category summary", rooms: "Room totals", itemized: "Itemized" };
 
-/** `qty` "": none is said (a category priced as one amount, with no items). */
+/** `qty` "": none is said (a category priced as one amount, with no items). `unit`: "$81.98", or "3 for $58.00" when one of them is no whole cent. */
 export interface ViewItem {
   sku: string; description: string; note: string; qty: string; unit: string | null; amount: string | null;
   /** 2020's own line number; "" on a line that is not from a design. */
@@ -201,7 +201,7 @@ function groupItems(r: EstimateRoom, c: EstimateCategory, legacy: boolean): View
     return items.map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h), unit: null, amount: null, no: numberOf(l), mods: modsOf(l) }));
   }
   return c.lines.filter((l) => lineCents(l) !== 0 || noCharge(l)).map((l) => ({ sku: l.item, description: l.description, note: finishNote(r, l.finish_id), qty: qtyText(l.qty_h),
-    unit: money(l.unit_cents), amount: money(lineCents(l)), no: numberOf(l), mods: modsOf(l) }));
+    unit: unitText(l), amount: money(lineCents(l)), no: numberOf(l), mods: modsOf(l) }));
 }
 
 /** Valid through's reason, as printed under it: "When the measuring credit ends." */

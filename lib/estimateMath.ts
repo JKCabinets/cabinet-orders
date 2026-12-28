@@ -50,8 +50,18 @@ export function mulDivHalfUp(a: number, b: number, d: number): number {
   return Number(q);
 }
 
-/** A line's amount: qty (hundredths) × unit price, to the cent. */
-export const lineCents = (l: Pick<EstimateLine, "qty_h" | "unit_cents">): number => mulDivHalfUp(l.qty_h, l.unit_cents, 100);
+/**
+ * A line's amount: qty (hundredths) × unit price, to the cent. ⚠ A 2020 line at the design's own
+ * price is what the design came to for its whole quantity, rounded once (§6.47): 3 for $58.00
+ * is $58.00, not 3 × $19.33. Another quantity is that much of it.
+ */
+export function lineCents(l: Pick<EstimateLine, "qty_h" | "unit_cents" | "source">): number {
+  const s = l.source;
+  return s.kind === "design" && s.amount_cents !== undefined && l.unit_cents === s.unit_cents ? mulDivHalfUp(s.amount_cents, l.qty_h, s.qty * 100) : mulDivHalfUp(l.qty_h, l.unit_cents, 100);
+}
+/** ⚠ Its unit price does not come to its amount: said as "3 for $58.00", never as a unit price. */
+export const unitUneven = (l: Pick<EstimateLine, "qty_h" | "unit_cents" | "source">): boolean => mulDivHalfUp(l.qty_h, l.unit_cents, 100) !== lineCents(l);
+export const unitText = (l: Pick<EstimateLine, "qty_h" | "unit_cents" | "source">): string => (unitUneven(l) ? `${qtyText(l.qty_h)} for ${money(lineCents(l))}` : money(l.unit_cents));
 
 /** Lines that count: an optional line (later: an upgrade priced apart) never does. */
 const counted = (c: EstimateCategory): EstimateLine[] => c.lines.filter((l) => !l.optional);
