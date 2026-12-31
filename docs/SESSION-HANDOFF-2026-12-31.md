@@ -3,8 +3,8 @@
 ⚠ **THE START POINT.** Supersedes `SESSION-HANDOFF-2026-11-06.md` as where a session
 starts. That file keeps the method (§3), the open list (§4) and every design and result of
 items 5 to 22 (§6); this one points into it. ⚠ **TWO THINGS ARE HELD HERE:** the rooms'
-groups, **built and PAUSED** (§2), and the **rebrand to Sagewood & Brass**: decided (§3), its
-first deploy **LIVE** (§4), its second **designed, not built** (§5).
+groups, **built and PAUSED** (§2), and the **rebrand to Sagewood & Brass**: decided (§3) and
+**LIVE** in both its deploys (§4, §5), on launch day, 2026-12-31.
 
 Garrett, 2026-12-31: *"Write down the current state and update docs so we dont loose where we
 are at. We need to put a pause on this for a second. Events happened and we are forced to
@@ -17,30 +17,30 @@ changed outside of the oms that connect to it."*
 
 1. **Snapshot, on the box:**
    ```bash
-   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo52.tar.gz HEAD && cd ~ && sha256sum repo52.tar.gz > repo52_tar_gz.sha256
+   cd ~/cabinet-orders && git archive --format=tar.gz -o ~/repo53.tar.gz HEAD && cd ~ && sha256sum repo53.tar.gz > repo53_tar_gz.sha256
    ```
-2. **Upload** it with its hash, this file, and `harness-2026-12-31b.tar.gz` with
-   `harness-2026-12-31b_tar_gz.sha256`. ⚠ **That archive holds the only copy of the rooms'
+2. **Upload** it with its hash, this file, and `harness-2026-12-31c.tar.gz` with
+   `harness-2026-12-31c_tar_gz.sha256`. ⚠ **That archive holds the only copy of the rooms'
    code** (`hx/paused_rooms/`): it is on no branch and not on the box.
 3. **Read this file whole**, then the 11-06 handoff's §3, before any change.
 
 ## 1. Where things stand
 
 **The box** (`5.78.220.153`, `~/cabinet-orders`, `main`): `HEAD` is this file's commit,
-*"Docs: Rebrand 1, the new addresses let in, live (2026-12-31)"*; `HEAD~1` *"Rebrand 1: the new
-addresses let in (2026-12-31)"*, **the running image**.
+*"Docs: Rebrand 2, Sagewood & Brass, live (2026-12-31)"*; `HEAD~1` *"Rebrand 2: Sagewood & Brass
+(2026-12-31)"*, **the running image**.
 
-**Live:** everything in the 11-06 handoff through §6.48, and Rebrand 1 (§4). **Database:** its last migration is
-`2026-12-24-quote-import.sql`.
+**Live:** everything in the 11-06 handoff through §6.48, and both of the rebrand's deploys (§4,
+§5). **Database:** its last migration is `2026-12-31-rebrand.sql`.
 
 ⚠ **NO ESTIMATE OR ORDER IN THE OMS IS A REAL CUSTOMER'S YET** (Garrett, 2026-12-31: *"no
 estiamte or order is a real live one"*). Nothing there needs protecting for a customer's sake; the
-rules that protect sent and accepted estimates are for the day there is one.
+rules that protect sent and accepted estimates are for the day there is one. ⚠ Launch was that same
+day: ask before relying on this again.
 
-**The order from here**, each built on the one before:
-1. **Rebrand 2** (§5): the name, logo and links. Built and proved ahead, pictures to Garrett
-   first, run ON launch day. ⚠ Its date is not set; he tells it.
-2. **The rooms' groups** (§2), when Garrett takes it up again. It may go before Rebrand 2.
+**The order from here:**
+1. **The rooms' groups** (§2), when Garrett takes it up again.
+2. What §5 leaves open, below it.
 
 ## 2. ⚠ PAUSED: item 22, Room → Group → category (11-06 handoff §6.49)
 
@@ -75,9 +75,10 @@ than 12 categories, though it opens it.
 **To take it up again:**
 1. Garrett's answer on the fifteen pictures.
 2. From `hx/paused_rooms/`: `patch_rooms_PAUSED.py` turns the box as it is at *"Docs: item 22,
-   catalogs chosen first, live (2026-12-28)"* into the rooms' tree. ⚠ Rebrand 1 changed two
-   files it changes too (`app/api/estimates/[ref]/send/route.ts`, `lib/estimateContact.ts`),
-   and Rebrand 2 more: **merge onto the tree of the day and prove again**, never apply it to a
+   catalogs chosen first, live (2026-12-28)"* into the rooms' tree. ⚠ The rebrand changed
+   files it changes too (`app/api/estimates/[ref]/send/route.ts`, `lib/estimateContact.ts`,
+   `lib/estimateDoc.ts`, `lib/estimatePdf.tsx`, `lib/estimateView.ts`, `SidePanels.tsx` and
+   `EstimateCustomer.tsx` among them), and its pictures now show the old logo: **merge onto the tree of the day and prove again**, never apply it to a
    later one.
 3. Then: OMS-STATE and OPERATIONS, §6.49 as built, pins, patch, the chain with its migration,
    the harness.
@@ -95,12 +96,14 @@ job CST-1797878792388. **Not chosen, not started:** items 14 to 17, the rest of 
 **From the website team's note** (`website-to-oms-rebrand-2026-12-31.md`):
 - JK Cabinets 2 You becomes **Sagewood & Brass**. The legal name stays **JK Cabinets & Design
   Inc.**; the trade name was registered with Arizona on Dec 30.
-- The same Shopify store (bknbsg-y0). On **launch day — not set; Garrett tells everyone** —
+- The same Shopify store (bknbsg-y0). On **launch day, 2026-12-31**,
   its main address becomes `www.sagewoodandbrass.com`, and `jkcabinets2you.com` redirects to
-  it. ⚠ **Nothing a customer sees changes before that day.**
+  it.
 - The 38 J&K products already read "JK Line …". Vendor, SKUs, tags and handles did not change.
-- On launch day the store's name changes, and the vendor of 4 products (the sample kits and
-  the measuring service) becomes "Sagewood & Brass".
+- On launch day the store's name changes, and with it two vendors: the samples "Sagewood &
+  Brass", both measuring products "Sagewood & Brass Services".
+- The cart's terms are `Consent wording: v2` from then (its exact words are in `lib/consent`), and
+  `Terms version` `2-1231`, `Refund Policy updated` `December 31, 2026`.
 - Website `www.sagewoodandbrass.com`; email `Garrett@` and `Jackie@sagewoodbrass.com` (⚠ no
   "and" in the email domain, on purpose); main line 844-803-2227, unchanged; the OMS keeps
   `www.ordersjkcabinets2you.com`.
@@ -151,72 +154,82 @@ customer hosts on the built server, with links made on either (79 each, four way
 same to the byte; 22 older webhook cases saved the same; every earlier suite; 102 PDFs the same; 26
 faults planted, each caught.
 
-## 5. Rebrand 2 — launch day: DESIGN, not built
+## 5. Rebrand 2 — the name, launch day: LIVE (2026-12-31)
 
-One deploy, proved ahead and run by Garrett the hour the store switches (about ten minutes).
-Pictures to him first. **A small migration.**
+**A migration first** (`2026-12-31-rebrand.sql`): the next estimate is 2001; the database's own
+words say SB-EST from 2001 up and JK-EST below. No estimate, revision, email or event changed.
 
-**One home for the name** (`lib/brand.ts`, new): name, website, email, phone, logo. Everything
-below reads it. ⚠ **SIMPLER THAN FIRST DESIGNED, since nothing sent is a real customer's (R2):**
-no column on `estimate_revisions`. A kept PDF is a file and stays as it was issued. Every page, and
-everything sent from launch day on, has the new name; the page of an estimate numbered below 2001
-carries the one line above it. ⚠ If a real estimate goes out under the old name before launch
-day, put this to Garrett again. The migration is then only the number (R1).
+**One home for the name**: `lib/brand.ts` (name, legal name, website, email, phone, estimates
+address), `lib/brandLogo.ts` and `components/BrandMark.tsx` (the logo and the SB monogram, drawn
+from the Brand Guide's files). What changed, and to what:
 
-| Where | What it says now | After |
-|---|---|---|
-| Estimate PDF (`lib/estimatePdf`, `lib/estimateLogo`) | the JK mark, jkcabinets2you.com, 480-219-9580, the file's author | the new logo, sagewoodandbrass.com, R3 |
-| Estimate email (`lib/estimateEmail`) | logo, name, info@, the store and FAQ links, estimates.jkcabinets2you.com | the new ones. ⚠ A NEW picture file: `/mail/logo.png` stays, emails already sent load it |
-| Customer's page (`app/e/[token]`) | mark, name, info@, the tab's title and icon | the new ones, by the name it was sent under (R2) |
-| Estimate links (`ESTIMATES_URL`) | estimates.jkcabinets2you.com | estimates.sagewoodandbrass.com. ⚠ Old links go on working at the old address |
-| Send's review, "Measured by …", the measuring credit | JK Cabinets 2 You | Sagewood & Brass |
-| Estimate numbers (R1) | JK-EST-1042 | SB-EST-2001 on; both read everywhere, in the database's own words too |
-| "· JK stock" on a sample order's trail (the webhook) | JK stock | our own stock |
-| Order PDFs (`orders/[id]/export`) | the JK mark, "JK Cabinets Order Management" | R5 |
-| Damage email to a manufacturer | "JK Cabinets Team" when nobody is named | Sagewood & Brass |
-| Terms consent (`lib/consent`) | v1: "all JK Cabinets 2 You orders …" | ⚠ v1 is a record and is never edited. **v2, in the website's exact words**, added the day the checkbox changes |
-| Two refusals about the Help Scout inbox | "the JK Cabinets 2 You inbox" | the inbox's new name |
-| Teams: morning briefing, catalog sync | "JK Cabinets — …" | Sagewood & Brass |
-| Staff screens | "JK" squares (sidebar, phone bar, sign-in), "JK Cabinets" in 15 tab titles and the dashboard, the tab and phone icons | the SB monogram, Sagewood & Brass |
-| Passwords refused as too easy | jkcabinets, jkorders … | and the new name's words |
+| Where | Now |
+|---|---|
+| Estimate PDF | the new logo, sagewoodandbrass.com, 844-803-2227; the file's author |
+| Estimate email | the new logo (`/mail/sagewood-brass.png`), name, Info@sagewoodbrass.com, the store and FAQ links. ⚠ `/mail/logo.png` stays: emails already sent load it |
+| Customer's page | logo, name, Info@, the tab's title and icon. One line above an estimate from before, or any page at the old address: "JK Cabinets 2 You is now Sagewood & Brass." |
+| Estimate links (`ESTIMATES_URL`) | estimates.sagewoodandbrass.com. ⚠ Old links go on working at the old address |
+| Estimate numbers | SB-EST-2001 on. Either prefix, or the number alone, finds one |
+| J&K, to a customer | JK Line. Staff and matching: J&K Cabinetry |
+| Order PDFs | the new logo, "JK Cabinets & Design Inc." under it |
+| Terms consent | v2, the website's exact words; v1 kept as it was |
+| Damage email, Teams messages, two refusals about the inbox, "our own stock" | the new name |
+| Staff screens | the SB monogram, the tab and phone icons, every tab title, the dashboard |
+| Passwords refused as too easy | the new name's words too |
 
-**What does not change:** the OMS's address and passkeys; the acceptance terms (they name no
-company); "JK Order", the tag the OMS puts on Shopify orders (staff see it, customers do not);
-the vendor "J&K Cabinetry"; the image and repository names; `jk-estimate-link` in the links'
-key (⚠ changing it ends every link ever sent).
+⚠ **THE KITCHEN DESIGNER'S CONSENT IS NOT THE CART'S.** Its checkbox also records `v2`, with words
+of its own that its team keeps. The OMS shows the cart's words only for the cart's, and says of the
+designer's "Its exact words are kept by the kitchen designer team". Whether v1 had the same
+difference is not known.
 
-**One read-only look first:** the default words kept in `estimate_settings`, and drafts, that
-say the old name.
+**What did not change:** the OMS's address and passkeys; the acceptance terms (they name no
+company); the tag "JK Order"; the vendor "J&K Cabinetry"; `jk-estimate-link` in the links' key
+(⚠ changing it ends every link ever sent).
+
+**The proof** (`hx/prove_rb2.sh`; output `hx/chain_rebrand2/proof_code.txt`): 33 checks on the parts,
+one of which reads every line of code for the old name; 51 across the change, on 21 estimates the
+code before had made, the migration run twice over them (no row of any table changed), then worked
+on, copied, replaced, sent and accepted, and a measuring credit passed from an old number to a new
+one; every earlier suite twice, with numbers from 1001 and from 2001; the code before on the new
+functions; 102 PDFs with the same words, amounts and pages but the company's own; both customer hosts
+on the built server; Chrome; 20 faults planted, each caught.
+
+**After a roll-back** to Rebrand 1: OPERATIONS §4. The numbers never go back.
+
+**Left open:**
+- The kitchen designer team's exact v2 words, so a dispute can be answered from the OMS.
+- The Help Scout inbox and each person's OMS profile email (§6, 3 and 8): the OMS finds a person by
+  either address, so they need not change on one day.
 
 ## 6. Outside the OMS, connected to it
 
 ⚠ = something of ours stops or goes wrong if it is missed.
 
 **Before launch day**
-1. ⚠ **DNS** (Garrett): an A record, `estimates.sagewoodandbrass.com` → `5.78.220.153`. If the
-   DNS is Cloudflare's, "DNS only", not proxied: the box makes its own certificate.
-2. ⚠ **`jkcabinets2you.com` renews 25 Jan 2027** (Garrett): keep it, on auto-renew, for good. Every
-   estimate link sent, and the pictures in the emails that carried them, are on it. Its
-   `estimates` record stays when the store moves.
+1. ⚠ **DNS** (website team): an A record, `estimates.sagewoodandbrass.com` → `5.78.220.153`.
+   **Done, 2026-12-31.** If the DNS is ever Cloudflare's, "DNS only", not proxied: the box makes
+   its own certificate.
+2. ⚠ **`jkcabinets2you.com` renews 25 Jan 2027** (Garrett): keep it, on auto-renew, for good (he
+   turns that on himself). Every estimate link sent before launch day, and the pictures in the
+   emails that carried them, are on it. Its `estimates` record stays when the store moves.
 3. ⚠ **Help Scout** (website team): **rename the inbox; do not make a new one.** The OMS knows it
    by number, 373175: claims, quote requests and estimate emails go there. The user who made
    the OMS's Help Scout app stays active, and an administrator.
-4. **Info@sagewoodbrass.com** (website team): estimates and their emails give customers Info@.
-   Without it, they would say Sagewood & Brass and give a jkcabinets2you.com address. The new
-   domain's sending records (SPF, DKIM, DMARC) set in Help Scout too: estimate emails have gone
-   to spam before.
-5. ⚠ **JK ProductStudio, the Shopify app** (whoever keeps it; on neither team's note): it tells
-   samples and measuring visits by product type or by the vendors "JK Cabinets 2 You" and "JK
-   Cabinets 2 You Services", links to the old claims page, and signs its visit emails "JK
+4. **Info@sagewoodbrass.com** (website team; **ready, 2026-12-31**: the same mailbox and inbox, with
+   its sending records, SPF, DKIM and DMARC): estimates and their emails give customers Info@.
+   ⚠ Estimate emails have gone to spam before: look at where the first ones land.
+5. ⚠ **JK ProductStudio, the Shopify app** (website team; **changed**, and live once Garrett runs
+   `shopify app deploy` in `Documents\jk-pricing`): it told samples and measuring visits by
+   product type or by the vendors "JK Cabinets 2 You" and "JK Cabinets 2 You Services", linked to the old claims page, and signed its visit emails "JK
    Cabinets 2 You".
 
 **On launch day**
-6. ⚠ **Shopify vendors** (website team): spelled "Sagewood & Brass" exactly, **after** Rebrand 1.
-   The measuring service (15487725175084) and Arrival window (15487986663724) edited, never
-   made again.
-7. ⚠ **The checkout's consent wording** (website team): if the name in it changes, it is sent as
-   v2, and the OMS has the same words that day.
-8. **OMS profiles** (each of the team): email changed on the same day as in Help Scout.
+6. ⚠ **Shopify vendors** (website team): spelled "Sagewood & Brass" and "Sagewood & Brass
+   Services" exactly. The measuring service (15487725175084) and Arrival window (15487986663724)
+   edited, never made again.
+7. ⚠ **The checkout's consent wording** (website team): v2, the same words here (`lib/consent`).
+   ⚠ Any later change of a word is v3, in both, the same day.
+8. **OMS profiles** (each of the team): email changed when it changes in Help Scout, or near it.
 
 **Around launch day**
 9. **2020 Design** (Garrett): the company name and logo on its Quotes and prints. The import
@@ -237,6 +250,8 @@ text. ⚠ It does rely on the designer's line properties ("Color", "Door Style",
 
 ## 7. This session's lessons
 
+- **One label, two texts.** Two teams record `v2` for different words. A version names a text only
+  together with who recorded it.
 - **A new value has a new shape.** The old vendor's name had no "&"; the new one has, and one path
   read it without decoding. Test the value that is coming, as it will really arrive.
 - **A name is data somewhere.** The dangerous line in a rebrand was not a logo but the vendor
