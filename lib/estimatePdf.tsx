@@ -34,12 +34,17 @@
  * numbers, and under each item what it was priced with, "Included". A room without one is
  * drawn as it always was, to the byte.
  *
+ * ⚠ THE NAME ON IT IS lib/brand's (2026-12-31, the rebrand): Sagewood & Brass on
+ * everything drawn from launch day on. A revision sent before keeps its KEPT PDF, a
+ * file, exactly as it was issued.
+ *
  * Server only: React PDF (`@react-pdf/renderer`, next.config's
  * serverExternalPackages) and the brand's fonts from public/estimate-pdf/.
  */
 import path from "path";
 import { Document, Page, View, Text, Svg, G, Path, Font, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
-import { ESTIMATE_LOGO } from "@/lib/estimateLogo";
+import { BRAND } from "@/lib/brand";
+import { BRAND_LOGO } from "@/lib/brandLogo";
 import type { EstimateDoc } from "@/lib/estimateDoc";
 import { INCLUDED, estimateView, type EstimateView, type ViewGroup, type ViewItem, type ViewMod, type ViewRoom } from "@/lib/estimateView";
 
@@ -100,10 +105,9 @@ const s = StyleSheet.create({
 });
 
 function Logo({ height }: { height: number }) {
-  const [, , vw, vh] = ESTIMATE_LOGO.viewBox.split(" ").map(Number);
   return (
-    <Svg viewBox={ESTIMATE_LOGO.viewBox} style={{ height, width: (height * vw) / vh }}>
-      {ESTIMATE_LOGO.items.map((it, i) => <G key={i} transform={it.t}><Path d={it.d} fill={it.f} /></G>)}
+    <Svg viewBox={BRAND_LOGO.viewBox} style={{ height, width: (height * BRAND_LOGO.width) / BRAND_LOGO.height }}>
+      {BRAND_LOGO.items.map((it, i) => <G key={i} transform={it.t}><Path d={it.d} fill={it.f} /></G>)}
     </Svg>
   );
 }
@@ -125,8 +129,8 @@ function Header({ x }: { x: Ctx }) {
     <View>
       <View style={[s.between, { alignItems: "flex-end" }]}>
         <View>
-          <Logo height={52} />
-          <Text style={{ fontSize: 8.5, color: C.moss, marginTop: 7 }}>jkcabinets2you.com  ·  480-219-9580</Text>
+          <Logo height={48} />
+          <Text style={{ fontSize: 8.5, color: C.moss, marginTop: 7 }}>{`${BRAND.site}  ·  ${BRAND.phone}`}</Text>
         </View>
         <View>
           <Text style={s.title}>Estimate</Text>
@@ -333,7 +337,7 @@ function Close({ v }: { v: EstimateView }) {
 function EstimatePdf({ x }: { x: Ctx }) {
   const { v } = x;
   return (
-    <Document title={v.ref} author="JK Cabinets 2 You" creator="JK Cabinets 2 You" producer="JK Cabinets 2 You">
+    <Document title={v.ref} author={BRAND.name} creator={BRAND.name} producer={BRAND.name}>
       <Page size="LETTER" style={s.page}>
         <View fixed style={{ position: "absolute", top: 20, left: M, right: M }}
           render={({ pageNumber }) => pageNumber > 1 ? (

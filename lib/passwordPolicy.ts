@@ -24,7 +24,7 @@ export function validatePassword(password: string): string | null {
     "password", "password1", "password123", "12345678", "qwerty",
     "abc123", "letmein", "welcome", "monkey", "dragon", "admin",
     "iloveyou", "sunshine", "master", "passw0rd", "cabinet",
-    "cabinets", "jkcabinets", "jkorders",
+    "cabinets", "jkcabinets", "jkorders", "sagewood", "sbcabinets",
   ];
   if (WEAK.some(w => password.toLowerCase().includes(w))) {
     return "Password is too common or easy to guess. Choose something more unique.";

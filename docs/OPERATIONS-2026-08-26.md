@@ -1,6 +1,12 @@
-# JK Cabinets — Operations & Systems Reference
+# Sagewood & Brass (JK Cabinets & Design Inc.) — Operations & Systems Reference
 
 **As of 2026-09-15, amended through 2026-12-31 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-31 (LAUNCH DAY: JK Cabinets 2 You is Sagewood & Brass).** §1: the name, and
+estimates numbered SB-EST-2001 on; "JK Line" to customers. §4: links go out on
+`estimates.sagewoodandbrass.com`; both estimates addresses stay for good; a roll-back. §5:
+`ESTIMATES_URL`. **The name, phone and addresses are written in one place in the code:
+`lib/brand.ts`.** Older entries below say JK where they tell what was true then.
 
 ⚠ **AMENDED 2026-12-31 (the rebrand's first deploy).** §1: our own stock's vendor, by either
 name. §4: `estimates.sagewoodandbrass.com`, a second name for the customers' pages; its DNS
@@ -196,8 +202,9 @@ handoff and the System Map fell out of the set entirely.
 
 # 1. The business, briefly
 
-JK Cabinets sells kitchen cabinetry through a Shopify storefront
-(`jkcabinets2you.com`) and manages every order after checkout in a custom
+**Sagewood & Brass** — the trade name of JK Cabinets & Design Inc. since 2026-12-31;
+"JK Cabinets 2 You" before — sells kitchen cabinetry through a Shopify storefront
+(`www.sagewoodandbrass.com`; `jkcabinets2you.com` redirects to it) and manages every order after checkout in a custom
 order-management system (`ordersjkcabinets2you.com`) — the OMS.
 
 Small internal team. Admin user: Garrett. Queen Creek, Arizona;
@@ -216,8 +223,8 @@ wrong in `lib/categories.ts` until 2026-08-27.
 | **Waypoint** | `Waypoint Cabinetry` | Manufacturer → local delivery agent | The agent arranges the appointment |
 | **HCI** | `HCI Cabinetry` | Direct | The manufacturer contacts the customer |
 | **J&K** | `J&K Cabinetry` | Direct | The manufacturer contacts the customer |
-| **JK Cabinets 2 You** | `JK Cabinets 2 You`; from launch day `Sagewood & Brass` | Direct from JK | Samples — no delivery appointment. ⚠ BOTH NAMES are taken, for good (2026-12-31, `lib/data` `SAMPLE_VENDORS`): "Sagewood and Brass", or any other spelling, would be a Cabinet order |
-| **JK Cabinets 2 You Services** (2026-12-16) | `JK Cabinets 2 You Services`; from launch day `Sagewood & Brass` | — a visit | The in-home measuring visit and its arrival window: booked and paid online, recognised as a BOOKING by product or SKU, never grouped (OMS-STATE, "Measuring bookings") |
+| **Our own stock** | `Sagewood & Brass`; `JK Cabinets 2 You` before 2026-12-31 | Direct from JK | Samples — no delivery appointment. ⚠ BOTH NAMES are taken, for good (2026-12-31, `lib/data` `SAMPLE_VENDORS`): "Sagewood and Brass", or any other spelling, would be a Cabinet order |
+| **Our own services** (2026-12-16) | `Sagewood & Brass Services`; `JK Cabinets 2 You Services` before 2026-12-31 | — a visit | The in-home measuring visit and its arrival window: booked and paid online, recognised as a BOOKING by product or SKU, never grouped (OMS-STATE, "Measuring bookings") |
 | **Hardware** | ⚠ **UNKNOWN** | Manufacturer, direct | — |
 
 ⚠ **"Select Cabinetry" is a STOREFRONT ALIAS ONLY.** It does not appear in
@@ -343,7 +350,8 @@ row: No access, Estimates, Manager — it counts at once, nobody signs out).
 Make one with **New estimate** on the Estimates page, or from a custom job's
 Estimates section, which fills it from the job: the customer, the rooms and
 their style groups, the measuring booking, and the job's lines priced from the
-catalogue that day. It gets its number, JK-EST-1001 up, when first saved;
+catalogue that day. It gets its number, SB-EST-2001 up (JK-EST for every one made
+before 2026-12-31, for good; search takes either), when first saved;
 after that it saves itself two seconds after each change ("Saved 3:12 PM").
 **One person edits at a time**: anyone else opening it reads it, with "Jackie
 Martin is editing this", and **Take over** if needed — the first person is told
@@ -368,7 +376,7 @@ from a **custom quote**: link one (the search's Link & import) or press
 estimate, its rooms and finishes as the job's specs, claimed by you. Then
 **Send estimate** shows the review: where it goes (the custom quote's Help
 Scout conversation, its customer and subject kept; else a new conversation,
-"Your Cabinet Estimate | JK-EST-1042", saved on the job), Cc, **From** — your
+"Your Cabinet Estimate | SB-EST-2001", saved on the job), Cc, **From** — your
 Help Scout user, found by your OMS email (none found: choose one before
 sending; so keep each member's OMS email their Help Scout email), the
 greeting, the email as the customer reads it, the PDF and the sending
@@ -381,7 +389,7 @@ is tried again every 15 minutes, never twice — and never once the estimate has
 been canceled or a newer revision sent. **Send again** sends a new link to the
 same estimate. A later revision's email hides the earlier ones of that estimate
 from the history the customer sees quoted. **The customer** opens their own link on
-`estimates.jkcabinets2you.com` (§4), which works for 90 days: the whole estimate,
+`estimates.sagewoodandbrass.com` (§4), which works for 90 days: the whole estimate,
 Download PDF, **Accept** (a screen with what it covers and the terms; their first
 and last name and a tick), or a question or change request — which lands in the
 conversation as their message. The page and the PDF print "Prepared for Garrett
@@ -435,7 +443,7 @@ amount.
 custom quote has two buttons: **Save & Create Custom Quote** saves what is typed, makes
 the quote in your name and links it, in one press; **Link to Custom Quote** finds one
 that exists. If that quote has an estimate already, you are asked whether to replace
-it. **Replace** makes yours the next revision of the same number (JK-EST-1042-R1). The
+it. **Replace** makes yours the next revision of the same number (SB-EST-2001-R1). The
 customer keeps the one they have until you send yours. Every older version stays on the
 custom quote, for the team to open. An accepted estimate has to be canceled first; the
 same window asks why and does both. Someone else has its draft open: ask them to close
@@ -745,11 +753,11 @@ one office IP shares one allowance on every rate-limited route. See §12.
 
 | Domain | Renews | Role |
 |---|---|---|
-| `jkcabinets2you.com` | **25 Jan 2027** | Storefront. ⚠ Kept for good after the rebrand: every estimate link sent is on it |
+| `jkcabinets2you.com` | **25 Jan 2027** | The storefront's old address: it redirects. ⚠ Kept for good: every estimate link sent before 2026-12-31, and the pictures in those emails, are on it. Garrett turns on its auto-renew himself (2026-12-31) |
 | `ordersjkcabinets2you.com` | **21 Apr 2027** | OMS |
 
-⚠ **The rebrand to Sagewood & Brass (2026-12-31)** brings `sagewoodandbrass.com` (the website)
-and `sagewoodbrass.com` (email). What outside the OMS has to change for it, and who does it:
+⚠ **The rebrand to Sagewood & Brass (2026-12-31)** brought `sagewoodandbrass.com` (the website)
+and `sagewoodbrass.com` (email; ⚠ no "and", on purpose). What outside the OMS has to change for it, and who does it:
 `SESSION-HANDOFF-2026-12-31.md` §6.
 
 **`estimates.jkcabinets2you.com`** (2026-12-19, item 18 part 1c): an A record
@@ -765,11 +773,14 @@ name resolves to the box before a deploy.
 name, beside the old one, which stays for good. It needs its own A record to the box, kept where
 `sagewoodandbrass.com`'s DNS is kept (at Cloudflare: "DNS only", or the box cannot make its
 certificate). Until the record is there, only this name fails. Kamal's proxy asks for its
-certificate on the first visit, so that visit can take a few seconds. Links go on naming the old
-address until `ESTIMATES_URL` changes on launch day.
+certificate on the first visit, so that visit can take a few seconds. **Every link made since launch
+day names this one** (`ESTIMATES_URL`); links sent before open where they were sent. The record went
+in on 2026-12-31.
 ⚠ After a `kamal rollback` to a version from before 2026-12-31, this name shows the OMS's sign-in
-page instead of "not found": the proxy still sends it to a version that does not know it. No link
-names it before launch day. The old name is untouched.
+page instead of "not found": the proxy still sends it to a version that does not know it. The old
+name is untouched. After a roll-back to "Rebrand 1" both addresses go on working; estimates numbered
+2001 and up are then shown as JK-EST, and staff addresses naming SB-EST are not found, until the new
+version is back. The numbers themselves never go back.
 
 Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 `jkoutdoorliving.com`, `kitchencabinets2you.com`.
@@ -789,7 +800,7 @@ Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 | **`ADMIN_BACKWARD_PIN`** | `.env.kamal` | Rotated 2026-07-28 | Backward moves fail closed (correct) |
 | **`SUPABASE_SERVICE_ROLE_KEY` / `_JWT_SECRET` / `NEXT_PUBLIC_*`** | `.env.kamal` | — | Everything stops / Realtime fails |
 | **`NEXTAUTH_SECRET`** | `.env.kamal` | — | All sessions invalidated — ⚠ **and, since 2026-12-19, every estimate link ever emailed** (each is the email's id and a MAC under this secret, `lib/estimateLinks`; nothing else is stored): the customer's page answers "not available". After a rotation, **Send again** gives a customer a working link |
-| `ESTIMATES_URL` (2026-12-19) | `config/deploy.yml` — not secret: `https://estimates.jkcabinets2you.com` | — | The address NEW estimate links are made with. Which Hosts are the customer's is `lib/customerHost` `CUSTOMER_HOSTS` (2026-12-31): both names, whatever this says |
+| `ESTIMATES_URL` (2026-12-19) | `config/deploy.yml` — not secret: `https://estimates.sagewoodandbrass.com` since 2026-12-31 | — | The address NEW estimate links are made with. Which Hosts are the customer's is `lib/customerHost` `CUSTOMER_HOSTS` (2026-12-31): both names, whatever this says |
 | **`CRON_SECRET`** | `~/.cron-secret` | — | Every cron route 401s — five today (§7), six once the fulfilment run ships; healthchecks alarms |
 | **`QUOTE_WEBHOOK_SECRET`** | `.env.kamal` | Set 2026-09-24 | A speed bump, not a control (below). Empty, the check is skipped and Turnstile still guards |
 | **`TURNSTILE_SECRET_KEY`** | `.env.kamal` | No expiry | The quote form answers 503; the page offers the phone number |
@@ -1112,7 +1123,7 @@ The copies cron RUNS are still on the box (`~/cron-jobs/`, `crontab -l`); every
 deploy chain diffs them against the repo. `healthchecks.map` is never
 committed.
 
-**`teams-digest` posts** since 2026-10-21 ("JK Cabinets — Morning briefing":
+**`teams-digest` posts** since 2026-10-21 ("Sagewood & Brass — Morning briefing":
 totals, each type, an "Open the SLA page" button); until then
 `TEAMS_WEBHOOK_URL` was empty and it posted nothing. It uses the same SLA rules as the app and reports
 **by type** rather than by stage, because 23 stages across five flows would be a
@@ -2039,7 +2050,7 @@ no tested restore.
 ## Useful
 
 - **Legal entity name.** The M365 tenant is `JKCabinetsandDesign`; the
-  storefront trades as "JK Cabinets 2 You".
+  storefront trades as "Sagewood & Brass" ("JK Cabinets 2 You" until 2026-12-31).
 - **Team roster** and whether any leaver still holds credentials.
 - **Business hours**, and whether the SLA clock should respect business days.
   It currently runs on wall-clock hours including weekends: an order arriving

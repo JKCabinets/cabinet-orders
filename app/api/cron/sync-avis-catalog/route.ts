@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BRAND } from "@/lib/brand";
 import { verifyCronAuth } from "@/lib/cronAuth";
 import { postTeamsCard } from "@/lib/teamsCard";
 import { supabase } from "@/lib/supabase";
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
       body: [
         {
           type: "TextBlock",
-          text: "JK Cabinets — Avis catalog sync",
+          text: `${BRAND.name} — Avis catalog sync`,
           weight: "Bolder",
           size: "Large",
           wrap: true,

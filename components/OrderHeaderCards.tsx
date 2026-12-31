@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { poReference, displayOrderNumber, type Order, type Project, type TeamMember } from "@/lib/data";
-import { consentRequired, consentMissing, formatAgreed, CONSENT_WORDING } from "@/lib/consent";
+import { consentRequired, consentMissing, consentWords, formatAgreed } from "@/lib/consent";
 import { orderDate } from "@/lib/dates";
 import { RecordConsentButton } from "./RecordConsent";
 import { customerIssues, keyedByName, type AckIssues } from "@/lib/orderIssues";
@@ -133,10 +133,13 @@ export function OrderHeaderCards({ order, team, ack, project }: { order: Order; 
                     {/* The fifth (2026-10-29): only when the order carries it. */}
                     {project.refund_policy_updated ? <> {"\u00b7"} Refund Policy {project.refund_policy_updated}</> : null}
                   </span>
-                  {project.consent_wording && CONSENT_WORDING[project.consent_wording] && (
+                  {project.consent_wording && !consentWords(project.consent_wording, project.consent_source) && (
+                    <span className="block mt-0.5 text-[10px] text-cream/45">Its exact words are kept by the {/designer/i.test(project.consent_source ?? "") ? "kitchen designer" : "website"} team.</span>
+                  )}
+                  {consentWords(project.consent_wording, project.consent_source) && (
                     <details className="mt-0.5">
                       <summary className="cursor-pointer text-[10px] text-cream/45 hover:text-cream/70">What they agreed to</summary>
-                      <span className="block mt-1 text-[10px] text-cream/65 leading-relaxed">{CONSENT_WORDING[project.consent_wording]}</span>
+                      <span className="block mt-1 text-[10px] text-cream/65 leading-relaxed">{consentWords(project.consent_wording, project.consent_source)}</span>
                     </details>
                   )}
                   <CheckoutLine project={project} />

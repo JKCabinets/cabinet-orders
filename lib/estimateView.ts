@@ -27,7 +27,8 @@ import {
   CATEGORY_KINDS, categoryName, customerFinishWords, estimateRef,
   type CategoryKind, type EstimateCategory, type EstimateDoc, type EstimateLine, type EstimateRoom,
 } from "@/lib/estimateDoc";
-import { makerName } from "@/lib/estimateMakers";
+import { BRAND } from "@/lib/brand";
+import { customerMaker } from "@/lib/estimateMakers";
 import {
   categoryCents, discountRows, estimateTotals, groupDiscountStatus, lineCents, longDate, minus, money, percentText, qtyText, rateText, unitText, roomCents,
 } from "@/lib/estimateMath";
@@ -129,14 +130,14 @@ export const pricedRooms = (d: EstimateDoc): PRoom[] =>
   d.rooms.map((r, i) => ({ ...r, label: r.name.trim() || `Room ${i + 1}` })).filter((r) => roomCents(r) !== 0);
 const kindCents = (r: EstimateRoom, k: CategoryKind) => r.categories.filter((c) => c.kind === k).reduce((t, c) => t + categoryCents(c), 0);
 
-/** Scope's words: "Includes cabinets, hardware and trim." -- lower case unless the first word is a name (J&K, HCI). */
+/** Scope's words: "Includes cabinets, hardware and trim." -- lower case unless the first word is a name (JK Line, HCI). */
 const lead = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
 /**
  * A room's own selections, as the customer reads them (§6.31 point 3): its one
  * finish ("Select Cabinets · 460R · Maple Almond"), or -- two or more -- one each,
- * led by what it applies to ("Island: J&K Cabinetry · Slab · White").
+ * led by what it applies to ("Island: JK Line · Slab · White").
  */
 export function roomSelections(r: EstimateRoom): string[] {
   const words = r.finishes.map((f) => ({ part: f.applies_to.trim(), text: customerFinishWords(f) })).filter((x) => x.text);
@@ -156,7 +157,7 @@ function finishNote(r: EstimateRoom, finishId: string | null): string {
 function makersOf(d: EstimateDoc): EstimateView["makers"] {
   const out: { maker: string; combos: { text: string; where: string[] }[] }[] = [];
   for (const r of pricedRooms(d)) for (const f of r.finishes) {
-    const maker = makerName(f.maker, f.maker_other);
+    const maker = customerMaker(f.maker, f.maker_other);
     const text = [f.door_style.trim(), f.finish.trim()].filter(Boolean).join(" · ");
     if (!maker && !text) continue;
     let g = out.find((x) => x.maker === maker);
@@ -225,7 +226,7 @@ export function estimateView(d: EstimateDoc, at: { number: number; revision: num
     preparedFor: shortName(d.customer.name),
     format, formatLabel: FORMAT_LABEL[format],
     makers: makersOf(d),
-    measuredBy: d.measuring.measured_by === "jk" ? "Measured by JK Cabinets 2 You" : d.measuring.measured_by === "customer" ? "Measured by the customer" : "",
+    measuredBy: d.measuring.measured_by === "jk" ? `Measured by ${BRAND.name}` : d.measuring.measured_by === "customer" ? "Measured by the customer" : "",
     columns: kinds.map((k) => ({ key: k, head: HEAD[k], name: FULL[k] })),
     rooms: rooms.map((r) => {
       const shown = r.categories.filter((c) => categoryCents(c) !== 0);

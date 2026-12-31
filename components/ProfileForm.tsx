@@ -182,7 +182,7 @@ export function ProfileForm({
           <input value={phone} onChange={(e) => setPhone(e.target.value)} disabled={inputDisabled} placeholder="(555) 123-4567" className="field-input" />
         </Field>
         <Field label="Email">
-          <input value={email} onChange={(e) => setEmail(e.target.value)} disabled={inputDisabled} placeholder="name@jkcabinets.com" type="email" className="field-input" />
+          <input value={email} onChange={(e) => setEmail(e.target.value)} disabled={inputDisabled} placeholder="name@sagewoodbrass.com" type="email" className="field-input" />
         </Field>
         <Field label="Slack / Teams handle">
           <input value={slackHandle} onChange={(e) => setSlackHandle(e.target.value)} disabled={inputDisabled} placeholder="@yourhandle" className="field-input" />

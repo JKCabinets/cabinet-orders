@@ -13,7 +13,7 @@
  * ⚠ TWO NAMES FOR THE CUSTOMER HOST (2026-12-31, the rebrand;
  * SESSION-HANDOFF-2026-12-31.md §4): estimates.jkcabinets2you.com, which every link
  * emailed before launch day names, and estimates.sagewoodandbrass.com, which links
- * will name from launch day on. Both answer, with the same pages and nothing else.
+ * name from launch day on. Both answer, with the same pages and nothing else.
  * Which one a NEW link names is ESTIMATES_URL's alone (lib/estimateLinks). ⚠ NEVER
  * TAKE THE OLD ONE OUT: that ends every link already sent.
  *
@@ -26,9 +26,9 @@ export const CUSTOMER_HOSTS: readonly string[] = ["estimates.jkcabinets2you.com"
 /** The name new links are made with, from ESTIMATES_URL (config/deploy.yml) -- without a port, as hostOf reads a request's. */
 export function estimatesHost(): string {
   try {
-    return new URL(process.env.ESTIMATES_URL || "https://estimates.jkcabinets2you.com").hostname.toLowerCase();
+    return new URL(process.env.ESTIMATES_URL || "https://estimates.sagewoodandbrass.com").hostname.toLowerCase();
   } catch {
-    return "estimates.jkcabinets2you.com";
+    return "estimates.sagewoodandbrass.com";
   }
 }
 
@@ -51,8 +51,10 @@ export function isCustomerPath(pathname: string): boolean {
  * (public/mail): from our own address, not Shopify's CDN -- an email Shopify did not
  * send, with Shopify's pictures, is a known mark of a scam. Emails sent before keep
  * Shopify's. ⚠ Never renamed or removed: emails already sent load them by these names.
+ * ⚠ SO THE NEW LOGO IS A NEW FILE (2026-12-31, the rebrand), and logo.png, the JK mark,
+ * stays where the emails sent before launch day look for it.
  */
-export const EMAIL_LOGO = "/mail/logo.png", EMAIL_PHOTO = "/mail/kitchen.jpg";
+export const EMAIL_LOGO = "/mail/sagewood-brass.png", EMAIL_PHOTO = "/mail/kitchen.jpg", EMAIL_LOGO_BEFORE = "/mail/logo.png";
 
 /** What else the customer host serves: what its page loads (Next's own files bypass the proxy), and the email's pictures -- nothing else. */
-export const CUSTOMER_FILES: readonly string[] = ["/favicon.ico", "/icon.svg", "/apple-icon.png", EMAIL_LOGO, EMAIL_PHOTO];
+export const CUSTOMER_FILES: readonly string[] = ["/favicon.ico", "/icon.svg", "/apple-icon.png", EMAIL_LOGO, EMAIL_PHOTO, EMAIL_LOGO_BEFORE];

@@ -1,7 +1,8 @@
+import { BRAND } from "@/lib/brand";
 import { AppShell } from "@/components/AppShell";
 import { NewEstimate } from "./NewEstimate";
 
-export const metadata = { title: "New estimate \u2014 JK Cabinets" };
+export const metadata = { title: `New estimate — ${BRAND.name}` };
 
 /**
  * /estimates/new[?job=CUS-1001] — a new estimate, MADE AT ONCE (2026-12-17, item

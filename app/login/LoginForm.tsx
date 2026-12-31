@@ -1,5 +1,7 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
+import { BrandMark } from "@/components/BrandMark";
 import { useState, FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -58,15 +60,7 @@ export default function LoginForm() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-12 h-12 border-[1.5px] border-cream flex flex-col items-center justify-center mb-4 rounded-brand" style={{
-            background: "rgba(87,98,87,0.32)",
-            backdropFilter: "blur(14px)",
-            WebkitBackdropFilter: "blur(14px)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.30)",
-          }}>
-            <span className="text-[14px] font-medium text-cream leading-none">JK</span>
-            <span className="text-[6px] font-medium tracking-[0.15em] text-cream/80 mt-0.5 uppercase">Cabinets</span>
-          </div>
+          <div className="mb-4 rounded-full" style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.30)" }}><BrandMark size={72} className="block" /></div>
           <h1 className="font-display text-[32px] text-cream leading-tight">
             Welcome <em className="italic-storm">back</em>
           </h1>
@@ -152,7 +146,7 @@ export default function LoginForm() {
         </div>
 
         <p className="text-center text-[11px] text-[rgba(240,236,228,0.25)] mt-6 tracking-wide">
-          JK Cabinets · Internal tool
+          {BRAND.name} · Internal tool
         </p>
       </div>
     </div>

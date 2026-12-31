@@ -1034,7 +1034,7 @@ export async function POST(req: NextRequest) {
           + (categories.length > 1
               ? ` \u00b7 ${cat} group (${categories.length} groups in this order)`
               : "")
-          + (cat === "sample" ? " \u00b7 JK stock" : ""),
+          + (cat === "sample" ? " \u00b7 our own stock" : ""),
         time: today,
       });
     }

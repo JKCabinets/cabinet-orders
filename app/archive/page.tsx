@@ -1,7 +1,8 @@
+import { BRAND } from "@/lib/brand";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveClient } from "@/components/ArchiveClient";
 
-export const metadata = { title: "Archive \u2014 JK Cabinets" };
+export const metadata = { title: `Archive — ${BRAND.name}` };
 
 /**
  * /archive — everything that has been archived, of every kind.

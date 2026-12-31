@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BRAND } from "@/lib/brand";
 import { verifyCronAuth } from "@/lib/cronAuth";
 import { supabase } from "@/lib/supabase";
 import { slaTier, slaRuleFor, slaAgeHours, formatStageAge } from "@/lib/sla";
@@ -215,7 +216,7 @@ export async function GET(req: NextRequest) {
 
   const body: Record<string, unknown>[] = [
     {
-      type: "TextBlock", text: "JK Cabinets — Morning briefing",
+      type: "TextBlock", text: `${BRAND.name} — Morning briefing`,
       weight: "Bolder", size: "Large", wrap: true,
     },
     { type: "TextBlock", text: todayLabel, isSubtle: true, spacing: "None", wrap: true },

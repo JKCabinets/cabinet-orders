@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BRAND } from "@/lib/brand";
 import { requireAuth, cleanInput } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { activityDate } from "@/lib/data";
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try { conv = await getConversation(conversationId); }
   catch (e) { return refuse(`Help Scout did not answer: ${(e as Error).message}. Try again in a minute.`, 502, "helpscout_unavailable"); }
   if (!conv) return refuse("Help Scout has no conversation at that link.");
-  if (conv.mailboxId !== mailboxId()) return refuse("That conversation is not in the JK Cabinets 2 You inbox.");
+  if (conv.mailboxId !== mailboxId()) return refuse(`That conversation is not in the ${BRAND.name} inbox.`);
 
   const who = auth.session.user.name || auth.session.user.username;
   const evidence = conversationUrl(conversationId);

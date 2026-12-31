@@ -1,7 +1,8 @@
+import { BRAND } from "@/lib/brand";
 import { AppShell } from "@/components/AppShell";
 import { MeasuringClient } from "./MeasuringClient";
 
-export const metadata = { title: "Measuring \u2014 JK Cabinets" };
+export const metadata = { title: `Measuring — ${BRAND.name}` };
 
 /**
  * /measuring — the in-home measuring visits booked in Shopify (2026-12-16,

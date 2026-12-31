@@ -11,6 +11,7 @@ import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
 import { conversationDetail, helpScoutConfigured, listUsers, mailboxId, userFor, type ConversationDetail, type HelpScoutUser } from "@/lib/helpscout";
 import { emailFacts, estimateEmailHtml, estimateSubject } from "@/lib/estimateEmail";
 import { estimatesOrigin } from "@/lib/estimateLinks";
+import { BRAND } from "@/lib/brand";
 import { deliverSends, quoteConversation } from "@/lib/estimateSend";
 
 /**
@@ -169,7 +170,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     first_name: firstName,
     from: { name: sender.name, title: sender.title, email: myEmail, hs_user: matched ? { id: matched.id, name: userName(matched), email: matched.email } : null,
       users: users.map((u) => ({ id: u.id, name: userName(u), email: u.email })) },
-    from_name: "JK Cabinets 2 You",
+    from_name: BRAND.name,
     email_html: estimateEmailHtml({ ...facts, firstName, link: `${estimatesOrigin()}/e/…`, sender }),
     pdf: { name: pdfFileName(number, revision), url: `/api/estimates/${estimatePath(number, revision)}/pdf`, kept: !draft, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view, pages },
     details: { prepared_by: rev.doc.prepared_by.name, valid_through: facts.validThrough, view: VIEW_WORDS[rev.doc.view] ?? rev.doc.view,

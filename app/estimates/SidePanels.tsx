@@ -13,6 +13,7 @@
  *   - Before sending -- the same checklist the server holds Send and Mark as
  *     sent to (lib/estimateChecklist); each item opens its field.
  */
+import { BRAND } from "@/lib/brand";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Calculator, CheckCircle2, ChevronRight, Info, Plus, Ruler, Tag, Trash2, Truck } from "lucide-react";
 import { newManualDiscount, promotionTerms, type EstimateContext, type EstimateDoc, type ManualDiscount, type Promotion } from "@/lib/estimateDoc";
@@ -83,7 +84,7 @@ export function TermsCard({ doc, edit, readOnly, manager, ctx, totals, bookings,
     : offers.length === 0 ? "None" : offers.map((o) => (o.applies ? `${o.label} · ${percentText(o.percent_bp)}` : `${o.label}: not applying`)).join(", ");
   const m = doc.measuring;
   const measuringValue = m.measured_by === "customer" ? "Customer" : m.measured_by === "jk"
-    ? `JK${m.apply_credit ? (totals.credit > 0 ? ` · ${money(m.credit_cents).replace(".00", "")} applied` : " · credit not applying") : ""}` : "Choose";
+    ? `Our team${m.apply_credit ? (totals.credit > 0 ? ` · ${money(m.credit_cents).replace(".00", "")} applied` : " · credit not applying") : ""}` : "Choose";
   const rateName = doc.tax.rate_name.split(",")[0];
   return (
     <section className="glass-sage rounded-panel px-5 py-1.5" data-panel="terms">
@@ -222,7 +223,7 @@ function MeasuringBody({ doc, edit, readOnly, totals, bookings, ownRef, job }: {
       <label><span className={LABEL}>Measured by</span>
         <select className={`${FIELD} w-full`} value={m.measured_by} disabled={readOnly} aria-label="Measured by"
           onChange={(e) => { const v = e.target.value as typeof m.measured_by; edit((x) => { x.measuring.measured_by = v; if (v !== "jk") { x.measuring.apply_credit = false; x.measuring.booking_id = null; } }); }}>
-          <option value="">Not yet</option><option value="jk">JK Cabinets 2 You</option><option value="customer">The customer</option>
+          <option value="">Not yet</option><option value="jk">{BRAND.name}</option><option value="customer">The customer</option>
         </select></label>
       {m.measured_by === "jk" && (
         <>

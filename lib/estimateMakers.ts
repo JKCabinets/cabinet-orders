@@ -7,7 +7,8 @@
  *   Select Cabinets, J&K Cabinetry, HCI Cabinetry, Waypoint Cabinetry, Superior
  *   Cabinetry, Primary Kitchens, Canyon Creek Cabinetry, Other (typed).
  *
- * ⚠ WHAT IS CHOSEN IS WHAT PRINTS (Garrett, 2026-12-18, §6.33 point 1, his
+ * ⚠ WHAT IS CHOSEN IS WHAT PRINTS -- BUT J&K, WHICH A CUSTOMER READS AS "JK LINE"
+ * (2026-12-31, customerMaker below) -- (Garrett, 2026-12-18, §6.33 point 1, his
  * option 3: "What's selected on the manufacturer list should show, no rules are
  * needed"). Waypoint prints "Waypoint Cabinetry" and Select "Select Cabinets" on
  * the PDF, the email and the customer page alike. 1b's "printed as Select
@@ -68,6 +69,13 @@ export function makerName(m: Maker | "", other: string): string {
   if (!m) return "";
   return m !== "other" && isListed(m) ? MAKER_LABEL[m] : other.trim();
 }
+
+/**
+ * ⚠ THE MANUFACTURER AS THE CUSTOMER READS IT (2026-12-31, the rebrand; Garrett, R4):
+ * J&K's is "JK Line", as the store calls it. Every other is as chosen. Staff screens,
+ * a custom job made from an estimate, and all matching keep the vendor's own name.
+ */
+export const customerMaker = (m: Maker | "", other: string): string => (m === "jk" ? "JK Line" : makerName(m, other));
 
 /**
  * A manufacturer's words (a custom job's style group, 1a's text) -> the list's

@@ -1,5 +1,7 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
+import { BrandMark } from "@/components/BrandMark";
 import { useState } from "react";
 import { Sidebar, SidebarMobileTrigger } from "./Sidebar";
 import { useSessionAutoRefresh } from "@/lib/useSessionAutoRefresh";
@@ -32,10 +34,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="lg:hidden sticky top-0 z-20 px-3 py-2 flex items-center gap-2 bg-[#162432]/80 backdrop-blur-xl border-b border-white/8">
           <SidebarMobileTrigger onClick={() => setDrawerOpen(true)} />
           <div className="flex items-center gap-2 text-sm text-cream/85">
-            <div className="w-5 h-5 border border-cream/85 rounded flex items-center justify-center">
-              <span className="text-[7px] font-medium tracking-wider text-cream">JK</span>
-            </div>
-            <span className="font-serif text-base">Cabinets <em className="italic-storm">OMS</em></span>
+            <BrandMark size={22} />
+            <span className="font-serif text-base">{BRAND.name} <em className="italic-storm">OMS</em></span>
           </div>
         </div>
 

@@ -20,12 +20,15 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ESTIMATE_LOGO } from "@/lib/estimateLogo";
+import { BRAND, FORMER_LINE } from "@/lib/brand";
+import { BRAND_LOGO } from "@/lib/brandLogo";
 import { acceptLine as lineOf, isFullName, type Terms } from "@/lib/estimateTerms";
 import type { EstimateView, ViewRoom } from "@/lib/estimateView";
 
 export type CustomerView = {
   token: string; ref: string; revision: number;
+  /** Made, or opened at an address, from before the name changed. */
+  former: boolean;
   state: "open" | "accepted" | "expired" | "declined"; changesRequested: boolean;
   acceptedWords: string | null;
   name: string; total: string; totalLabel: string; validThrough: string; hasPdf: boolean;
@@ -45,23 +48,24 @@ const RULE = "border-t border-[#DDD6CC]";
 
 function Logo() {
   return (
-    <svg viewBox={ESTIMATE_LOGO.viewBox} width="44" height="64" role="img" aria-label="JK Cabinets 2 You">
-      {ESTIMATE_LOGO.items.map((it, i) => <g key={i} transform={it.t}><path d={it.d} fill={it.f} /></g>)}
+    <svg viewBox={BRAND_LOGO.viewBox} width="164" height="54" role="img" aria-label={BRAND.name}>
+      {BRAND_LOGO.items.map((it, i) => <g key={i} transform={it.t}><path d={it.d} fill={it.f} /></g>)}
     </svg>
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+/** `former`: one line for whoever opens an estimate, or a link, from before the name changed (Garrett, R2). */
+function Frame({ former, children }: { former: boolean; children: React.ReactNode }) {
   return (
     <main className="min-h-screen px-4 py-6 sm:py-10" style={{ color: INK }}>
       <div className="mx-auto w-full max-w-[560px] flex flex-col gap-4">
-        <header className="flex items-center gap-3 px-1">
+        <header className="px-1">
           <Logo />
-          <span className="text-[12px] tracking-[0.2em] uppercase" style={{ color: GREEN }}>JK Cabinets 2 You</span>
+          {former && <p className="mt-3 text-[13.5px] leading-snug" style={{ color: GREEN }} data-former>{FORMER_LINE}</p>}
         </header>
         {children}
         <footer className="px-1 pt-2 text-[12.5px] leading-relaxed" style={{ color: MUTED }}>
-          <p>Questions? Reply to the email we sent you, or write to <a className="underline" href="mailto:info@jkcabinets2you.com">info@jkcabinets2you.com</a>.</p>
+          <p>Questions? Reply to the email we sent you, or write to <a className="underline" href={`mailto:${BRAND.email}`}>{BRAND.email}</a>.</p>
           <p className="mt-1">This is an estimate, not a contract or purchase order.</p>
         </footer>
       </div>
@@ -70,9 +74,9 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 // ── The notices: nothing of an estimate on any of them ─────────────────────
-function Notice({ kind, refText, title, children }: { kind: string; refText?: string; title: string; children: React.ReactNode }) {
+function Notice({ kind, refText, title, former, children }: { kind: string; refText?: string; title: string; former: boolean; children: React.ReactNode }) {
   return (
-    <Frame>
+    <Frame former={former}>
       <section className={`${CARD} p-6`} data-notice={kind}>
         {refText && <p className="text-[13px] mb-1" style={{ color: MUTED }}>{refText}</p>}
         <h1 className="text-[30px] leading-tight mb-2" style={SERIF}>{title}</h1>
@@ -81,32 +85,32 @@ function Notice({ kind, refText, title, children }: { kind: string; refText?: st
     </Frame>
   );
 }
-export function Unavailable() {
+export function Unavailable({ former }: { former: boolean }) {
   return (
-    <Notice kind="unavailable" title="This estimate is not available">
+    <Notice kind="unavailable" former={former} title="This estimate is not available">
       <p>The link may be out of date, or the estimate has been withdrawn. Please reply to our email or contact us, and we&rsquo;ll send you the current one.</p>
     </Notice>
   );
 }
-export function LinkExpired() {
+export function LinkExpired({ former }: { former: boolean }) {
   return (
-    <Notice kind="link-expired" title="This link has expired">
+    <Notice kind="link-expired" former={former} title="This link has expired">
       <p>For your security, estimate links work for 90 days. Reply to our email or contact us and we&rsquo;ll send a new one.</p>
     </Notice>
   );
 }
 /** Garrett's sentence, exactly (§6.38 point 4). */
-export function Canceled({ refText }: { refText: string }) {
+export function Canceled({ refText, former }: { refText: string; former: boolean }) {
   return (
-    <Notice kind="canceled" refText={refText} title="Estimate canceled">
+    <Notice kind="canceled" former={former} refText={refText} title="Estimate canceled">
       <p>This estimate has been canceled and is no longer available for acceptance. Please refer to your most recent estimate email.</p>
     </Notice>
   );
 }
 /** ⚠ Names the newer estimate; never links to it, never shows its amount: whoever holds an old link would be given the new one. */
-export function Outdated({ refText, newer, emailedOn }: { refText: string; newer: string | null; emailedOn: string | null }) {
+export function Outdated({ refText, newer, emailedOn, former }: { refText: string; newer: string | null; emailedOn: string | null; former: boolean }) {
   return (
-    <Notice kind="outdated" refText={refText} title="This estimate is outdated">
+    <Notice kind="outdated" former={former} refText={refText} title="This estimate is outdated">
       <p>It has been replaced and can no longer be accepted.</p>
       {newer ? (
         <div className="rounded-[10px] px-4 py-3.5 bg-[#E6EAE2] border border-[#A7AFA6]" style={{ color: GREEN }} data-newer={newer}>
@@ -357,7 +361,7 @@ export function EstimateCustomer({ v }: { v: CustomerView }) {
 
   const open = v.state === "open", e = v.estimate;
   if (form === "accept" && open && v.terms) {
-    return <Frame><Confirm v={v} onBack={() => setForm("none")} onDone={() => { setForm("none"); window.scrollTo(0, 0); router.refresh(); }} /></Frame>;
+    return <Frame former={v.former}><Confirm v={v} onBack={() => setForm("none")} onDone={() => { setForm("none"); window.scrollTo(0, 0); router.refresh(); }} /></Frame>;
   }
   const acceptButton = (where: "top" | "foot") => (
     <button type="button" className={`${BUTTON} text-white`} style={{ background: SAGE }} data-action={where === "top" && e ? "accept-top" : "accept"}
@@ -398,7 +402,7 @@ export function EstimateCustomer({ v }: { v: CustomerView }) {
     </div>
   );
   return (
-    <Frame>
+    <Frame former={v.former}>
       <section className={`${CARD} p-5 sm:p-7`} data-estimate={v.ref}>
         <div className="flex items-center gap-3 mb-3">
           <span className="text-[11px] tracking-[0.24em] uppercase whitespace-nowrap" style={{ color: GREEN }}>Estimate {v.ref}</span>

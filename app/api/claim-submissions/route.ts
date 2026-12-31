@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BRAND } from "@/lib/brand";
 import { requireAuth, rateLimitOr429, cleanInput } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { CLAIM_TYPES, checkClaimPhotos, normaliseOrderNumber, storeClaimPhotos } from "@/lib/claimIntake";
@@ -184,7 +185,7 @@ export async function POST(req: NextRequest) {
   try { conv = await getConversation(conversationId); }
   catch (e) { return refuse(`Help Scout did not answer: ${(e as Error).message}. Try again in a minute.`, 502); }
   if (!conv) return refuse("Help Scout has no conversation at that link.");
-  if (conv.mailboxId !== mailboxId()) return refuse("That conversation is not in the JK Cabinets 2 You inbox.");
+  if (conv.mailboxId !== mailboxId()) return refuse(`That conversation is not in the ${BRAND.name} inbox.`);
 
   const { data: existing } = await supabase
     .from("claim_submissions").select("ref").eq("email_conversation_id", conv.id).maybeSingle();

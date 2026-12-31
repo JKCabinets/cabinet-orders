@@ -1,7 +1,8 @@
+import { BRAND } from "@/lib/brand";
 import { AppShell } from "@/components/AppShell";
 import { BackordersClient } from "./BackordersClient";
 
-export const metadata = { title: "Backorders — JK Cabinets" };
+export const metadata = { title: `Backorders — ${BRAND.name}` };
 
 export default function BackordersPage() {
   return (

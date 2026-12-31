@@ -11,7 +11,7 @@
  *     estimate's number).
  *   - From: the Help Scout user with your OMS email; none matched, it says so
  *     and nothing is sent until one is chosen. The From name is the inbox's
- *     ("JK Cabinets 2 You"); the card signs with your name and title, and Help
+ *     ("Sagewood & Brass"); the card signs with your name and title, and Help
  *     Scout adds the company's phone and hours.
  *   - ⚠ The email carries no estimate (1d, §6.36 point 3): no attachment, no
  *     amount. The PDF is made and kept; the customer has it on their page.

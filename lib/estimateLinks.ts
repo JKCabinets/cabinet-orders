@@ -4,7 +4,8 @@
  *
  * Every email of an estimate carries its own link: the email's id
  * (estimate_sends.id) and a MAC of it, keyed by NEXTAUTH_SECRET --
- *   https://estimates.jkcabinets2you.com/e/1234-<43 characters>
+ *   https://estimates.sagewoodandbrass.com/e/1234-<43 characters>
+ * (before 2026-12-31 on estimates.jkcabinets2you.com, which answers the same links for good)
  * Nothing secret is stored: the server can make the MAC again, and a link that
  * was not made by it is refused before the database is asked. A guessed id
  * without its MAC is nothing.
@@ -14,17 +15,18 @@
  * link. OPERATIONS.md says so where the secret is described.
  *
  * ⚠ CUSTOMER PAGES ARE ON THEIR OWN HOST (Garrett, 2026-12-18: "I don't want
- * orders to be too public"): estimates.jkcabinets2you.com serves only the
+ * orders to be too public"): lib/customerHost's names serve only the
  * customer page, its answers and its PDF; the orders host serves none of them
  * (proxy.ts).
  */
 import { createHmac, timingSafeEqual } from "crypto";
 
+/** ⚠ NOT A NAME TO UPDATE: part of the key. Changed, every link ever sent stops working. */
 const PURPOSE = "jk-estimate-link:v1:";
 
 /** The customer pages' origin -- config/deploy.yml's ESTIMATES_URL. */
 export function estimatesOrigin(): string {
-  return (process.env.ESTIMATES_URL || "https://estimates.jkcabinets2you.com").replace(/\/+$/, "");
+  return (process.env.ESTIMATES_URL || "https://estimates.sagewoodandbrass.com").replace(/\/+$/, "");
 }
 
 function mac(sendId: number): string {

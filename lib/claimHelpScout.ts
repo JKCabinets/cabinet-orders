@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { BRAND } from "@/lib/brand";
 import { CLAIM_TYPE_LABEL } from "@/lib/customerFacing";
 import {
   addNote, createConversation, customerThreadId, findConversationByRef, getConversation,
@@ -178,7 +179,7 @@ const PHOTO_BUCKET = "claim-photos";
 async function adopt(c: ClaimToSend, conversationId: number): Promise<{ conversation: Conversation; notes: string[] }> {
   const conv = await getConversation(conversationId);
   if (!conv) throw new HelpScoutError(`conversation ${conversationId} is not in Help Scout any more (deleted, or merged over 60 days ago)`);
-  if (conv.mailboxId !== mailboxId()) throw new HelpScoutError(`conversation ${conversationId} is no longer in the JK Cabinets 2 You inbox`);
+  if (conv.mailboxId !== mailboxId()) throw new HelpScoutError(`conversation ${conversationId} is no longer in the ${BRAND.name} inbox`);
   await setSubject(conv.id, claimSubject(c.ref));
   if (!conv.tags.includes(CLAIM_TAG)) await setTags(conv.id, [...conv.tags, CLAIM_TAG]);
   await addNote(conv.id, claimNoteHtml(c));

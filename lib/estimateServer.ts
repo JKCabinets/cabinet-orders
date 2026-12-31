@@ -20,6 +20,7 @@
  * Then the database's own function writes it, holding the version, the lease
  * and the credit's one use.
  */
+import { BRAND } from "@/lib/brand";
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
@@ -360,7 +361,7 @@ export async function noMeasureCreditTag(b: Pick<BookingRow, "shopify_customer_i
 
 /** The credit's checks when a save newly applies it. Null when it may; else the refusal. */
 async function creditRefusal(doc: EstimateDoc, number: number | null, ctx: EstimateContext): Promise<NextResponse | null> {
-  if (doc.measuring.measured_by !== "jk") return fail(422, "credit_not_jk", "The measuring credit is for a visit by JK Cabinets 2 You.");
+  if (doc.measuring.measured_by !== "jk") return fail(422, "credit_not_jk", `The measuring credit is for a visit by ${BRAND.name}.`);
   const id = doc.measuring.booking_id;
   if (id === null) return fail(422, "credit_no_booking", "The measuring credit needs the customer's booking.");
   const { data, error } = await supabase.from("measuring_bookings").select(BOOKING_FOR_ESTIMATE).eq("id", id).maybeSingle();

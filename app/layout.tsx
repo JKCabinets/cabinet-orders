@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
@@ -41,8 +42,8 @@ const cormorant = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "JK Cabinets — Orders",
-  description: "Order management system for JK Cabinets",
+  title: `${BRAND.name} — Orders`,
+  description: `Order management system for ${BRAND.name}`,
 };
 
 export const viewport = {

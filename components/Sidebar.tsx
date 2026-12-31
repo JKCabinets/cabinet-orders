@@ -1,5 +1,7 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
+import { BrandMark } from "@/components/BrandMark";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -217,11 +219,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           {/* Logo + close (mobile) */}
           <div className="flex items-center justify-between px-4 py-4 border-b border-white/10">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 border-[1.5px] border-cream/90 rounded flex flex-col items-center justify-center leading-none">
-                <span className="text-[9px] font-medium tracking-wider text-cream">JK</span>
-              </div>
-              <span className="font-serif text-base text-cream tracking-tight">
-                Cabinets <em className="not-italic font-serif italic-storm">OMS</em>
+              <BrandMark size={30} className="shrink-0" />
+              <span className="font-serif text-[15px] leading-tight text-cream tracking-tight whitespace-nowrap">
+                {BRAND.name} <em className="not-italic font-serif italic-storm">OMS</em>
               </span>
             </div>
             <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
 import React, { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -362,7 +363,7 @@ export function DashboardClient() {
     <>
       <PageHeader
         eyebrow={`Overview · ${new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}`}
-        title="JK Cabinets"
+        title={BRAND.name}
         accent="OMS Dashboard"
         right={
           <>

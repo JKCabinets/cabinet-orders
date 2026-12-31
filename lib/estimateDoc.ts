@@ -44,11 +44,12 @@
  * Shaped for later (§6.24 point 3): a line's source, an internal cost (null),
  * "optional" (false).
  */
+import { estimatePrefix } from "@/lib/brand";
 import {
   addDays, arizonaDateOf, estimateTotals, longDate, parseMoney, money, percentText,
 } from "@/lib/estimateMath";
 import {
-  BRAND_KEYS, isListed, isMakerKey, makerName, makerOfText, makersOfLines,
+  BRAND_KEYS, customerMaker, isListed, isMakerKey, makerOfText, makersOfLines,
   type AddedMaker, type BrandGroup, type Maker,
 } from "@/lib/estimateMakers";
 import type { CustomSpecs, SkuItem } from "@/lib/data";
@@ -1168,17 +1169,17 @@ export function priceFromCatalogue(item: Pick<SkuItem, "sku" | "variant_id">,
 }
 
 // ── What a customer reads ──────────────────────────────────────────────────
-/** A finish as the customer reads it -- as chosen (§6.33 point 1): "Waypoint Cabinetry · Shaker · Painted Linen". */
+/** A finish as the customer reads it -- as chosen (§6.33 point 1), J&K's as "JK Line": "Waypoint Cabinetry · Shaker · Painted Linen". */
 export const customerFinishWords = (f: EstimateFinish): string =>
-  [makerName(f.maker, f.maker_other), f.door_style, f.finish].map((s) => s.trim()).filter(Boolean).join(" · ");
+  [customerMaker(f.maker, f.maker_other), f.door_style, f.finish].map((s) => s.trim()).filter(Boolean).join(" · ");
 
 /** An offer as printed: "First order · 5%". */
 export const offerWords = (label: string, bp: number): string => `${label} · ${percentText(bp)}`;
 
 // The status a person sees (Viewed, Changes requested, Expired, Outdated -- read, never stored): lib/estimateStanding.
 
-/** "JK-EST-1042", "JK-EST-1042-R1". */
-export const estimateRef = (number: number, revision = 0): string => `JK-EST-${number}${revision > 0 ? `-R${revision}` : ""}`;
+/** "SB-EST-2001", "SB-EST-2001-R1"; one made before the name changed "JK-EST-1042" (lib/brand estimatePrefix: the number alone says). */
+export const estimateRef = (number: number, revision = 0): string => `${estimatePrefix(number)}-${number}${revision > 0 ? `-R${revision}` : ""}`;
 /**
  * ⚠ A REVISION'S ADDRESS NAMES IT, THE ORIGINAL TOO: "JK-EST-1042-R0" (2026-12-21,
  * item 18 part 1d, §6.36 point 7). In words the Original is "JK-EST-1042"
@@ -1186,14 +1187,15 @@ export const estimateRef = (number: number, revision = 0): string => `JK-EST-${n
  * customer has. Every link and request the OMS makes to a revision uses this --
  * before it, the Original could not be opened once a later revision existed.
  */
-export const estimatePath = (number: number, revision: number): string => `JK-EST-${number}-R${revision}`;
+export const estimatePath = (number: number, revision: number): string => `${estimatePrefix(number)}-${number}-R${revision}`;
 /**
  * "JK-EST-1042-R1" -> 1042, revision 1; "JK-EST-1042-R0" -> the Original;
  * "JK-EST-1042" or "1042" -> 1042 with NO revision named (null) -- each caller
- * says which one that means. Anything else null.
+ * says which one that means. Anything else null. ⚠ "SB-EST-" and "JK-EST-" alike: the
+ * NUMBER is the estimate, and no two have the same one, so a wrong prefix still finds it.
  */
 export function parseEstimateRef(s: string): { number: number; revision: number | null } | null {
-  const m = /^(?:JK-EST-)?(\d{4,9})(?:-R(\d{1,2}))?$/i.exec(s.trim());
+  const m = /^(?:(?:SB|JK)-EST-)?(\d{4,9})(?:-R(\d{1,2}))?$/i.exec(s.trim());
   if (!m) return null;
   const number = Number(m[1]);
   return number >= 1001 && Number.isSafeInteger(number) ? { number, revision: m[2] ? Number(m[2]) : null } : null;

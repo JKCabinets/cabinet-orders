@@ -1,7 +1,8 @@
+import { BRAND } from "@/lib/brand";
 import { AppShell } from "@/components/AppShell";
 import { OrdersHubClient } from "@/components/OrdersHubClient";
 
-export const metadata = { title: "Custom Orders \u2014 JK Cabinets" };
+export const metadata = { title: `Custom Orders — ${BRAND.name}` };
 
 /**
  * ⚠ ONE COMPONENT FOR EVERY LIST PAGE.

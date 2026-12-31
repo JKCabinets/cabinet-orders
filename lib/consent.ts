@@ -41,19 +41,40 @@ export const CONSENT_ATTRIBUTES = {
   refund_policy_updated: "Refund Policy updated",
 } as const;
 
-/** What a customer agreed to, by wording version. A new wording arrives from the website team as v2. */
+/**
+ * What a customer agreed to, by wording version: the website's words, exactly.
+ *   v1  until launch day, 2026-12-31. ⚠ NEVER EDITED: it is what those customers read.
+ *   v2  from launch day: the same sentence with the new name (the website team's note
+ *       of 2026-12-31, with Terms version 2-1231 and the Refund Policy of that date).
+ * ⚠ THE CART'S WORDS. The kitchen designer's checkout box records "v2" as well, with
+ * its own words, which that team keeps: see consentWords.
+ */
 export const CONSENT_WORDING: Record<string, string> = {
   v1: "I understand that all JK Cabinets 2 You orders are made to order, non-cancellable, and "
+    + "non-refundable once production begins. I have verified my measurements, and I have read "
+    + "and agree to the Refund Policy, Terms of Service, and Privacy Policy.",
+  v2: "I understand that all Sagewood & Brass orders are made to order, non-cancellable, and "
     + "non-refundable once production begins. I have verified my measurements, and I have read "
     + "and agree to the Refund Policy, Terms of Service, and Privacy Policy.",
 };
 
 /**
+ * The words behind one agreement, or null when we do not hold them. ⚠ FOR A DISPUTE,
+ * so never a guess: from v2 on, the kitchen designer's box says its own words, and the
+ * cart's are not shown for them.
+ */
+export function consentWords(version: string | null | undefined, source: string | null | undefined): string | null {
+  const v = String(version ?? "").trim();
+  if (v !== "v1" && /designer/i.test(String(source ?? ""))) return null;
+  return CONSENT_WORDING[v] ?? null;
+}
+
+/**
  * The wording a customer is asked to agree to TODAY -- what staff send when
  * they obtain consent by email (app/api/projects/[id]/consent), and what is
- * recorded for it. Moves with the website's: v2 arrives from them.
+ * recorded for it. Moves with the website's: v2 since launch day, 2026-12-31.
  */
-export const CURRENT_CONSENT_WORDING = "v1";
+export const CURRENT_CONSENT_WORDING = "v2";
 
 /**
  * From when a Shopify order must carry consent: when the website started

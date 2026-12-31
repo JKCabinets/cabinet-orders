@@ -102,12 +102,15 @@ env:
     NEXTAUTH_URL: https://www.ordersjkcabinets2you.com
     PORT: "3000"
     HOSTNAME: "0.0.0.0"
-    # The Help Scout inbox claims go to: JK Cabinets 2 You, info@ (2026-10-05).
+    # The Help Scout inbox claims go to: info@ (2026-10-05; renamed Sagewood & Brass
+    # 2026-12-31, the same inbox and number).
     # Not a secret -- an id. The app's id and secret are below.
     HELPSCOUT_MAILBOX_ID: "373175"
     # Where customers open their estimates (2026-12-19, item 18 part 1c): the
     # links in estimate emails, and the host proxy.ts keeps for them alone.
-    ESTIMATES_URL: https://estimates.jkcabinets2you.com
+    # ⚠ The new name since launch day (2026-12-31). The old one still answers every
+    # link sent before (proxy hosts, above; lib/customerHost): never take it out.
+    ESTIMATES_URL: https://estimates.sagewoodandbrass.com
   secret:
     - SUPABASE_URL
     - SUPABASE_SERVICE_ROLE_KEY

@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
 import { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, Plus, X, Check, ChevronDown, ChevronUp, Mail } from "lucide-react";
 import clsx from "clsx";
@@ -414,7 +415,8 @@ function RmaEmailButton({
       `Please advise on replacement / return process. Photos can be provided on request.`,
       ``,
       `Thanks,`,
-      reporterName ?? "JK Cabinets Team",
+      ...(reporterName ? [reporterName] : []),
+      `${BRAND.name} (${BRAND.legal})`,
     ].filter(Boolean) as string[];
 
     const body = lines.join("\n");

@@ -1,6 +1,7 @@
-# JK Cabinets OMS
+# Sagewood & Brass OMS
 
-The order management system for **JK Cabinets 2 You** — cabinet orders,
+The order management system for **Sagewood & Brass** (JK Cabinets 2 You until
+2026-12-31; the legal name is JK Cabinets & Design Inc.) — cabinet orders,
 samples, hardware, custom jobs and warranty claims, from Shopify checkout or
 by hand, through to delivery. Staff only, at
 `https://www.ordersjkcabinets2you.com`.

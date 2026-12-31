@@ -12,7 +12,7 @@
  *
  * Branded as the order confirmation is (its logo and photo, its colours and type) --
  * the draft test's version 2, which Garrett saw delivered (2026-12-18). ⚠ Its two
- * pictures are OURS, from estimates.jkcabinets2you.com, beside the link they stand
+ * pictures are OURS, from the customer host, beside the link they stand
  * over (§6.43 point 7): from Shopify's CDN they were a mark against it as spam.
  *
  * ⚠ INLINE STYLES ONLY CARRY THE LAYOUT. Help Scout strips layout attributes
@@ -24,16 +24,21 @@
  * ⚠ NO PERSONAL PHONE NUMBER (Garrett, 2026-12-18): the card signs with the
  * sender's name and title; Help Scout's inbox signature, added below every
  * reply, gives the company's phone and hours. The From name is the inbox's
- * ("JK Cabinets 2 You").
+ * ("Sagewood & Brass"; it was renamed in Help Scout on launch day, not made again).
+ *
+ * ⚠ THE LOGO IS WIDE NOW (2026-12-31): 140 px, and the number beside it smaller and
+ * free to wrap. The mark before it was 64 px, and held on one line the two together
+ * would push the whole email sideways on a phone.
  *
  * Pure: no clock, no network -- the proof renders it as Help Scout would deliver it.
  */
+import { BRAND } from "@/lib/brand";
 import { EMAIL_LOGO, EMAIL_PHOTO } from "@/lib/customerHost";
 import { escapeHtml as esc } from "@/lib/helpscout";
 import { longDate, roomCents } from "@/lib/estimateMath";
 import { estimateRef, type EstimateDoc } from "@/lib/estimateDoc";
 
-const STORE = "https://www.jkcabinets2you.com";
+const STORE = BRAND.store;
 
 export interface EstimateEmail {
   ref: string;
@@ -64,7 +69,7 @@ export function emailFacts(doc: EstimateDoc, number: number, revision: number, r
 }
 
 /** Where every estimate is, in plain text under the button and in the security line (Garrett's 2A) -- and its two pictures. */
-const SITE = "estimates.jkcabinets2you.com";
+const SITE = BRAND.estimates;
 const LOGO = `https://${SITE}${EMAIL_LOGO}`, HERO = `https://${SITE}${EMAIL_PHOTO}`;
 
 // ── The parts ──────────────────────────────────────────────────────────────
@@ -87,8 +92,8 @@ export function estimateEmailHtml(e: EstimateEmail): string {
   return `<table ${T} width="100%" bgcolor="#F0ECE4" style="width:100%;background-color:#F0ECE4;border-collapse:collapse;"><tr><td align="center" style="padding:24px 12px;text-align:center;">
 <table ${T} width="600" bgcolor="#FBFAF7" style="width:100%;max-width:600px;margin:0 auto;background-color:#FBFAF7;border-radius:8px;border-collapse:separate;text-align:left;">
 <tr><td style="padding:20px 40px;"><table ${T} width="100%" style="width:100%;border-collapse:collapse;"><tr>
-  <td valign="middle" style="vertical-align:middle;text-align:left;"><a href="${STORE}" style="text-decoration:none;"><img src="${LOGO}" width="64" height="76" alt="JK Cabinets 2 You" style="display:block;border:0;width:64px;height:76px;"></a></td>
-  <td valign="middle" align="right" style="vertical-align:middle;text-align:right;${F}font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#3A4239;white-space:nowrap;">${ref}</td>
+  <td valign="middle" style="vertical-align:middle;text-align:left;"><a href="${STORE}" style="text-decoration:none;"><img src="${LOGO}" width="140" height="46" alt="${esc(BRAND.name)}" style="display:block;border:0;width:140px;height:46px;"></a></td>
+  <td valign="middle" align="right" style="vertical-align:middle;text-align:right;padding-left:8px;${F}font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#3A4239;">${ref}</td>
 </tr></table></td></tr>
 <tr><td style="padding:0;line-height:0;font-size:0;"><img src="${HERO}" width="600" alt="" style="display:block;border:0;width:100%;max-width:600px;height:auto;"></td></tr>
 <tr><td style="padding:34px 40px 8px;text-align:left;">
@@ -123,11 +128,11 @@ ${rule}
 <tr><td style="padding:22px 40px 28px;${F}font-size:14px;line-height:1.6;color:#4A4F48;text-align:left;">
   <div style="margin:0 0 4px;">Thank you,</div>
   <div style="${SERIF}font-size:22px;line-height:1.2;color:#1A1A18;">${esc(e.sender.name)}</div>
-  <div style="font-size:13px;color:#6B6F69;">${title ? `${esc(title)}, ` : ""}JK Cabinets 2 You</div>
+  <div style="font-size:13px;color:#6B6F69;">${title ? `${esc(title)}, ` : ""}${esc(BRAND.name)}</div>
 </td></tr>
 <tr><td bgcolor="#3A4239" style="background-color:#3A4239;border-radius:0 0 8px 8px;padding:26px 40px 28px;text-align:left;">
   <div style="${F}font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#FFFFFF;margin:0 0 8px;">Have a question?</div>
-  <div style="${F}font-size:13px;line-height:1.6;color:#E6EAE2;margin:0 0 18px;">If you have any questions, reply to this email or contact us at <a href="mailto:info@jkcabinets2you.com" style="color:#FFFFFF;text-decoration:underline;">Info@jkcabinets2you.com</a></div>
+  <div style="${F}font-size:13px;line-height:1.6;color:#E6EAE2;margin:0 0 18px;">If you have any questions, reply to this email or contact us at <a href="mailto:${BRAND.email}" style="color:#FFFFFF;text-decoration:underline;">${BRAND.emailShown}</a></div>
   <table ${T} style="border-collapse:separate;"><tr><td align="center" style="border:1px solid #FFFFFF;border-radius:30px;text-align:center;"><a href="${STORE}/pages/faqs" style="display:inline-block;padding:13px 26px;white-space:nowrap;${F}font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Read our FAQs &nbsp;&rarr;</a></td></tr></table>
 </td></tr>
 </table>
