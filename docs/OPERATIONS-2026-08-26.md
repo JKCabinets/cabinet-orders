@@ -741,8 +741,12 @@ one office IP shares one allowance on every rate-limited route. See §12.
 
 | Domain | Renews | Role |
 |---|---|---|
-| `jkcabinets2you.com` | **25 Jan 2027** | Storefront |
+| `jkcabinets2you.com` | **25 Jan 2027** | Storefront. ⚠ Kept for good after the rebrand: every estimate link sent is on it |
 | `ordersjkcabinets2you.com` | **21 Apr 2027** | OMS |
+
+⚠ **The rebrand to Sagewood & Brass (2026-12-31)** brings `sagewoodandbrass.com` (the website)
+and `sagewoodbrass.com` (email). What outside the OMS has to change for it, and who does it:
+`SESSION-HANDOFF-2026-12-31.md` §6.
 
 **`estimates.jkcabinets2you.com`** (2026-12-19, item 18 part 1c): an A record
 to the box (`5.78.220.153`), kept where `jkcabinets2you.com`'s DNS is kept;

@@ -1,7 +1,9 @@
 # Start here — session handoff, 2026-11-06
 
-⚠ **THE START POINT.** Supersedes `SESSION-HANDOFF-2026-11-04.md` as where a
-session starts. The 2026-11-04/06 session finished **item 5** — all four parts
+⚠ **NO LONGER THE START POINT (2026-12-31):** begin at
+`SESSION-HANDOFF-2026-12-31.md`. This file keeps the method (§3), the open list (§4)
+and the designs and results of items 5 to 22 (§6). It superseded
+`SESSION-HANDOFF-2026-11-04.md` as where a session starts. The 2026-11-04/06 session finished **item 5** — all four parts
 and 4c, each deployed and checked live. Item 5's record is in
 `SESSION-HANDOFF-2026-11-03.md` §6.3 (its home since its plan); this file points
 into it rather than copying it, and records the rest. ⚠ **AMENDED through
@@ -6319,7 +6321,10 @@ none has been met in a Quote. One would be asked about, not added.)
   kitchen printed another way.
 - **A question that cannot say what it is about is a fault in the reader**, not a question.
 
-### 6.49 Item 22, Room → Group → category: THE DESIGN AS AGREED (2026-12-28), not built
+### 6.49 Item 22, Room → Group → category: THE DESIGN AS AGREED (2026-12-28), built, PAUSED
+
+⚠ **BUILT AND PROVED 2026-12-28, THEN PAUSED for the rebrand; not deployed.** Where its code is
+and how to take it up again: `SESSION-HANDOFF-2026-12-31.md` §2.
 
 Garrett: *"Rooms should be categorized and organized better … (Room->Applies to (Change this
 to Group: Example would be "Island" so the room =Kitchen--> Group= island )->) -> then the
