@@ -20,9 +20,9 @@
  */
 import { categoryName, type EstimateDoc } from "@/lib/estimateDoc";
 import { isBusinessName, shortName } from "@/lib/estimateView";
+import { COMPANY_EMAIL_DOMAINS, COMPANY_PHONES } from "@/lib/storefront";
 
-/** The company's own: said on the PDF's own letterhead. */
-const COMPANY_PHONES = ["4802199580"], COMPANY_DOMAINS = ["jkcabinets2you.com"];
+// The company's own addresses and numbers, under both names: lib/storefront (2026-12-31).
 
 const digits = (s: string) => s.replace(/\D/g, "");
 /** The last ten digits, or "" when there are fewer. */
@@ -61,7 +61,7 @@ export function contactFound(text: string, who: Who): string {
   for (const e of text.match(EMAIL_RE) ?? []) {
     const m = e.toLowerCase();
     if (m === myEmail) return "the customer's email address";
-    if (!COMPANY_DOMAINS.some((d) => m.endsWith(`@${d}`))) return "an email address";
+    if (!COMPANY_EMAIL_DOMAINS.some((d) => m.endsWith(`@${d}`))) return "an email address";
   }
   if ((text.match(PHONE_RE) ?? []).some((p) => !COMPANY_PHONES.includes(ten(p)))) return "a phone number";
   const w = words(text), at = streetOf(who.address);

@@ -8,7 +8,7 @@ import { acceptedOther, holdText, replacedBy } from "@/lib/estimateRevisions";
 import { contactFound } from "@/lib/estimateContact";
 import { estimateTotals, money } from "@/lib/estimateMath";
 import { beforeSending, sendingHeld } from "@/lib/estimateChecklist";
-import { conversationDetail, helpScoutConfigured, listUsers, mailboxId, type ConversationDetail, type HelpScoutUser } from "@/lib/helpscout";
+import { conversationDetail, helpScoutConfigured, listUsers, mailboxId, userFor, type ConversationDetail, type HelpScoutUser } from "@/lib/helpscout";
 import { emailFacts, estimateEmailHtml, estimateSubject } from "@/lib/estimateEmail";
 import { estimatesOrigin } from "@/lib/estimateLinks";
 import { deliverSends, quoteConversation } from "@/lib/estimateSend";
@@ -40,7 +40,8 @@ import { deliverSends, quoteConversation } from "@/lib/estimateSend";
  * ⚠ AN ACCEPTED ESTIMATE IS NOT COVERED (1d, §6.36 R4): while a revision is
  * accepted no other is sent -- held here, refused by the database; the accepted
  * one itself can be sent again. A canceled one is never sent again.
- * ⚠ FROM THE SENDER'S HELP SCOUT USER, matched by their OMS email; none matched,
+ * ⚠ FROM THE SENDER'S HELP SCOUT USER, matched by their OMS email, at either of the
+ * company's email domains (lib/helpscout userFor); none matched,
  * the Review says so and nothing is sent until one is chosen.
  * ⚠ IN THE QUOTE'S CONVERSATION, To is that conversation's customer and the
  * Subject its own; a new conversation's To and Subject are the Review's (the
@@ -134,7 +135,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if ("error" in where) return fail(502, "helpscout_unavailable", `Help Scout could not be asked where this goes: ${where.error.slice(0, 200)}. Try again.`);
   if ("error" in users) return fail(502, "helpscout_unavailable", `Help Scout's users could not be read: ${users.error.slice(0, 200)}. Try again.`);
   const myEmail = String(me.data?.email ?? "").trim().toLowerCase();
-  const matched = myEmail ? users.filter((u) => u.email.trim().toLowerCase() === myEmail) : [];
+  const matched = userFor(users, myEmail);
 
   const totals = estimateTotals(rev.doc);
   const items = beforeSending(rev.doc, totals, { forSend: true, linked: !!got.estimate.job_id });
@@ -166,7 +167,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     to, to_fixed: !!conv, cc: [],
     subject: conv ? conv.subject : estimateSubject(number, revision), subject_fixed: !!conv,
     first_name: firstName,
-    from: { name: sender.name, title: sender.title, email: myEmail, hs_user: matched.length === 1 ? { id: matched[0].id, name: userName(matched[0]), email: matched[0].email } : null,
+    from: { name: sender.name, title: sender.title, email: myEmail, hs_user: matched ? { id: matched.id, name: userName(matched), email: matched.email } : null,
       users: users.map((u) => ({ id: u.id, name: userName(u), email: u.email })) },
     from_name: "JK Cabinets 2 You",
     email_html: estimateEmailHtml({ ...facts, firstName, link: `${estimatesOrigin()}/e/…`, sender }),

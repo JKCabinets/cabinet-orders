@@ -1,6 +1,10 @@
 # JK Cabinets — Operations & Systems Reference
 
-**As of 2026-09-15, amended through 2026-12-28 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+**As of 2026-09-15, amended through 2026-12-31 (the dated entries below) · supersedes OPERATIONS-2026-08-18.md**
+
+⚠ **AMENDED 2026-12-31 (the rebrand's first deploy).** §1: our own stock's vendor, by either
+name. §4: `estimates.sagewoodandbrass.com`, a second name for the customers' pages; its DNS
+record; what a roll-back does to it.
 
 ⚠ **AMENDED 2026-12-28 (item 22, the catalogs chosen).** §1: choosing a Quote's
 catalogs, and adding one later.
@@ -212,8 +216,8 @@ wrong in `lib/categories.ts` until 2026-08-27.
 | **Waypoint** | `Waypoint Cabinetry` | Manufacturer → local delivery agent | The agent arranges the appointment |
 | **HCI** | `HCI Cabinetry` | Direct | The manufacturer contacts the customer |
 | **J&K** | `J&K Cabinetry` | Direct | The manufacturer contacts the customer |
-| **JK Cabinets 2 You** | `JK Cabinets 2 You` | Direct from JK | Samples — no delivery appointment |
-| **JK Cabinets 2 You Services** (2026-12-16) | `JK Cabinets 2 You Services` | — a visit | The in-home measuring visit and its arrival window: booked and paid online, recognised as a BOOKING by product or SKU, never grouped (OMS-STATE, "Measuring bookings") |
+| **JK Cabinets 2 You** | `JK Cabinets 2 You`; from launch day `Sagewood & Brass` | Direct from JK | Samples — no delivery appointment. ⚠ BOTH NAMES are taken, for good (2026-12-31, `lib/data` `SAMPLE_VENDORS`): "Sagewood and Brass", or any other spelling, would be a Cabinet order |
+| **JK Cabinets 2 You Services** (2026-12-16) | `JK Cabinets 2 You Services`; from launch day `Sagewood & Brass` | — a visit | The in-home measuring visit and its arrival window: booked and paid online, recognised as a BOOKING by product or SKU, never grouped (OMS-STATE, "Measuring bookings") |
 | **Hardware** | ⚠ **UNKNOWN** | Manufacturer, direct | — |
 
 ⚠ **"Select Cabinetry" is a STOREFRONT ALIAS ONLY.** It does not appear in
@@ -757,6 +761,16 @@ public"*). The OMS's own address answers none of the customer's paths.
 ⚠ Removing the record ends every estimate link; the deploy chain checks the
 name resolves to the box before a deploy.
 
+**`estimates.sagewoodandbrass.com`** (2026-12-31, the rebrand): the same pages under the new
+name, beside the old one, which stays for good. It needs its own A record to the box, kept where
+`sagewoodandbrass.com`'s DNS is kept (at Cloudflare: "DNS only", or the box cannot make its
+certificate). Until the record is there, only this name fails. Kamal's proxy asks for its
+certificate on the first visit, so that visit can take a few seconds. Links go on naming the old
+address until `ESTIMATES_URL` changes on launch day.
+⚠ After a `kamal rollback` to a version from before 2026-12-31, this name shows the OMS's sign-in
+page instead of "not found": the proxy still sends it to a version that does not know it. No link
+names it before launch day. The old name is untouched.
+
 Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 `jkoutdoorliving.com`, `kitchencabinets2you.com`.
 
@@ -775,7 +789,7 @@ Also held, not in use by these systems: `jkkitchencabinets2you.com`,
 | **`ADMIN_BACKWARD_PIN`** | `.env.kamal` | Rotated 2026-07-28 | Backward moves fail closed (correct) |
 | **`SUPABASE_SERVICE_ROLE_KEY` / `_JWT_SECRET` / `NEXT_PUBLIC_*`** | `.env.kamal` | — | Everything stops / Realtime fails |
 | **`NEXTAUTH_SECRET`** | `.env.kamal` | — | All sessions invalidated — ⚠ **and, since 2026-12-19, every estimate link ever emailed** (each is the email's id and a MAC under this secret, `lib/estimateLinks`; nothing else is stored): the customer's page answers "not available". After a rotation, **Send again** gives a customer a working link |
-| `ESTIMATES_URL` (2026-12-19) | `config/deploy.yml` — not secret: `https://estimates.jkcabinets2you.com` | — | The links in estimate emails, and which Host the proxy treats as the customer's |
+| `ESTIMATES_URL` (2026-12-19) | `config/deploy.yml` — not secret: `https://estimates.jkcabinets2you.com` | — | The address NEW estimate links are made with. Which Hosts are the customer's is `lib/customerHost` `CUSTOMER_HOSTS` (2026-12-31): both names, whatever this says |
 | **`CRON_SECRET`** | `~/.cron-secret` | — | Every cron route 401s — five today (§7), six once the fulfilment run ships; healthchecks alarms |
 | **`QUOTE_WEBHOOK_SECRET`** | `.env.kamal` | Set 2026-09-24 | A speed bump, not a control (below). Empty, the check is skipped and Turnstile still guards |
 | **`TURNSTILE_SECRET_KEY`** | `.env.kamal` | No expiry | The quote form answers 503; the page offers the phone number |

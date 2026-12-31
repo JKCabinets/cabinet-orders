@@ -5,6 +5,7 @@ import { CLAIM_MAX_REQUEST_BYTES, CLAIM_TYPES, checkClaimPhotos, normaliseOrderN
 import { verifyTurnstile } from "@/lib/turnstile";
 import { pushClaims } from "@/lib/claimHelpScout";
 import { TIMED_OUT, afterAnswer, requestBudget } from "@/lib/publicForms";
+import { STOREFRONT_HOSTS, STOREFRONT_ORIGINS } from "@/lib/storefront";
 
 /**
  * POST /api/public/claims — the warranty claim form on /pages/warranty-claims.
@@ -14,7 +15,7 @@ import { TIMED_OUT, afterAnswer, requestBudget } from "@/lib/publicForms";
  * by the page's script -- so the page never loses what the customer typed -- and
  * the page reads this route's answer. Hence, unlike the route this replaced:
  *
- *   - CORS on EVERY answer, for both storefront hosts. Without it the page
+ *   - CORS on EVERY answer, for the store's websites (lib/storefront). Without it the page
  *     cannot read the reference, or tell a missing token from anything else.
  *   - 201 with JSON {"ref": "CR-1042"}, not a redirect. The page goes to its
  *     own received page with that reference.
@@ -62,12 +63,9 @@ const MIN_ELAPSED_MS = 2_000;
 // number's normalising live in lib/claimIntake (2026-10-06): one copy, shared
 // with claims staff enter from a customer's email.
 
-/**
- * The storefront: who may read these answers, and where a claims token may
- * have been solved. One list for both, so they cannot disagree.
- */
-const STOREFRONT_HOSTS = ["jkcabinets2you.com", "www.jkcabinets2you.com"] as const;
-const ALLOWED_ORIGINS = STOREFRONT_HOSTS.map((h) => `https://${h}`);
+// Who may read these answers, and where a claims token may have been solved, are
+// one list, in lib/storefront (2026-12-31, the rebrand): both of the store's
+// websites. It was written here while there was one.
 
 /**
  * No Allow-Credentials: the endpoint authenticates on the body, not a cookie.
@@ -81,7 +79,7 @@ function corsFor(req: NextRequest): Record<string, string> {
     "Vary": "Origin",
   };
   const origin = (req.headers.get("origin") ?? "").toLowerCase();
-  if ((ALLOWED_ORIGINS as readonly string[]).includes(origin)) base["Access-Control-Allow-Origin"] = origin;
+  if (STOREFRONT_ORIGINS.includes(origin)) base["Access-Control-Allow-Origin"] = origin;
   return base;
 }
 

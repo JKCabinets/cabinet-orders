@@ -35,12 +35,20 @@ ssh:
 # estimate pages, on the store's domain -- an A record at the store's DNS points
 # it at this IP. The same app answers it; proxy.ts serves ONLY the customer's
 # page, its answers and its PDF there, and none of those on the orders hosts.
+#
+# ⚠ estimates.sagewoodandbrass.com (2026-12-31, the rebrand): the same pages under
+# the new name, BESIDE the old one, which stays for good -- every link sent before
+# launch day names it. It needs its own A record to this IP; its certificate is
+# asked for by the first visit, so until the record is there only this name fails,
+# and nothing else does. The names are also in lib/customerHost (CUSTOMER_HOSTS)
+# and next.config.mjs (img-src). Which one new links use is ESTIMATES_URL, below.
 proxy:
   ssl: true
   hosts:
     - ordersjkcabinets2you.com
     - www.ordersjkcabinets2you.com
     - estimates.jkcabinets2you.com
+    - estimates.sagewoodandbrass.com
   app_port: 3000
   healthcheck:
     path: /api/health

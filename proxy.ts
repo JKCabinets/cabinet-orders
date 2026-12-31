@@ -128,7 +128,7 @@ function isAdminPath(pathname: string): boolean {
  * "I don't want orders to be too public"). lib/customerHost says what is whose.
  *
  *   estimates.jkcabinets2you.com   the customer's estimate page (/e/<link>), its
- *                                  answers and its PDF (/api/public/estimate/...)
+ *   estimates.sagewoodandbrass.com answers and its PDF (/api/public/estimate/...)
  *                                  the icons it loads and the estimate email's two
  *                                  pictures -- ANYTHING ELSE IS NOT FOUND, the
  *                                  sign-in page included;

@@ -899,17 +899,24 @@ export const HARDWARE_STAGES: HardwareStage[] = [
 ];
 
 /**
- * The vendor that marks a line as JK's own stock rather than a
- * manufacturer's. An order is a SAMPLE only when EVERY line is this vendor.
+ * The vendors that mark a line as our own stock rather than a manufacturer's.
+ * A line is a SAMPLE because its vendor is one of these.
+ *
+ * ⚠ BOTH NAMES, FOR GOOD (2026-12-31, the rebrand). The sample products' vendor
+ * becomes "Sagewood & Brass" in Shopify on launch day, while every order placed
+ * before it goes on saying "JK Cabinets 2 You". A name missing here would file
+ * sample orders as CABINET orders, waiting on a manufacturer's acknowledgment
+ * that never comes.
  *
  * Must match `shopify_products.vendor` as Shopify stores it. Compared
  * case-insensitively and trimmed via isSampleVendor, because a vendor name
  * typed into Shopify is not a value anyone validates.
  */
-export const SAMPLE_VENDOR = "JK Cabinets 2 You";
+export const SAMPLE_VENDORS: readonly string[] = ["JK Cabinets 2 You", "Sagewood & Brass"];
+const SAMPLE_SET = new Set(SAMPLE_VENDORS.map((v) => v.toLowerCase()));
 
 export function isSampleVendor(vendor: string | null | undefined): boolean {
-  return String(vendor ?? "").trim().toLowerCase() === SAMPLE_VENDOR.toLowerCase();
+  return SAMPLE_SET.has(String(vendor ?? "").trim().toLowerCase());
 }
 
 /**

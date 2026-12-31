@@ -10,10 +10,20 @@
  * every other path is not found; the orders host serves none of those paths. The root layout
  * draws the customer page bare: no sign-in, no staff shell, no store.
  *
+ * ⚠ TWO NAMES FOR THE CUSTOMER HOST (2026-12-31, the rebrand;
+ * SESSION-HANDOFF-2026-12-31.md §4): estimates.jkcabinets2you.com, which every link
+ * emailed before launch day names, and estimates.sagewoodandbrass.com, which links
+ * will name from launch day on. Both answer, with the same pages and nothing else.
+ * Which one a NEW link names is ESTIMATES_URL's alone (lib/estimateLinks). ⚠ NEVER
+ * TAKE THE OLD ONE OUT: that ends every link already sent.
+ *
  * Runs in the proxy and in the layout, so nothing here needs Node.
  */
 
-/** The customer host's name, from ESTIMATES_URL (config/deploy.yml) -- without a port, as hostOf reads a request's. */
+/** Every name the customer host answers to. config/deploy.yml's proxy hosts carry the same. */
+export const CUSTOMER_HOSTS: readonly string[] = ["estimates.jkcabinets2you.com", "estimates.sagewoodandbrass.com"];
+
+/** The name new links are made with, from ESTIMATES_URL (config/deploy.yml) -- without a port, as hostOf reads a request's. */
 export function estimatesHost(): string {
   try {
     return new URL(process.env.ESTIMATES_URL || "https://estimates.jkcabinets2you.com").hostname.toLowerCase();
@@ -25,8 +35,11 @@ export function estimatesHost(): string {
 /** A request's host, as the Host header gives it, without its port. */
 export const hostOf = (host: string | null | undefined): string => String(host ?? "").trim().toLowerCase().replace(/:\d+$/, "");
 
-/** Is this request for the customer host? */
-export const onCustomerHost = (host: string | null | undefined): boolean => hostOf(host) === estimatesHost();
+/** Is this request for the customer host, by any of its names? */
+export function onCustomerHost(host: string | null | undefined): boolean {
+  const h = hostOf(host);
+  return CUSTOMER_HOSTS.includes(h) || h === estimatesHost();
+}
 
 /** The customer's paths: the page, its answers, its PDF. */
 export function isCustomerPath(pathname: string): boolean {

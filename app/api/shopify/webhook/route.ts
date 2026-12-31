@@ -52,6 +52,17 @@ function shopifyInput(s: unknown): string {
 }
 
 /**
+ * A payload line's vendor, as every question here asks it: which group the line is
+ * in, whether anybody knows the vendor, which group a fulfilment covers.
+ *
+ * ⚠ DECODED, LIKE ALL OTHER TEXT (2026-12-31, the rebrand). Grouping read the raw
+ * string, which never mattered while our own stock's vendor was "JK Cabinets 2 You".
+ * "Sagewood & Brass" has an ampersand: sent as "Sagewood &amp; Brass" it matched
+ * nothing, and the samples would have been filed as a Cabinet order.
+ */
+const vendorOf = (line: Record<string, unknown> | undefined): string => shopifyInput(line?.vendor);
+
+/**
  * Verify the Shopify HMAC signature.
  *
  * Previous bug: `timingSafeEqual` throws when the two buffers have different
@@ -343,7 +354,7 @@ function buildOrder(payload: Record<string, unknown>) {
       // mis-grouped line could only be diagnosed by re-fetching the order
       // from Shopify, and the Full Order table would have to resolve every
       // row through shopify_products on each render.
-      vendor: shopifyInput(i.vendor),
+      vendor: vendorOf(i),
       quantity: Number(i.quantity ?? 1),
       description: shopifyInput(desc),
       door_style,
@@ -475,7 +486,7 @@ function groupLinesByCategory(
 ): Map<OrderCategory, { items: BuiltItem[]; vendors: string[] }> {
   const out = new Map<OrderCategory, { items: BuiltItem[]; vendors: string[] }>();
   items.forEach((item, i) => {
-    const vendor = String(payloadLines[i]?.vendor ?? "").trim();
+    const vendor = vendorOf(payloadLines[i]);
     const cat = categoryForVendor(vendor);
     const bucket = out.get(cat) ?? { items: [], vendors: [] };
     bucket.items.push(item);
@@ -858,7 +869,7 @@ export async function POST(req: NextRequest) {
     if (categories.length === 0 && !bookingOnly) categories.push("order");
 
     const unknownVendors = Array.from(new Set(
-      payloadLines.map(l => String(l.vendor ?? "").trim()).filter(isUnknownVendor)));
+      payloadLines.map(vendorOf).filter(isUnknownVendor)));
     if (unknownVendors.length > 0) {
       // Unknown vendors fall through to the cabinet group ON PURPOSE: the line
       // lands in a queue a human actually works rather than one nobody owns.
@@ -974,7 +985,7 @@ export async function POST(req: NextRequest) {
         color: f.color,
         delivery_window: "",
         delivery_notes: "",
-        vendor: shopifyInput(bucket.vendors.find(Boolean) ?? ""),
+        vendor: bucket.vendors.find(Boolean) ?? "",
         ship_to: shipTo,
         customer_phone: customerPhone,
         customer_email: customerEmail,
@@ -1010,7 +1021,7 @@ export async function POST(req: NextRequest) {
     logWebhook("ingested", {
       order_id: projectId, shopify_id: shopifyId,
       groups: categories, lines: skuItems.length,
-      vendors: Array.from(new Set(payloadLines.map(l => String(l.vendor ?? "").trim()))),
+      vendors: Array.from(new Set(payloadLines.map(vendorOf))),
       ...(booking ? { booking: "with_work" } : {}),
     });
 
@@ -1168,7 +1179,7 @@ export async function POST(req: NextRequest) {
         const items = (fl.line_items as Array<Record<string, unknown>> | undefined) ?? [];
         const cats = new Set<OrderCategory>();
         // A kept booking's lines belong to no group (2026-12-16, item 19).
-        for (const li of items) if (!(booking && isBookingLine(li))) cats.add(categoryForVendor(shopifyInput(li.vendor)));
+        for (const li of items) if (!(booking && isBookingLine(li))) cats.add(categoryForVendor(vendorOf(li)));
         return cats;
       };
 

@@ -91,7 +91,7 @@ export default async function RootLayout({
   const h = await headers();
 
   // ⚠ THE CUSTOMER'S ESTIMATE PAGE IS DRAWN BARE (2026-12-19, item 18 part 1c):
-  // on estimates.jkcabinets2you.com nothing of the OMS -- no sign-in session, no
+  // on the customer host (lib/customerHost: both its names) nothing of the OMS -- no sign-in session, no
   // order store, no toasts -- only the page. proxy.ts lets nothing else through
   // on that host. Its own light colours: globals.css, `html.customer`.
   if (onCustomerHost(h.get("host"))) {

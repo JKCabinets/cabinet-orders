@@ -20,6 +20,8 @@
  *   HELPSCOUT_MAILBOX_ID                     not secret, config/deploy.yml
  */
 
+import { otherCompanyEmails } from "@/lib/storefront";
+
 const API = "https://api.helpscout.net/v2";
 
 export class HelpScoutError extends Error {
@@ -240,12 +242,27 @@ export async function listUsers(): Promise<HelpScoutUser[]> {
   return out.filter((u) => Number.isInteger(u.id) && u.id > 0);
 }
 
-/** The user with exactly this email (any case), or null -- none, or more than one. */
-export async function userByEmail(email: string): Promise<HelpScoutUser | null> {
+/**
+ * The one user with this email (any case), or null -- none, or more than one.
+ *
+ * ⚠ A PERSON UNDER EITHER COMPANY EMAIL (2026-12-31, the rebrand). The team's
+ * addresses move from jkcabinets2you.com to sagewoodbrass.com in Help Scout and on
+ * their OMS profiles on different days; until both have, the exact address finds
+ * nobody. So when nobody has it, the same name at the company's other domains is
+ * looked for (lib/storefront). An exact match always wins, and an address that is
+ * not the company's is only ever matched exactly.
+ */
+export function userFor(users: readonly HelpScoutUser[], email: string): HelpScoutUser | null {
   const want = email.trim().toLowerCase();
   if (!want) return null;
-  const hits = (await listUsers()).filter((u) => u.email.trim().toLowerCase() === want);
+  const having = (wanted: readonly string[]) => users.filter((u) => wanted.includes(u.email.trim().toLowerCase()));
+  const exact = having([want]);
+  const hits = exact.length > 0 ? exact : having(otherCompanyEmails(want));
   return hits.length === 1 ? hits[0] : null;
+}
+export async function userByEmail(email: string): Promise<HelpScoutUser | null> {
+  if (!email.trim()) return null;
+  return userFor(await listUsers(), email);
 }
 
 /** The conversation as an estimate's send reads it, or null when Help Scout has none. Follows a merge. */

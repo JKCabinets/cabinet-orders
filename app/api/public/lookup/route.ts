@@ -7,6 +7,7 @@ import {
   type CustomerStage,
 } from "@/lib/customerFacing";
 import type { OrderType } from "@/lib/data";
+import { STOREFRONT_ORIGINS } from "@/lib/storefront";
 
 /**
  * POST /api/public/lookup — "where is my order", for a customer.
@@ -36,8 +37,9 @@ import type { OrderType } from "@/lib/data";
  * one here has no second check anywhere.
  */
 
-const ALLOWED_ORIGINS = (process.env.LOOKUP_ALLOWED_ORIGINS
-  ?? "https://jkcabinets2you.com,https://www.jkcabinets2you.com")
+// The store's websites (lib/storefront; 2026-12-31, the rebrand). ⚠ LOOKUP_ALLOWED_ORIGINS
+// replaces the whole list, and is not in config/deploy.yml, so it has never been set.
+const ALLOWED_ORIGINS = (process.env.LOOKUP_ALLOWED_ORIGINS ?? STOREFRONT_ORIGINS.join(","))
   .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 /**

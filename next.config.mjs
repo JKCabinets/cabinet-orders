@@ -51,7 +51,8 @@ const securityHeaders = [
       // The customer host (2026-12-22, item 18 part 1d; §6.43 point 7): the estimate
       // email's logo and photo, shown in Send's review as the customer will see them.
       // (They were on cdn.shopify.com, which nothing else here loads from.)
-      "img-src 'self' data: blob: https://*.supabase.co https://estimates.jkcabinets2you.com",
+      // Under both of its names (2026-12-31, the rebrand): lib/customerHost CUSTOMER_HOSTS.
+      "img-src 'self' data: blob: https://*.supabase.co https://estimates.jkcabinets2you.com https://estimates.sagewoodandbrass.com",
       "font-src 'self'",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.upstash.io",
       "object-src 'none'",
@@ -104,7 +105,7 @@ const nextConfig = {
         headers: securityHeaders,
       },
       // ⚠ THE CUSTOMER'S ESTIMATE PAGE, ITS ANSWERS AND ITS PDF (2026-12-19, item
-      // 18 part 1c; §6.33 point 6) -- on estimates.jkcabinets2you.com only
+      // 18 part 1c; §6.33 point 6) -- on the customer host only
       // (proxy.ts): never indexed, never cached, and the link -- the customer's
       // key to it -- never sent on as a referrer. Later entries override the
       // same key above.

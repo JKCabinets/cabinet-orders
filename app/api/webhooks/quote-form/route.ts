@@ -11,6 +11,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { fileGroupForRole } from "@/lib/fileGroups";
 import { TIMED_OUT, afterAnswer, requestBudget, uploadWithRetry } from "@/lib/publicForms";
 import { pushQuotes } from "@/lib/quoteHelpScout";
+import { STOREFRONT_ORIGINS } from "@/lib/storefront";
 
 /**
  * Origins allowed to call this endpoint from a browser.
@@ -19,11 +20,11 @@ import { pushQuotes } from "@/lib/quoteHelpScout";
  * header and is unaffected by CORS either way, so requests without an
  * Origin are still served -- this only constrains scripted cross-site calls.
  *
- * Override with QUOTE_ALLOWED_ORIGINS (comma-separated) if the storefront
- * ever moves. The default covers both www and apex.
+ * The store's websites are lib/storefront's list, and that is what runs (2026-12-31,
+ * the rebrand). ⚠ QUOTE_ALLOWED_ORIGINS (comma-separated) replaces the WHOLE list,
+ * and is not in config/deploy.yml, so it has never been set.
  */
-const ALLOWED_ORIGINS = (process.env.QUOTE_ALLOWED_ORIGINS
-  ?? "https://jkcabinets2you.com,https://www.jkcabinets2you.com")
+const ALLOWED_ORIGINS = (process.env.QUOTE_ALLOWED_ORIGINS ?? STOREFRONT_ORIGINS.join(","))
   .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
 
 function corsFor(req: NextRequest): Record<string, string> {
